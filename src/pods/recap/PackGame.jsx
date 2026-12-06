@@ -117,9 +117,9 @@ const clamp = (v, lim) => Math.max(-lim, Math.min(lim, v));
 // Where card i sits once the pack is open, measured from the centre of the screen.
 // step: the card in play. flipped: is it face up. step === N: the pack is done.
 const MESS = [[-3, 2, -4], [2, -4, 2.5], [4, 3, -2], [3, -3, 3.5], [-2, 4, -3], [-4, -2, 4], [2, 3, -2.5], [-3, -4, 3]]; // per card in the collection: x, y nudge (px) and lean (deg)
-const FLIP = { spin: 1, stiffness: 120, damping: 15 }; // the standard flip
+const FLIP = { spin: 1, stiffness: 120 }; // the standard flip. No damping here: every flip is damped exactly enough to stop face up without swinging past (see Card)
 // In 'Different each time' each card also turns over its own way: some to the left, some to the right, some quick, some lazy.
-const FLIPS = [FLIP, { spin: -1, stiffness: 150, damping: 17 }, { spin: 1, stiffness: 95, damping: 14 }, { spin: -1, stiffness: 120, damping: 15 }, { spin: 1, stiffness: 160, damping: 18 }, { spin: -1, stiffness: 100, damping: 14 }, { spin: 1, stiffness: 135, damping: 16 }, { spin: -1, stiffness: 120, damping: 15 }];
+const FLIPS = [FLIP, { spin: -1, stiffness: 150 }, { spin: 1, stiffness: 95 }, { spin: -1, stiffness: 120 }, { spin: 1, stiffness: 160 }, { spin: -1, stiffness: 100 }, { spin: 1, stiffness: 135 }, { spin: -1, stiffness: 120 }];
 // Where each open card lands in the 'Different each time' version: x, y, size, lean. All stay bottom-right, a little
 // off the right edge and over part of the small deck; what changes is how far in, how low and which way they lean.
 const LANDINGS = [[41, 128, 1.4, 6], [26, 146, 1.36, -5], [54, 116, 1.42, 9], [18, 134, 1.38, -3], [48, 152, 1.36, 4], [30, 118, 1.44, -7], [58, 140, 1.4, 8]];
@@ -323,7 +323,7 @@ function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, l
   // Safari does not apply opacity to a preserve-3d element's turned children. (On the phone the other cards stayed at full
   // strength behind a picked card, the bottom row showing under it.)
   const fade = { opacity }; const fadeMove = { duration: move.duration === 0 ? 0 : 0.25 * SLOW, delay: move.opacity?.delay || 0 };
-  const turn = useSpring(rotateY * flip.spin, { stiffness: flip.stiffness / SLOW ** 2, damping: flip.damping / SLOW }); // default: the first flip, which he preferred to a looser and to a stiffer one
+  const turn = useSpring(rotateY * flip.spin, { stiffness: flip.stiffness / SLOW ** 2, damping: 2 * Math.sqrt(flip.stiffness) / SLOW }); // critically damped: the card turns and stops face up. (The springs used to be looser, about 0.7 of this, and every flip swung 7 to 9 degrees past flat and came back. His note, 7 Dec: "The card flips a little over... it should not flip a little over like it's doing. Kind of looks weird.")
   const on = useMotionValue(0);
   // late: this card is coming across from the small deck in the corner. It slides out first and turns as it
   // arrives, so the turn happens near its place and at nearly its size, not edge-on in the middle of a swoop.
@@ -640,8 +640,14 @@ export default function PackGame({ onClose }) {
       if (press.current || held.current) return;
       const [side, fore] = leanFrom(zero.current, g); rawY.set(clamp(side * 40, 18)); rawX.set(clamp(-fore * 15, 12));
     };
+    // Every tap takes a new baseline, wherever it lands: how the phone is held a moment after the finger lifts is flat. The
+    // moment (150ms) lets the knock of the tap itself die down first. (Before, it was only retaken when a new card came up, and
+    // then at the instant of the tap, so it read as set once and stuck.)
+    let wait;
+    const retake = () => { clearTimeout(wait); wait = setTimeout(() => { zero.current = null; }, 150); };
     window.addEventListener('deviceorientation', lean);
-    return () => window.removeEventListener('deviceorientation', lean);
+    window.addEventListener('pointerup', retake);
+    return () => { clearTimeout(wait); window.removeEventListener('deviceorientation', lean); window.removeEventListener('pointerup', retake); };
   }, [rawX, rawY]);
   useEffect(() => { if (import.meta.env.DEV) window.__pack = { phase, step, flipped }; }, [phase, step, flipped]);
 
