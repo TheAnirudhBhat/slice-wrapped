@@ -375,10 +375,10 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
           {foil && <motion.div key={iris ? 'light' : 'sheen'} style={iris ? { ...IRIS_LIGHT, backgroundPosition: irisBack } : { ...SHEEN, opacity: sheenUp, backgroundPosition: holoAt }} />}
           {foil && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glareFace }} />}
           <div style={{ ...fill, borderRadius: 16, boxShadow: 'inset 0 0 0 5px rgba(255,255,255,0.28), inset 0 0 0 6px rgba(0,0,0,0.25)' }} />
-          {/* the small print: the year top-left, slice bottom-right. Nothing top-right: that corner runs off the screen. */}
-          <span style={{ ...PRINT, top: 14, left: 16 }}>2026</span>
-          {/* the card's name: the one thing it says, plainly. No box, no number. */}
-          <span style={{ position: 'absolute', left: 16, bottom: 12, margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px', color: WHITE, textShadow: '0 1px 3px rgba(0,0,0,0.45)' }}>{card.move || card.name}</span>
+          {/* the small print along the bottom: the year on the left, slice on the right. Nothing top-right: that corner runs off the screen. */}
+          <span style={{ ...PRINT, bottom: 16, left: 16 }}>2026</span>
+          {/* the card's name, top-left: the one thing it says, plainly. No box, no number. (His note, 7 Dec: "the name of the card should be on the top left, and 2026 can go on the bottom left".) */}
+          <span style={{ position: 'absolute', left: 16, top: 12, margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px', color: WHITE, textShadow: '0 1px 3px rgba(0,0,0,0.45)' }}>{card.move || card.name}</span>
           <span style={{ ...PRINT, bottom: 16, right: 16, textTransform: 'none' }}>slice</span>
         </motion.div>
       </motion.div>
