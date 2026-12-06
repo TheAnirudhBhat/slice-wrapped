@@ -121,7 +121,7 @@ const FLIP = { spin: 1, stiffness: 120, damping: 15 }; // the standard flip
 const FLIPS = [FLIP, { spin: -1, stiffness: 150, damping: 17 }, { spin: 1, stiffness: 95, damping: 14 }, { spin: -1, stiffness: 120, damping: 15 }, { spin: 1, stiffness: 160, damping: 18 }, { spin: -1, stiffness: 100, damping: 14 }, { spin: 1, stiffness: 135, damping: 16 }, { spin: -1, stiffness: 120, damping: 15 }];
 // Where each open card lands in the 'Different each time' version: x, y, size, lean. All stay bottom-right, a little
 // off the right edge and over part of the small deck; what changes is how far in, how low and which way they lean.
-const LANDINGS = [[41, 160, 1.4, 6], [26, 178, 1.36, -5], [54, 148, 1.42, 9], [18, 166, 1.38, -3], [48, 184, 1.36, 4], [30, 150, 1.44, -7], [58, 172, 1.4, 8]];
+const LANDINGS = [[41, 128, 1.4, 6], [26, 146, 1.36, -5], [54, 116, 1.42, 9], [18, 134, 1.38, -3], [48, 152, 1.36, 4], [30, 118, 1.44, -7], [58, 140, 1.4, 8]];
 
 // h: the screen's height, px. The collection is laid out inside the room it leaves.
 // focus: on the collection, the card brought to the middle (the others step back).
@@ -140,10 +140,10 @@ export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary
     const [dx, dy, lean] = MESS[slot]; // laid down by hand: still in order, never square
     return { x: (col - (inRow - 1) / 2) * (CARD_W * size + 23) + dx / 2, y: (roof + bottom) / 2 + (row - 1) * pitch + dy / 2, scale: size, rotate: lean / 2, rotateY: 180, opacity: focus == null ? 1 : 0, zIndex: i === top ? 39 : i };
   }
-  if (i < step) return { x: 480, y: 160, scale: 1.4, rotate: 20, rotateY: 180, opacity: 0, zIndex: 0 }; // seen: off to the right
+  if (i < step) return { x: 480, y: 128, scale: 1.4, rotate: 20, rotateY: 180, opacity: 0, zIndex: 0 }; // seen: off to the right
   if (i === step && flipped && step === N - 1) return { x: 0, y: 96, scale: 1.4, rotate: 0, rotateY: 180, opacity: 1, zIndex: 20 }; // the last card: no deck is left beside it, so it sits whole in the middle of the room under the words
   if (i === step && flipped && vary) { const [x, y, scale, rotate] = LANDINGS[step % LANDINGS.length]; return { x, y, scale, rotate, rotateY: 180, opacity: 1, zIndex: 20 }; }
-  if (i === step && flipped) return { x: 41, y: 160, scale: 1.4, rotate: 6, rotateY: 180, opacity: 1, zIndex: 20 }; // face up: bottom-right and big, a little off the right edge, its left edge over part of the small deck (not all of it)
+  if (i === step && flipped) return { x: 41, y: 128, scale: 1.4, rotate: 6, rotateY: 180, opacity: 1, zIndex: 20 }; // face up: bottom-right and big, a little off the right edge, its left edge over part of the small deck (not all of it)
   const k = i - step; // place in the deck, 0 on top
   if (step === 0 && !flipped) return { x: k * 1.5, y: DECK_DY - k * 1.5, scale: 1, rotate: k ? MESS[k][2] * 0.6 : 0, rotateY: 0, opacity: 1, zIndex: N - k }; // just out of the pack: they come forward to a full-size stack in the middle, the top card straight and the rest a little loose
   // The rest of the deck while you flip: small, bottom-left. His call, 7 Dec ("the rest of the cards on the bottom left were a much
@@ -694,7 +694,7 @@ export default function PackGame({ onClose }) {
       {/* what to do next, shown rather than said: a fingertip slashes the pack's top, or taps. With reduced motion it is a line of text (below). */}
       <AnimatePresence>
         {!calm && nudge && sealed && !dir && <Touch key="slash" kind="slash" at={[0, -PACK_H / 2 + PACK_DY + TEAR_Y]} />}
-        {!calm && nudge && open && !done && <Touch key={fresh ? 'flip' : 'next'} kind="tap" at={fresh ? [0, 110] : last ? [0, 96] : [41, 160]} />} {/* the tap hint sits on the middle of the card in play, not out on the small deck */}
+        {!calm && nudge && open && !done && <Touch key={fresh ? 'flip' : 'next'} kind="tap" at={fresh ? [0, 110] : last ? [0, 96] : [41, 128]} />} {/* the tap hint sits on the middle of the card in play, not out on the small deck */}
       </AnimatePresence>
 
       {/* under a picked card, with room to breathe: two small lines saying what it was earned for */}
