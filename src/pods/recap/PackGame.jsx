@@ -246,7 +246,7 @@ function loadBack() {
 // Foil. holo: bands of slice's own hues. glare: one bar of light. Neither moves by itself:
 // each takes its position from a motion value.
 const HOLO = { ...fill, background: 'linear-gradient(115deg, transparent 16%, rgba(255,70,225,0.55) 33%, rgba(140,115,255,0.5) 42%, rgba(70,205,255,0.5) 50%, rgba(255,220,250,0.5) 59%, transparent 78%)', backgroundSize: '300% 300%', mixBlendMode: 'color-dodge' }; // one sweep of slice's hues, soft at both edges: no stripes
-const SPARK = { ...fill, backgroundImage: 'radial-gradient(rgba(255,255,255,0.95) 0.5px, transparent 1.1px), radial-gradient(rgba(255,255,255,0.7) 0.5px, transparent 1.2px)', backgroundSize: '7px 7px, 11px 11px', backgroundPosition: '0 0, 3px 5px', mixBlendMode: 'overlay', WebkitMaskImage: 'linear-gradient(115deg, transparent 36%, #000 50%, transparent 64%)', maskImage: 'linear-gradient(115deg, transparent 36%, #000 50%, transparent 64%)', WebkitMaskSize: '300% 300%', maskSize: '300% 300%' }; // foil sparkle: fine points that only show where the sweep is
+const SHEEN = { ...fill, background: 'linear-gradient(115deg, transparent 34%, rgba(255,255,255,0.06) 41%, rgba(255,255,255,0.8) 48%, rgba(255,255,255,0.14) 52%, rgba(255,255,255,0.38) 55%, transparent 62%)', backgroundSize: '300% 300%', mixBlendMode: 'overlay' }; // the gloss: a soft band of light with a bright core and a fainter second edge beside it (the way a lamp reflects in a glossy card), riding in the middle of the colour sweep. It lifts the art under it instead of covering it (overlay). It replaced a grid of sparkle points, which read as dots on the card.
 const PACK_GLARE = { background: 'linear-gradient(105deg,transparent 45%,rgba(255,255,255,0.4) 50%,transparent 55%)' }; // the pack's own: thinner and softer than a card's
 const GLARE = { ...fill, background: 'linear-gradient(105deg,transparent 38%,rgba(255,255,255,0.75) 50%,transparent 62%)', backgroundSize: '230% 100%', mixBlendMode: 'screen' };
 
@@ -288,6 +288,7 @@ function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, l
   const rotX = useTransform([tilt.x, on], ([lean, o]) => lean * o);
   const holoAt = useTransform([rotY, rotX], ([a, b]) => `${34 + (Math.abs(a) - 180) * 2.2}% ${42 + b * 3}%`);
   const holoUp = useTransform([rotY, rotX], ([a, b]) => Math.min(0.42, 0.14 + (Math.abs(Math.abs(a) - 180) + Math.abs(b)) * 0.014)); // brighter the more it is turned, never enough to wash the art out
+  const sheenUp = useTransform(holoUp, (v) => Math.min(0.9, v * 2.2)); // faint with the card flat, clear once it is turned
   // the highlight: a round, soft patch of light. It slides across as the card turns and up or down as it tips, and it is
   // faint when the card lies flat.
   const spot = (flat) => ([a, b]) => { const d = Math.abs(a) - flat; const k = Math.min(0.5, 0.1 + (Math.abs(d) + Math.abs(b)) * 0.022); return `radial-gradient(75% 55% at ${50 - d * 2.4}% ${40 - b * 2.6}%, rgba(255,255,255,${k.toFixed(3)}) 0%, rgba(255,255,255,${(k * 0.3).toFixed(3)}) 40%, rgba(255,255,255,0) 72%)`; };
@@ -310,7 +311,7 @@ function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, l
           {lift > 0 && <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: `scaleY(${lift / 2})`, transformOrigin: '50% 100%' }} />}
           <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: lift ? `translateY(-${lift}%)` : undefined }} />
           {foil && <motion.div style={{ ...HOLO, opacity: holoUp, backgroundPosition: holoAt }} />}
-          {foil && <motion.div style={{ ...SPARK, opacity: 0.55, WebkitMaskPosition: holoAt, maskPosition: holoAt }} />}
+          {foil && <motion.div style={{ ...SHEEN, opacity: sheenUp, backgroundPosition: holoAt }} />}
           {foil && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glareFace }} />}
           <div style={{ ...fill, borderRadius: 16, boxShadow: 'inset 0 0 0 5px rgba(255,255,255,0.28), inset 0 0 0 6px rgba(0,0,0,0.25)' }} />
           {/* the small print: the year top-left, slice bottom-right. Nothing top-right: that corner runs off the screen. */}
