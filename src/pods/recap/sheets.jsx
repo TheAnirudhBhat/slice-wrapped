@@ -23,9 +23,10 @@ export function Sheet({ onScrim, children }) {
 }
 
 // What slice paid you this year, and what slice S would have added.
-export function EarnedSheet({ linkLabel, onNext }) {
+// onDismiss: a tap on the scrim closes it. linkLabel: an optional text link under the button.
+export function EarnedSheet({ linkLabel, onNext, onDismiss }) {
   return (
-    <Sheet>
+    <Sheet onScrim={onDismiss}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <p style={h3}>{EARNED.label}</p>
         <p style={{ ...text(56, 64, 500), letterSpacing: '-0.02em' }}>{EARNED.total}</p>
@@ -38,7 +39,7 @@ export function EarnedSheet({ linkLabel, onNext }) {
       </div>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         <button type="button" style={button} onClick={onNext}>Check out slice S</button>
-        <button type="button" style={link} onClick={onNext}>{linkLabel}</button>
+        {linkLabel && <button type="button" style={link} onClick={onNext}>{linkLabel}</button>}
       </div>
     </Sheet>
   );
