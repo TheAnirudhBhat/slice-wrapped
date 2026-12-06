@@ -179,7 +179,7 @@ const BUZZ = {
   off: [36, 800, 10, 1140, 18], // the top comes off; the cards have risen out of the mouth (0.85s); the stack has come forward (2s)
   shut: [8, 50, 8], // a slash that fell short: the top closes again
   flip: [10, 300, 18], // the tap, then the first card landing face up
-  across: [10, 580, 18], // the same for a card that comes over from the deck, turning as it travels: it lands at about 0.6s
+  across: [10, 650, 18], // the same for a card that comes over from the deck, turning in the middle of its move: it lands at about 0.7s
   deal: [10, 380, 8, 32, 8, 32, 8, 32, 8, 32, 8, 32, 8, 32, 8, 32, 8, 170, 22], // the last tap; eight cards landing 40ms apart; the buttons arriving
   pick: [10, 330, 16], // a card picked out of the collection: the tap, then it arriving in the middle
   home: [10, 330, 12], // it going back to its place
@@ -317,7 +317,7 @@ const PRINT = { position: 'absolute', margin: 0, fontFamily: FONT, fontWeight: 4
 // it tilts it that way (onLean) so the foil catches the light; it settles back when let go.
 // flip: how this card turns over. spin 1 or -1 (which way round), and the spring it turns on.
 // foil: draw this card's holo and glare. Blend layers cost a lot on a phone, so only the cards that can be seen turning get them.
-function Card({ card, set, back, pose, move, tilt, active, calm, onPick, loose, onLean, flip = FLIP, foil, iris }) {
+function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPick, loose, onLean, flip = FLIP, foil, iris }) {
   const { zIndex, rotateY, opacity = 1, ...place } = pose;
   // The card's fade is put on its two faces, not on the card: the card keeps its 3D (preserve-3d) for the turn, and iPhone
   // Safari does not apply opacity to a preserve-3d element's turned children. (On the phone the other cards stayed at full
@@ -325,9 +325,15 @@ function Card({ card, set, back, pose, move, tilt, active, calm, onPick, loose, 
   const fade = { opacity }; const fadeMove = { duration: move.duration === 0 ? 0 : 0.25 * SLOW, delay: move.opacity?.delay || 0 };
   const turn = useSpring(rotateY * flip.spin, { stiffness: flip.stiffness / SLOW ** 2, damping: 2 * Math.sqrt(flip.stiffness) / SLOW }); // critically damped: the card turns and stops face up. (The springs used to be looser, about 0.7 of this, and every flip swung 7 to 9 degrees past flat and came back. His note, 7 Dec: "The card flips a little over... it should not flip a little over like it's doing. Kind of looks weird.")
   const on = useMotionValue(0);
-  // The turn starts the moment the card is told to turn, together with its move (see `across` in PackGame for the timing of
-  // the two). It used to wait 230ms for a card coming from the deck, which read as two moves in a row: grow, then flip.
-  useEffect(() => { turn.set(rotateY * flip.spin); }, [turn, rotateY, flip.spin]);
+  // wait: ms before the turn starts, for a card coming over from the deck. It leaves and grows a little first, then turns in
+  // the middle of its move, and the two finish together (see `across` in PackGame). His notes, 7 Dec: first "the card scales
+  // and then flips. Can it scale and flip sort of at the same time", then, when the turn started at once, "It should not flip
+  // as soon as we pick it. It should scale slightly and start flipping in the middle of the motion, not at the start of it."
+  useEffect(() => {
+    if (rotateY !== 180 || !wait || calm) { turn.set(rotateY * flip.spin); return undefined; }
+    const t = setTimeout(() => turn.set(180 * flip.spin), wait * SLOW);
+    return () => clearTimeout(t);
+  }, [turn, rotateY, wait, calm, flip.spin]);
   useEffect(() => { on.set(active ? 1 : 0); }, [on, active]);
   const rotY = useTransform([turn, tilt.y, on], ([t, lean, o]) => t + lean * o);
   const rotX = useTransform([tilt.x, on], ([lean, o]) => lean * o);
@@ -381,20 +387,23 @@ function Card({ card, set, back, pose, move, tilt, active, calm, onPick, loose, 
 // the cut has passed rises along a curve, higher and steeper the further behind the cut it is.
 const SLIVERS = 22; const SLIVER = PACK_W / SLIVERS;
 const CURL = 0.0016; // the curve: rise = CURL x (px behind the cut) squared. About 70px at the free end of a full tear
-function Sliver({ k, d, tear, skin }) {
+// The cut: its height down the pack at each sliver edge. FLAT is the straight one; the 'Follows your finger' option draws its own
+// (line, in PackGame), kept between CUT_MIN and CUT_MAX so it stays on the foil above the print.
+const FLAT = Array(SLIVERS + 1).fill(TEAR_Y); const CUT_MIN = 28; const CUT_MAX = 280;
+function Sliver({ k, d, tear, skin, yL = TEAR_Y, yR = TEAR_Y, curl = CURL }) {
   const x0 = k * SLIVER; const xc = x0 + SLIVER / 2;
   const along = d > 0 ? xc - PACK_L : PACK_R - xc; // where this sliver is on the tear, from the side it starts
   const behind = useTransform(tear, (t) => Math.max(0, Math.abs(t) - along));
-  const y = useTransform(behind, (v) => -CURL * v * v);
-  const rotate = useTransform(behind, (v) => d * Math.atan(2 * CURL * v) * (180 / Math.PI));
-  return <motion.div style={{ ...skin, y, rotate, transformOrigin: `${xc}px ${TEAR_Y}px`, clipPath: `inset(0 ${PACK_W - x0 - SLIVER - 0.5}px ${PACK_H - TEAR_Y}px ${x0 - 0.5}px)` }} />;
+  const y = useTransform(behind, (v) => -curl * v * v);
+  const rotate = useTransform(behind, (v) => d * Math.atan(2 * curl * v) * (180 / Math.PI));
+  return <motion.div style={{ ...skin, y, rotate, transformOrigin: `${xc}px ${(yL + yR) / 2}px`, clipPath: `polygon(${x0 - 0.5}px 0, ${x0 + SLIVER + 0.5}px 0, ${x0 + SLIVER + 0.5}px ${yR}px, ${x0 - 0.5}px ${yL}px)` }} />;
 }
 
 // The pack. tear: how far your finger has pulled the top across, px, signed by direction.
 // The top peels: the part already cut curls up behind your finger (Sliver), light comes out of the cut behind your
 // finger, and once it is off (off) it flies the way you were going and falls.
 // Left alone, the pack sways a little and its glare follows the sway.
-function Pack({ art, calm, tear, dir, off }) {
+function Pack({ art, calm, tear, dir, off, line }) {
   const sway = useMotionValue(0);
   useEffect(() => {
     if (calm || off || dir) { animate(sway, 0, { duration: 0.2 }); return undefined; }
@@ -409,7 +418,9 @@ function Pack({ art, calm, tear, dir, off }) {
   const cutOn = useTransform(tear, (t) => Math.min(1, Math.abs(t) / 24));
   const skin = { ...fill, backgroundImage: `url(${art})`, backgroundSize: '100% 100%' };
   const mask = { WebkitMaskImage: `url(${art})`, maskImage: `url(${art})`, WebkitMaskSize: '100% 100%', maskSize: '100% 100%' };
-  const rest = `inset(${TEAR_Y}px 0 0 0)`;
+  const edge = line || FLAT;
+  const rest = `polygon(${edge.map((y, k) => `${k * SLIVER}px ${y}px`).join(', ')}, ${PACK_W}px ${PACK_H}px, 0 ${PACK_H}px)`; // everything under the cut
+  const curl = CURL * TEAR_Y / Math.max(TEAR_Y, ...edge); // a taller piece bends less: with the full curl its slivers would fan apart at the top
   const d = dir || 1;
   return (
     <motion.div initial={calm ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.28 }} exit={{ y: 640, transition: calm ? { duration: 0 } : PACK_OFF }} style={{ position: 'absolute', left: '50%', top: '50%', width: PACK_W, height: PACK_H, marginLeft: -PACK_W / 2, marginTop: -PACK_H / 2 + PACK_DY, zIndex: 5, perspective: 900, pointerEvents: 'none' }}>
@@ -423,9 +434,9 @@ function Pack({ art, calm, tear, dir, off }) {
           <span style={{ ...text(20, 24, 500, WHITE), letterSpacing: '0.4px' }}>wrapped 2026</span>
         </div>
         <motion.div style={{ ...GLARE, ...PACK_GLARE, ...mask, clipPath: rest, backgroundPosition: glareAt }} />
-        <motion.div style={{ position: 'absolute', top: TEAR_Y - 2, height: 4, borderRadius: 2, left: cutX, width: cutW, opacity: off ? 0 : cutOn, background: WHITE, boxShadow: `0 0 14px 4px ${WHITE}, 0 0 40px 12px ${MAGENTA}` }} />
+        {!line && <motion.div style={{ position: 'absolute', top: TEAR_Y - 2, height: 4, borderRadius: 2, left: cutX, width: cutW, opacity: off ? 0 : cutOn, background: WHITE, boxShadow: `0 0 14px 4px ${WHITE}, 0 0 40px 12px ${MAGENTA}` }} />} {/* the light in a straight cut; a finger's cut has the finger's own trail on it */}
         <motion.div initial={false} animate={off ? { x: [0, d * 60, d * 150], y: [0, -40, 560], rotate: [0, d * 14, d * 50], opacity: [1, 1, 0] } : { x: 0, y: 0, rotate: 0, opacity: 1 }} transition={off ? { duration: 1.1 * SLOW, times: [0, 0.22, 1], ease: ['easeOut', 'easeIn'] } : { duration: 0 }} style={fill}>
-          {Array.from({ length: SLIVERS }, (_, k) => <Sliver key={`${d}${k}`} k={k} d={d} tear={tear} skin={skin} />)}
+          {Array.from({ length: SLIVERS }, (_, k) => <Sliver key={`${d}${k}`} k={k} d={d} tear={tear} skin={skin} yL={edge[k]} yR={edge[k + 1]} curl={curl} />)}
         </motion.div>
       </motion.div>
     </motion.div>
@@ -471,9 +482,9 @@ function Touch({ kind, at }) {
 }
 
 // Sparks from the cut as the top comes off.
-function Sparks() {
+function Sparks({ y = TEAR_Y }) {
   return (
-    <div style={{ position: 'absolute', left: '50%', top: '50%', marginTop: -PACK_H / 2 + PACK_DY + TEAR_Y, pointerEvents: 'none', zIndex: 6 }}>
+    <div style={{ position: 'absolute', left: '50%', top: '50%', marginTop: -PACK_H / 2 + PACK_DY + y, pointerEvents: 'none', zIndex: 6 }}>
       {Array.from({ length: 14 }, (_, k) => {
         const a = Math.PI + (k / 13) * Math.PI; const r = 90 + (k % 3) * 50; // a fan upwards
         return <motion.span key={k} initial={{ x: (k - 6.5) * 14, y: 0, opacity: 1, scale: 1 }} animate={{ x: (k - 6.5) * 14 + Math.cos(a) * r, y: Math.sin(a) * r, opacity: 0, scale: 0.3 }} transition={{ duration: 0.6 + (k % 4) * 0.1, ease: 'easeOut' }} style={{ position: 'absolute', left: -3, top: -3, width: 6, height: 6, borderRadius: '50%', background: k % 2 ? MAGENTA : '#FF9CF9', boxShadow: `0 0 10px ${MAGENTA}` }} />;
@@ -507,7 +518,9 @@ export default function PackGame({ onClose }) {
   const [vary, setVary] = useState(() => loadSettings().open === 'varied'); // does each open card land a little differently
   const [statFirst, setStatFirst] = useState(() => loadSettings().lead === 'stat'); // which line leads: the stat (the number) or the quirk
   const [iris, setIris] = useState(() => loadSettings().shine === 'iris'); // which shine the cards have: gloss, or iridescent
-  useEffect(() => subscribeSettings((v) => { setCards(v.cards); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); }), []);
+  const [freeCut, setFreeCut] = useState(() => loadSettings().cut !== 'straight'); // does the pack tear along the finger's own path, or straight across under the crimp
+  const [line, setLine] = useState(null); // the finger's cut: its height down the pack at each sliver edge (null: straight)
+  useEffect(() => subscribeSettings((v) => { setCards(v.cards); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); }), []);
   const set = CARD_SETS[cards] || CARD_SETS.app;
   // fetch and decode this set's faces while the pack is still sealed, so no card waits on its image mid-flip
   useEffect(() => { CARDS.forEach((c) => { const im = new Image(); im.src = `${set.dir}/${c.id}.jpg`; im.decode?.().catch(() => {}); }); }, [set.dir]);
@@ -581,7 +594,7 @@ export default function PackGame({ onClose }) {
       else { await navigator.clipboard.writeText(line); setCopied(true); setTimeout(() => setCopied(false), 1600); }
     } catch { /* the share sheet was closed */ }
   };
-  const again = () => { tear.set(0); setDir(0); setPhase('sealed'); setStep(0); setFlipped(false); setFocus(null); setLastFocus(null); };
+  const again = () => { tear.set(0); setDir(0); setLine(null); setPhase('sealed'); setStep(0); setFlipped(false); setFocus(null); setLastFocus(null); };
 
   const zip = useRef(0); // how far the cut had got at the last zip tick, px
   // iPhone's rattle while cutting. A switch ticks each time a dragging finger crosses its middle, so at every zip the stage's
@@ -593,7 +606,7 @@ export default function PackGame({ onClose }) {
     if (!sealed && !open) return;
     // not on iPhone: capture hands the lift, and so the click, to the stage, and the switch under the finger (Feel) would never toggle. A touch stays with what it landed on anyway.
     if (!IPHONE) try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* no such pointer: the drag still works while it stays over the stage */ }
-    const at = local(e); press.current = { from: at, moved: false }; zip.current = 0; shake(null); setTrail(sealed ? [at] : []);
+    const at = local(e); press.current = { from: at, moved: false }; zip.current = 0; shake(null); setTrail(sealed ? [at] : []); if (sealed) setLine(null);
   };
   const drag = (e) => {
     if (!press.current) return;
@@ -604,6 +617,11 @@ export default function PackGame({ onClose }) {
       let d = dir;
       if (!d && Math.abs(dx) > 8) { d = Math.sign(dx); setDir(d); }
       if (!d) return;
+      if (freeCut) { // every sliver edge at or ahead of the finger takes the finger's height; the ones it has passed keep theirs
+        const at = (p[0] - (stage.current.offsetWidth / 2 - PACK_W / 2)) / SLIVER;
+        const y = Math.max(CUT_MIN, Math.min(CUT_MAX, p[1] - (stage.current.offsetHeight / 2 - PACK_H / 2 + PACK_DY)));
+        setLine((was) => (was || Array(SLIVERS + 1).fill(y)).map((v, k) => ((k - at) * d >= 0 ? y : v)));
+      }
       // A slash can start beside the pack: the cut begins at the pack's edge, or where the finger went down if that was on the pack.
       const left = stage.current.offsetWidth / 2 - PACK_W / 2 + PACK_L;
       const gone = d > 0 ? p[0] - Math.max(from[0], left) : p[0] - Math.min(from[0], left + SPAN);
@@ -688,19 +706,19 @@ export default function PackGame({ onClose }) {
             // sending it back start at once for every card. (With the stagger left on, only the top-left card, whose delay is 0,
             // came back cleanly; the others hung for up to 0.28s first.)
             const gather = (k) => (done && focus == null && lastFocus == null ? (N - 1 - k) * 0.04 * SLOW : 0);
-            // A card coming over from the small deck: one gesture. It starts to turn as it leaves, and the turn leads (edge-on at
-            // about 0.15s, face up by 0.45s); its travel and growth run over 0.62s on a curve that starts slowly and lands softly.
-            // So it is edge-on while still small and beside the deck, shows its face early, and grows into place face up.
-            // (Turning at the same pace as a quick-starting move was the old swoop: a big card edge-on in mid-screen.)
+            // A card coming over from the small deck: one gesture in three overlapping beats. It leaves the deck and starts to
+            // grow (0 to 0.18s, about a sixth of the way); it turns over through the middle of the move (0.18 to about 0.6s,
+            // edge-on near the halfway point); it lands face up as the move ends (0.7s). The move starts and stops gently, so
+            // the turn sits inside it rather than before or after it.
             const across = open && i === step && flipped && step > 0;
-            const move = calm ? { duration: 0 } : !open ? PULL(i) : fresh ? { duration: 0.95 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : across ? { duration: 0.62 * SLOW, ease: [0.5, 0, 0.2, 1], opacity: { duration: 0.25 * SLOW, delay: 0 } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } };
-            return <Card key={card.id} card={card} set={set} back={back || BACK_ART} pose={pose} move={move} tilt={tilt} active={(open && i === step && flipped) || focus === i} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} foil={done ? focus === i : i === step || i === step + 1} />;
+            const move = calm ? { duration: 0 } : !open ? PULL(i) : fresh ? { duration: 0.95 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : across ? { duration: 0.7 * SLOW, ease: [0.45, 0, 0.3, 1], opacity: { duration: 0.25 * SLOW, delay: 0 } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } };
+            return <Card key={card.id} card={card} set={set} back={back || BACK_ART} pose={pose} move={move} tilt={tilt} active={(open && i === step && flipped) || focus === i} wait={across ? 180 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} foil={done ? focus === i : i === step || i === step + 1} />;
           })}
         </div>
       )}
 
-      <AnimatePresence>{(sealed || phase === 'cut') && art && <Pack key="pack" art={art} calm={calm} tear={tear} dir={dir} off={!sealed} />}</AnimatePresence>
-      {phase === 'cut' && <Sparks />}
+      <AnimatePresence>{(sealed || phase === 'cut') && art && <Pack key="pack" art={art} calm={calm} tear={tear} dir={dir} off={!sealed} line={line} />}</AnimatePresence>
+      {phase === 'cut' && <Sparks y={line ? line.reduce((a, b) => a + b, 0) / line.length : TEAR_Y} />}
 
       {/* the slash: the finger's whole path, a white line with a magenta edge. It stays while the top comes off, then fades. */}
       {trail.length > 1 && (sealed || phase === 'cut') && (
