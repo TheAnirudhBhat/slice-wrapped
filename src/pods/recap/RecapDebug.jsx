@@ -10,7 +10,7 @@ const OPTIONS = [
   ['Recap: game', 'game', [['pack', 'Card pack'], ['town', 'Town (code hunt)'], ['quiz', 'Quiz']]],
   ['Card pack: text', 'lead', [['quirk', 'Quirk first'], ['stat', 'Stat first']], ['pack']],
   ['Card pack: open card', 'open', [['same', 'Same place'], ['varied', 'Different each time']], ['pack']],
-  ['Card pack: art', 'cards', [['metaphor', 'Your images'], ['app', 'In-app style'], ['sguy', 'S guy']], ['pack']],
+  ['Card pack: art', 'cards', [['app', 'In-app style'], ['metaphor', 'Your images'], ['sguy', 'S guy']], ['pack']],
   ['Town: style', 'style', [['toy', '3D toy'], ['day', 'Pixel, day'], ['night', 'Pixel, night'], ['concept:isometric', 'Isometric (concept)'], ['concept:night', 'Night art (concept)']], ['town']],
   ['Quiz: insights', 'count', [[8, '8'], [5, '5'], [3, '3']], ['quiz']],
   ['Both: language', 'lang', [['genz', 'Gen Z'], ['hinglish', 'Hinglish']], ['town', 'quiz']],

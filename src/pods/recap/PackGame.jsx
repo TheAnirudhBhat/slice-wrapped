@@ -454,7 +454,7 @@ export default function PackGame({ onClose }) {
   const [vary, setVary] = useState(() => loadSettings().open === 'varied'); // does each open card land a little differently
   const [statFirst, setStatFirst] = useState(() => loadSettings().lead === 'stat'); // which line leads: the stat (the number) or the quirk
   useEffect(() => subscribeSettings((v) => { setCards(v.cards); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); }), []);
-  const set = CARD_SETS[cards] || CARD_SETS.metaphor;
+  const set = CARD_SETS[cards] || CARD_SETS.app;
   // fetch and decode this set's faces while the pack is still sealed, so no card waits on its image mid-flip
   useEffect(() => { CARDS.forEach((c) => { const im = new Image(); im.src = `${set.dir}/${c.id}.jpg`; im.decode?.().catch(() => {}); }); }, [set.dir]);
   // The screen follows the app's theme (white in light, near-black in dark). While a card is face
@@ -473,14 +473,16 @@ export default function PackGame({ onClose }) {
   const picked = done && focus != null ? CARDS[focus] : null; // the card picked out of the collection: then it is the only thing on screen
   const pick = (i) => { setLastFocus(i); setFocus(i); };
   const idle = useRef(false); // a card is picked and no thumb is on it: it turns by itself
-  const lean = (dx, dy) => { idle.current = !!picked && !dx && !dy; rawY.set(clamp(dx / 4, 26)); rawX.set(clamp(-dy / 6, 18)); }; // a finger over the picked card tilts it; it does not move
+  const held = useRef(false); // a thumb is on the picked card
+  const gyro = useRef(false); // the phone is reporting its tilt: then the phone turns the card, and the idle turn stands down
+  const lean = (dx, dy) => { held.current = !!(dx || dy); idle.current = !!picked && !held.current; rawY.set(clamp(dx / 4, 26)); rawX.set(clamp(-dy / 6, 18)); }; // a finger over the picked card tilts it; it does not move
   // The picked card is the hero and is never quite still: a slow turn left and right with a slight nod, small enough to read
   // as the card catching light. A thumb on it takes over (lean); letting go hands it back.
   useEffect(() => {
     if (!picked || calm) return undefined;
     idle.current = true;
     let raf; const t0 = performance.now();
-    const tick = (t) => { if (idle.current) { const sec = (t - t0) / 1000; rawY.set(Math.sin(sec * 0.9) * 9); rawX.set(Math.sin(sec * 0.6 + 1) * 5); } raf = requestAnimationFrame(tick); };
+    const tick = (t) => { if (idle.current && !gyro.current) { const sec = (t - t0) / 1000; rawY.set(Math.sin(sec * 0.9) * 9); rawX.set(Math.sin(sec * 0.6 + 1) * 5); } raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(raf); idle.current = false; rawX.set(0); rawY.set(0); };
   }, [picked, calm, rawX, rawY]);
@@ -497,12 +499,21 @@ export default function PackGame({ onClose }) {
     press.current = null;
     navigator.vibrate?.(30);
     // iOS only hands out tilt after a touch asks for it; this is that touch
-    try { window.DeviceOrientationEvent?.requestPermission?.().catch(() => {}); } catch { /* not iOS */ }
+    askTilt();
     animate(tear, d * SPAN, { duration: 0.12 }); // the last of the tear finishes itself rather than snapping
     setPhase(calm ? 'open' : 'cut');
     if (!calm) { setTimeout(() => setPhase('clear'), 900 * SLOW); setTimeout(() => setPhase('open'), 1350 * SLOW); } // peek, the pack drops, then the cards come forward as it clears them
   };
   // one tap does the next thing: flip the top card, or put it away and flip the next
+  // The phone's tilt turns the card (the deviceorientation listener below). iOS only hands tilt out after the page asks from
+  // inside a real tap, over https; so it is asked on the pack coming off and again on every finger lifted, until it is given.
+  const tiltOk = useRef(false);
+  const askTilt = () => {
+    if (tiltOk.current) return;
+    const ask = window.DeviceOrientationEvent?.requestPermission;
+    if (!ask) { tiltOk.current = true; return; } // not iOS: nothing to ask
+    try { ask.call(window.DeviceOrientationEvent).then((v) => { tiltOk.current = v === 'granted'; }, () => {}); } catch { /* asked outside a tap: the next one will do */ }
+  };
   const next = () => { navigator.vibrate?.(10); if (!flipped) setFlipped(true); else if (last) { setStep(N); setFlipped(false); } else setStep(step + 1); };
   // Share: a card while it is face up, the whole year on the last screen. The phone's own share sheet where there is one, else the line is copied.
   const [copied, setCopied] = useState(false);
@@ -539,6 +550,7 @@ export default function PackGame({ onClose }) {
     } else if (shown) { rawY.set(clamp(dx / 5, 22)); rawX.set(clamp(-(p[1] - from[1]) / 7, 14)); }
   };
   const up = () => {
+    askTilt();
     if (!press.current) return;
     const { moved } = press.current; press.current = null; if (sealed && Math.abs(tear.get()) < Math.min(SPAN * 0.5, 110)) setTrail([]);
     rawX.set(0); rawY.set(0);
@@ -550,7 +562,7 @@ export default function PackGame({ onClose }) {
   };
   // the phone's own tilt leans the card in play, when no finger is on it
   useEffect(() => {
-    const lean = (e) => { if (press.current || idle.current || e.gamma == null) return; rawY.set(clamp(e.gamma / 2, 18)); rawX.set(clamp(-(e.beta - 45) / 4, 12)); };
+    const lean = (e) => { if (e.gamma == null) return; gyro.current = true; if (press.current || held.current) return; rawY.set(clamp(e.gamma / 2, 18)); rawX.set(clamp(-(e.beta - 45) / 4, 12)); };
     window.addEventListener('deviceorientation', lean);
     return () => window.removeEventListener('deviceorientation', lean);
   }, [rawX, rawY]);

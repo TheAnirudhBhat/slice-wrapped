@@ -92,12 +92,12 @@ export function subscribeRecap(fn) {
 }
 
 // ── settings, changed from the debug panel (RecapDebug.jsx) ──────────────────
-// cards: which card faces the card pack shows: 'metaphor' (his own images), 'app' (in-app reward card style), 'sguy'.
+// cards: which card faces the card pack shows: 'app' (in-app reward card style, the default), 'metaphor' (his own images), 'sguy'.
 // game: 'pack' (the year as a card pack, PackGame.jsx), 'town' (walk around, collect the code) or 'quiz' (guess your year; no code). They are separate games.
 // style: 'toy' | 'day' | 'night' (playable; day and night are the pixel look), or 'concept:<name>' (a still frame from public/recap/styles)
 // lang: which voice the moment lines use. code: how the code shows over the game.
 const SETTINGS_KEY = 'slice.recap2026.settings';
-const DEFAULTS = { lead: 'quirk', open: 'same', cards: 'metaphor', game: 'pack', style: 'toy', lang: 'genz', code: 'digits', tags: true, dpad: false, count: 8 };
+const DEFAULTS = { lead: 'quirk', open: 'same', cards: 'app', game: 'pack', style: 'toy', lang: 'genz', code: 'digits', tags: true, dpad: false, count: 8 };
 
 export function loadSettings() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; } catch { return { ...DEFAULTS }; }
