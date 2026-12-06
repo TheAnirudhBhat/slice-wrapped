@@ -93,8 +93,8 @@ export function subscribeRecap(fn) {
 // style: 'toy' | 'day' (the pixel look, the default).
 // pages: how a stop's moment shows: 'town' (over the place itself) or 'flat' (on slice's colour alone).
 const SETTINGS_KEY = 'slice.recap2026.settings';
-// shine: the card's foil: 'gloss' (a colour sweep with a band of light) or 'iris' (iridescent: the colours change as it turns).
-const DEFAULTS = { shine: 'gloss', lead: 'quirk', open: 'varied', cards: 'app', game: 'pack', style: 'day', pages: 'town', tags: true, count: 8 };
+// shine: the card's foil: 'iris' (iridescent, the default: the colours change as it turns) or 'gloss' (a colour sweep with a band of light).
+const DEFAULTS = { cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cards: 'app', game: 'pack', style: 'day', pages: 'town', tags: true, count: 8 };
 
 export function loadSettings() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; } catch { return { ...DEFAULTS }; }
