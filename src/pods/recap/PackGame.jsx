@@ -299,7 +299,11 @@ const PRINT = { position: 'absolute', margin: 0, fontFamily: FONT, fontWeight: 4
 // flip: how this card turns over. spin 1 or -1 (which way round), and the spring it turns on.
 // foil: draw this card's holo and glare. Blend layers cost a lot on a phone, so only the cards that can be seen turning get them.
 function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, loose, onLean, flip = FLIP, foil }) {
-  const { zIndex, rotateY, ...place } = pose;
+  const { zIndex, rotateY, opacity = 1, ...place } = pose;
+  // The card's fade is put on its two faces, not on the card: the card keeps its 3D (preserve-3d) for the turn, and iPhone
+  // Safari does not apply opacity to a preserve-3d element's turned children. (On the phone the other cards stayed at full
+  // strength behind a picked card, the bottom row showing under it.)
+  const fade = { opacity }; const fadeMove = { duration: move.duration === 0 ? 0 : 0.25 * SLOW, delay: move.opacity?.delay || 0 };
   const turn = useSpring(rotateY * flip.spin, { stiffness: flip.stiffness / SLOW ** 2, damping: flip.damping / SLOW }); // default: the first flip, which he preferred to a looser and to a stiffer one
   const on = useMotionValue(0);
   // late: this card is coming across from the small deck in the corner. It slides out first and turns as it
@@ -327,13 +331,13 @@ function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, l
   return (
     <motion.div initial={IN_PACK} animate={place} transition={move} onTap={onPick} onPan={loose ? (e, info) => onLean(info.offset.x, info.offset.y) : undefined} onPanEnd={loose ? () => onLean(0, 0) : undefined} role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} aria-label={onPick ? card.move || card.name : undefined} onKeyDown={onPick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } } : undefined} style={{ position: 'absolute', left: '50%', top: '50%', width: CARD_W, height: CARD_H, marginLeft: -CARD_W / 2, marginTop: -CARD_H / 2, zIndex, transformStyle: 'preserve-3d', pointerEvents: onPick || loose ? 'auto' : undefined, cursor: loose ? 'grab' : onPick ? 'pointer' : undefined, touchAction: loose ? 'none' : undefined, outline: 'none' }}>
       <motion.div style={{ ...fill, rotateY: rotY, rotateX: rotX, transformStyle: 'preserve-3d', willChange: 'transform' }}>
-        <div style={{ ...side, background: MAGENTA, boxShadow: 'var(--pk-shadow)' }}>
+        <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, background: MAGENTA, boxShadow: 'var(--pk-shadow)' }}>
           <img src={back} alt="" draggable={false} style={{ ...fill, width: '100%', height: '100%', objectFit: 'cover' }} />
           <img src="/assets/splash_logo.svg" alt="" draggable={false} style={{ position: 'absolute', left: '50%', top: '50%', width: 70, height: 28, margin: '-14px 0 0 -35px' }} />
           {foil && <motion.div style={{ ...HOLO, opacity: 0.16, backgroundPosition: holoAt }} />}
           {foil && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glareBack }} />}
-        </div>
-        <div style={{ ...side, transform: 'rotateY(180deg)', background: '#1A0B33', boxShadow: 'var(--pk-shadow)' }}>
+        </motion.div>
+        <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, rotateY: 180, background: '#1A0B33', boxShadow: 'var(--pk-shadow)' }}>
           {/* under a lifted image, for the gap it leaves at the bottom: the image's own last 2% (plain floor), stretched to fill it */}
           {lift > 0 && <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: `scaleY(${lift / 2})`, transformOrigin: '50% 100%' }} />}
           <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: lift ? `translateY(-${lift}%)` : undefined }} />
@@ -346,7 +350,7 @@ function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, l
           {/* the card's name: the one thing it says, plainly. No box, no number. */}
           <span style={{ position: 'absolute', left: 16, bottom: 12, margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px', color: WHITE, textShadow: '0 1px 3px rgba(0,0,0,0.45)' }}>{card.move || card.name}</span>
           <span style={{ ...PRINT, bottom: 16, right: 16, textTransform: 'none' }}>slice</span>
-        </div>
+        </motion.div>
       </motion.div>
     </motion.div>
   );
