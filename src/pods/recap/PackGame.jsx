@@ -175,7 +175,7 @@ const PACK_OFF = { duration: 0.7 * SLOW, ease: [0.45, 0, 0.85, 0.6] }; // the pa
 // (buzz, pause, buzz, ... in ms): a light touch is 8 to 10, a landing 16 to 18, the tear 36. On iPhone each plays as one tick.
 // A new beat replaces one still playing, so quick taps never pile up.
 const BUZZ = {
-  zip: 8, // while slashing: one every 22px of the cut, so the tear is felt under the finger
+  zip: 6, // while slashing: one every 12px of the cut, growing to 20ms by the far side, so the tear rattles and builds under the finger
   off: [36, 800, 10, 1140, 18], // the top comes off; the cards have risen out of the mouth (0.85s); the stack has come forward (2s)
   shut: [8, 50, 8], // a slash that fell short: the top closes again
   flip: [10, 300, 18], // the tap, then the first card landing face up
@@ -187,7 +187,7 @@ const BUZZ = {
 // The pack plays its own haptics (the proto's every-button tick is utils/haptics.js; the stage and the cards opt out of it
 // with data-haptic="off", because that plain tick would cut these patterns short). On iPhone a tick can only come from a
 // finger toggling a switch, so Feel is an invisible one laid over the stage and each card: one tick per tap, no patterns.
-const Feel = () => (IPHONE ? <input type="checkbox" switch="" aria-hidden="true" tabIndex={-1} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', margin: 0, opacity: 0, touchAction: 'none', WebkitTapHighlightColor: 'transparent' }} /> : null);
+const Feel = ({ box }) => (IPHONE ? <input ref={box} type="checkbox" switch="" aria-hidden="true" tabIndex={-1} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', margin: 0, opacity: 0, touchAction: 'none', WebkitTapHighlightColor: 'transparent' }} /> : null);
 
 // The phone's tilt, for leaning a card. gravity: which way is down in the phone's own axes; unlike the raw angles it never
 // jumps when the phone passes upright. leanFrom: how far the phone has turned since it was held at g0, as [sideways, forward],
@@ -292,8 +292,8 @@ const PACK_GLARE = { background: 'linear-gradient(105deg,transparent 45%,rgba(25
 // as it tilts, so the colours seem to change in place rather than sweep across. Each is far wider than the card (only about
 // a quarter of it shows at once), so what is seen is one colour melting into the next, never stripes.
 // Only separable blend modes (overlay, color-dodge): iPhone Safari has been unreliable with hue and color.
-const IRIS = { ...fill, background: 'linear-gradient(125deg, #ff7ad9, #b08cff, #6aa8ff, #5ee6e0, #8dffb0, #fff59a, #ffb38a, #ff7ad9)', backgroundSize: '450% 450%', mixBlendMode: 'overlay' }; // the film: tints the art under it
-const IRIS_LIGHT = { ...fill, background: 'linear-gradient(55deg, #ff7ad9, #fff59a, #5ee6e0, #6aa8ff, #b08cff, #ff7ad9)', backgroundSize: '350% 350%', mixBlendMode: 'color-dodge', opacity: 0.2 }; // its light: the bright parts of the art pick up a second, different colour
+const IRIS = { ...fill, background: 'linear-gradient(125deg, #d94fc4, #8a5cf0, #4a86f0, #35c2cf, #4fd08a, #d8c24a, #e8884f, #d94fc4)', backgroundSize: '450% 450%', mixBlendMode: 'overlay' }; // the film: it shifts the art's hue. Its colours are strong but mid-bright on purpose: in overlay a mid-bright colour pushes some channels up and others down, so the art changes colour and keeps its light, dark and detail. (The first version used pale pastels, which only push up: the illustration faded toward white.)
+const IRIS_LIGHT = { ...fill, background: 'linear-gradient(55deg, transparent 36%, rgba(255,122,217,0.5) 43%, rgba(255,245,154,0.55) 50%, rgba(94,230,224,0.5) 57%, transparent 64%)', backgroundSize: '300% 300%', mixBlendMode: 'overlay' }; // its light: one narrow ribbon of pink, lemon and aqua that crosses the other way. Light is added only inside the ribbon, never over the whole face.
 const GLARE = { ...fill, background: 'linear-gradient(105deg,transparent 38%,rgba(255,255,255,0.75) 50%,transparent 62%)', backgroundSize: '230% 100%', mixBlendMode: 'screen' };
 
 // Colours that depend on the app's theme. pk-on: a card's stage colour is up, so everything on it is white.
@@ -340,9 +340,11 @@ function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, l
   const holoUp = useTransform([rotY, rotX], ([a, b]) => Math.min(0.42, 0.14 + (Math.abs(Math.abs(a) - 180) + Math.abs(b)) * 0.014)); // brighter the more it is turned, never enough to wash the art out
   const sheenUp = useTransform(holoUp, (v) => Math.min(0.9, v * 2.2)); // faint with the card flat, clear once it is turned
   // iridescent: the film slides a long way for a small turn (a few degrees is a new colour), its light the other way
-  const irisAt = useTransform([rotY, rotX], ([a, b]) => `${50 + (Math.abs(a) - 180) * 3.2}% ${50 + b * 4}%`);
-  const irisBack = useTransform([rotY, rotX], ([a, b]) => `${50 - (Math.abs(a) - 180) * 2.4}% ${50 - b * 3}%`);
-  const irisUp = useTransform(holoUp, (v) => Math.min(0.85, 0.3 + v * 1.3)); // always there, stronger once it is turned
+  // Both stay inside 0 to 100%: past that the gradient would repeat, and a slanted gradient does not tile (a hard edge shows).
+  const within = (v) => Math.max(0, Math.min(100, v));
+  const irisAt = useTransform([rotY, rotX], ([a, b]) => `${within(50 + (Math.abs(a) - 180) * 2.2)}% ${within(50 + b * 3)}%`);
+  const irisBack = useTransform([rotY, rotX], ([a, b]) => `${within(50 - (Math.abs(a) - 180) * 2)}% ${within(50 - b * 3)}%`);
+  const irisUp = useTransform(holoUp, (v) => Math.min(0.62, 0.26 + v * 0.9)); // always there, stronger once it is turned, never enough to bury the art
   // the highlight: a round, soft patch of light. It slides across as the card turns and up or down as it tips, and it is
   // faint when the card lies flat.
   const spot = (flat) => ([a, b]) => { const d = Math.abs(a) - flat; const k = Math.min(0.5, 0.1 + (Math.abs(d) + Math.abs(b)) * 0.022); return `radial-gradient(75% 55% at ${50 - d * 2.4}% ${40 - b * 2.6}%, rgba(255,255,255,${k.toFixed(3)}) 0%, rgba(255,255,255,${(k * 0.3).toFixed(3)}) 40%, rgba(255,255,255,0) 72%)`; };
@@ -357,7 +359,7 @@ function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, l
         <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, background: MAGENTA, boxShadow: 'var(--pk-shadow)' }}>
           <img src={back} alt="" draggable={false} style={{ ...fill, width: '100%', height: '100%', objectFit: 'cover' }} />
           <img src="/assets/splash_logo.svg" alt="" draggable={false} style={{ position: 'absolute', left: '50%', top: '50%', width: 70, height: 28, margin: '-14px 0 0 -35px' }} />
-          {foil && <motion.div style={iris ? { ...IRIS, opacity: 0.4, backgroundPosition: irisAt } : { ...HOLO, opacity: 0.16, backgroundPosition: holoAt }} />}
+          {foil && <motion.div style={iris ? { ...IRIS, opacity: 0.32, backgroundPosition: irisAt } : { ...HOLO, opacity: 0.16, backgroundPosition: holoAt }} />}
           {foil && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glareBack }} />}
         </motion.div>
         <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, rotateY: 180, background: '#1A0B33', boxShadow: 'var(--pk-shadow)' }}>
@@ -587,11 +589,16 @@ export default function PackGame({ onClose }) {
   const again = () => { tear.set(0); setDir(0); setPhase('sealed'); setStep(0); setFlipped(false); setFocus(null); setLastFocus(null); };
 
   const zip = useRef(0); // how far the cut had got at the last zip tick, px
+  // iPhone's rattle while cutting. A switch ticks each time a dragging finger crosses its middle, so at every zip the stage's
+  // switch is slid to put the finger on the other side of its middle: a tick per zip instead of one per slash.
+  // ponytail: a guess from how Safari tracks a switch drag, not felt on a phone. If it is silent, the slash still works.
+  const rattle = useRef(null); const flip = useRef(false);
+  const shake = (x) => { const el = rattle.current; if (!el) return; flip.current = !flip.current; el.style.transform = x == null ? '' : `translateX(${x - el.offsetWidth * (flip.current ? 0.75 : 0.25)}px)`; };
   const down = (e) => {
     if (!sealed && !open) return;
     // not on iPhone: capture hands the lift, and so the click, to the stage, and the switch under the finger (Feel) would never toggle. A touch stays with what it landed on anyway.
     if (!IPHONE) try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* no such pointer: the drag still works while it stays over the stage */ }
-    const at = local(e); press.current = { from: at, moved: false }; zip.current = 0; setTrail(sealed ? [at] : []);
+    const at = local(e); press.current = { from: at, moved: false }; zip.current = 0; shake(null); setTrail(sealed ? [at] : []);
   };
   const drag = (e) => {
     if (!press.current) return;
@@ -607,12 +614,12 @@ export default function PackGame({ onClose }) {
       const gone = d > 0 ? p[0] - Math.max(from[0], left) : p[0] - Math.min(from[0], left + SPAN);
       const pulled = gone * d > 0 ? clamp(gone, SPAN) : 0; // only the way you started
       tear.set(pulled);
-      if (Math.abs(pulled) - zip.current >= 22) { zip.current = Math.abs(pulled); tick(BUZZ.zip); }
+      if (Math.abs(pulled) - zip.current >= 12) { zip.current = Math.abs(pulled); tick(BUZZ.zip + Math.round(Math.abs(pulled) / SPAN * 14)); shake(p[0]); }
       if (Math.abs(pulled) >= Math.min(SPAN * 0.85, 190)) detach(d);
     } else if (shown) { rawY.set(clamp(dx / 5, 22)); rawX.set(clamp(-(p[1] - from[1]) / 7, 14)); }
   };
   const up = () => {
-    askTilt();
+    askTilt(); shake(null);
     if (!press.current) return;
     const { moved } = press.current; press.current = null; if (sealed && Math.abs(tear.get()) < Math.min(SPAN * 0.5, 110)) setTrail([]);
     rawX.set(0); rawY.set(0);
@@ -698,7 +705,7 @@ export default function PackGame({ onClose }) {
       )}
 
       {/* the whole stage takes the gesture: a slide to tear the top off, then taps to flip and a drag to lean the card */}
-      {!done && <div role="button" data-haptic="off" tabIndex={0} aria-label={sealed ? 'Slash across the top of the pack to open it' : hint} onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onKeyDown={onKey} style={{ ...NO_SELECT, ...fill, zIndex: 8, cursor: sealed ? 'grab' : 'pointer', touchAction: 'none' }}><Feel /></div>}
+      {!done && <div role="button" data-haptic="off" tabIndex={0} aria-label={sealed ? 'Slash across the top of the pack to open it' : hint} onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onKeyDown={onKey} style={{ ...NO_SELECT, ...fill, zIndex: 8, cursor: sealed ? 'grab' : 'pointer', touchAction: 'none' }}><Feel box={rattle} /></div>}
 
       {/* what to do next, shown rather than said: a fingertip slashes the pack's top, or taps. With reduced motion it is a line of text (below). */}
       <AnimatePresence>
