@@ -28,7 +28,8 @@ const label = { ...text(12, 16, 500, MAGENTA), letterSpacing: '0.24px' };
 const card = { background: PAGE_BG, borderRadius: 24, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' };
 // primary button: V-500 on a card, white on the brand colour (DLS: 16/24 Medium, 12/24 padding, full radius)
 const pill = (onCard) => ({ ...NO_SELECT, ...text(16, 24, 500, onCard ? WHITE : 'rgba(0,0,0,0.9)'), width: '100%', padding: '12px 24px', flexShrink: 0, border: 'none', borderRadius: 100, background: onCard ? MAGENTA : WHITE, letterSpacing: '0.32px', cursor: 'pointer' });
-const quiet = (color) => ({ ...NO_SELECT, ...text(14, 20, 400, color), height: 44, flexShrink: 0, background: 'transparent', border: 'none', cursor: 'pointer' });
+// DLS Tertiary, on colour: text only, white, the same 48px height and 16/24 Medium as every button
+const quiet = () => ({ ...NO_SELECT, ...text(16, 24, 500, WHITE), height: 48, padding: '12px 24px', flexShrink: 0, background: 'transparent', border: 'none', borderRadius: 100, letterSpacing: '0.32px', cursor: 'pointer' });
 const h3 = { ...text(20, 24, 500), letterSpacing: '0.4px' }; // DLS H3: sheet titles
 const body = text(16, 24, 400, GREY);
 const link = { ...NO_SELECT, ...text(16, 24, 500, MAGENTA), height: 48, flexShrink: 0, background: 'transparent', border: 'none', letterSpacing: '0.32px', cursor: 'pointer' }; // the tertiary text link under a primary button
@@ -734,8 +735,9 @@ function TownGame({ onClose, opts }) {
         </div>
       )}
 
+      {/* DLS Small button, on-colour primary: 36 high, 8/16 padding, 14/20 Medium */}
       {phase === 'play' && !concept && !dialog && !moment && (
-        <button type="button" onClick={() => setWide(!wide)} style={{ ...NO_SELECT, ...text(14, 20, 500), position: 'absolute', right: 16, bottom: 36, height: 40, padding: '0 16px', borderRadius: 100, border: 'none', background: PAGE_BG, boxShadow: '0 4px 12px rgba(0,0,0,0.12)', cursor: 'pointer' }}>{wide ? 'Zoom in' : 'Whole town'}</button>
+        <button type="button" onClick={() => setWide(!wide)} style={{ ...NO_SELECT, ...text(14, 20, 500, 'rgba(0,0,0,0.9)'), position: 'absolute', right: 16, bottom: 36, height: 36, padding: '8px 16px', borderRadius: 100, border: 'none', background: '#F6F9FC', letterSpacing: '0.28px', boxShadow: '0 4px 12px rgba(0,0,0,0.12)', cursor: 'pointer' }}>{wide ? 'Zoom in' : 'Whole town'}</button>
       )}
 
       {phase === 'play' && hint && !dialog && !moment && (
