@@ -106,7 +106,7 @@ const text = (size, line, weight, color) => ({ margin: 0, fontFamily: FONT, font
 // Type, from the DLS 2.0 text styles (read from the library, 7 Dec): nothing on this screen uses a size outside them.
 const H1 = text(32, 40, 500, 'var(--text-primary)'); // Header/H1: short, high-emphasis text. The insight sentence.
 const H2 = { ...text(24, 32, 500, 'var(--text-primary)'), letterSpacing: '0.48px' }; // Header/H2: the screen's title
-const BUTTONS = 32 + 48 + 16 + 48; // the end screen's two buttons and the gap under them, px from the bottom
+const BUTTONS = 48 + 16 + 48; // the end screen's two buttons, stacked 16 apart. How far they sit off the bottom is measured (foot): a phone adds its home-indicator inset
 const BODY = { ...text(16, 24, 400, 'var(--text-secondary)'), letterSpacing: '0.32px', marginTop: 8 }; // Paragraph/Body Normal, 8 under its title
 const NO_SELECT = { userSelect: 'none', WebkitUserSelect: 'none', WebkitTapHighlightColor: 'transparent', outline: 'none' };
 const SOFT = 'rgba(255,255,255,0.7)';
@@ -127,10 +127,10 @@ const LANDINGS = [[41, 160, 1.4, 6], [26, 178, 1.36, -5], [54, 148, 1.42, 9], [1
 // focus: on the collection, the card brought to the middle (the others step back).
 // top: the card last picked. It keeps the highest place while it travels back, so it never passes under another card.
 // vary: each open card lands a little differently from the last (debug panel: Card pack: open card).
-export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false) {
+export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32) {
   if (step === N && focus === i) return { x: 0, y: -52, scale: 1.4, rotate: 0, rotateY: 180, opacity: 1, zIndex: 40 }; // picked out of the collection: the middle of the screen, alone
   if (step === N) { // the collection: three rows (3, 3, 2), centred in the room between the heading and the buttons
-    const roof = -h / 2 + 230; const bottom = h / 2 - (BUTTONS + 32); // from 24 under the heading block (it ends 206 down) to 32 above the two buttons
+    const roof = -h / 2 + 230; const bottom = h / 2 - (foot + BUTTONS + 32); // from 24 under the heading block (it ends 206 down) to 32 above the two buttons, wherever the phone's inset has put them
     const pitch = Math.min(142, (bottom - roof) / 3); const size = Math.min(0.36, (pitch - 22) / CARD_H); // a row's height, and the card size that leaves 22px between rows
     // The last card flipped takes the first place (top row, first column) and the others follow it in order. It is the one card
     // on screen when the collection forms, in the middle; going up and left it clears the way for the seven coming in from the
@@ -166,6 +166,33 @@ const PACK_OFF = { duration: 0.7 * SLOW, ease: [0.45, 0, 0.85, 0.6] }; // the pa
 // The pack photo has a black background. Clear it (everything dark that is joined to the
 // edge), so the pack is a real cut-out and cards can rise from behind it.
 // ponytail: a plain flood fill at one threshold; swap for a PNG with alpha if the art is redrawn.
+// A tap you can feel. Android: the Vibration API, for the given milliseconds. iPhone: Safari has no such API, but toggling a
+// switch checkbox plays one light tick, so a hidden one is made, clicked through its label and removed (the ios-haptics
+// trick; iOS 17.4 or 18 on, and only from inside a real tap). On the iPhone it is always that one tick: ms has no effect.
+// ponytail: not checked on a phone; if a later iOS stops scripted clicks from ticking, this falls silent and nothing else breaks.
+// The haptic score: one entry per beat of the pack, timed to what is on screen. Each is an Android pattern
+// (buzz, pause, buzz, ... in ms): a light touch is 8 to 10, a landing 16 to 18, the tear 36. On iPhone each plays as one tick.
+// A new beat replaces one still playing, so quick taps never pile up.
+const BUZZ = {
+  zip: 8, // while slashing: one every 22px of the cut, so the tear is felt under the finger
+  off: [36, 800, 10, 1140, 18], // the top comes off; the cards have risen out of the mouth (0.85s); the stack has come forward (2s)
+  shut: [8, 50, 8], // a slash that fell short: the top closes again
+  flip: [10, 300, 18], // the tap, then the first card landing face up
+  across: [10, 530, 18], // the same for a card that crosses over from the deck before it turns
+  deal: [10, 380, 8, 32, 8, 32, 8, 32, 8, 32, 8, 32, 8, 32, 8, 32, 8, 170, 22], // the last tap; eight cards landing 40ms apart; the buttons arriving
+  pick: [10, 330, 16], // a card picked out of the collection: the tap, then it arriving in the middle
+  home: [10, 330, 12], // it going back to its place
+  press: 10, // a button
+};
+function tick(ms = BUZZ.press) {
+  try {
+    if (navigator.vibrate) { navigator.vibrate(ms); return; }
+    const label = document.createElement('label'); label.ariaHidden = 'true'; label.style.display = 'none';
+    const box = document.createElement('input'); box.type = 'checkbox'; box.setAttribute('switch', '');
+    label.appendChild(box); document.head.appendChild(label); label.click(); document.head.removeChild(label);
+  } catch { /* no haptics here */ }
+}
+
 let packArt;
 function loadPack() {
   packArt ||= new Promise((ok, fail) => {
@@ -441,7 +468,8 @@ export default function PackGame({ onClose }) {
   const [lastFocus, setLastFocus] = useState(null); // the card last picked: kept on top while it returns
   const [focus, setFocus] = useState(null); // on the collection: the card that has been tapped and brought to the middle, if any
   const [high, setHigh] = useState(874); // the stage's height: the collection is fitted to it
-  useEffect(() => { const el = stage.current; const ro = new ResizeObserver(() => setHigh(el.offsetHeight)); ro.observe(el); return () => ro.disconnect(); }, []);
+  const bar = useRef(null); const [foot, setFoot] = useState(32); // the bottom bar, and how far it sits off the bottom of the screen: 32, or more on a phone with a home indicator
+  useEffect(() => { const el = stage.current; const ro = new ResizeObserver(() => { setHigh(el.offsetHeight); setFoot(parseFloat(getComputedStyle(bar.current).bottom) || 32); }); ro.observe(el); return () => ro.disconnect(); }, []);
   const press = useRef(null);
   const [trail, setTrail] = useState([]); // the last few points of the finger's path while slashing the pack, px in the stage
   const tear = useMotionValue(0);
@@ -471,7 +499,7 @@ export default function PackGame({ onClose }) {
   const fresh = open && step === 0 && !flipped; // the cards have just come out
   const shown = open && !done && flipped ? CARDS[step] : null; // the card whose line is on screen
   const picked = done && focus != null ? CARDS[focus] : null; // the card picked out of the collection: then it is the only thing on screen
-  const pick = (i) => { setLastFocus(i); setFocus(i); };
+  const pick = (i) => { tick(BUZZ.pick); setLastFocus(i); setFocus(i); };
   const idle = useRef(false); // a card is picked and no thumb is on it: it turns by itself
   const held = useRef(false); // a thumb is on the picked card
   const gyro = useRef(false); // the phone is reporting its tilt: then the phone turns the card, and the idle turn stands down
@@ -497,7 +525,7 @@ export default function PackGame({ onClose }) {
   // the top is off: d is the way it was pulled
   const detach = (d) => {
     press.current = null;
-    navigator.vibrate?.(30);
+    tick(calm ? 36 : BUZZ.off);
     // iOS only hands out tilt after a touch asks for it; this is that touch
     askTilt();
     animate(tear, d * SPAN, { duration: 0.12 }); // the last of the tear finishes itself rather than snapping
@@ -514,10 +542,12 @@ export default function PackGame({ onClose }) {
     if (!ask) { tiltOk.current = true; return; } // not iOS: nothing to ask
     try { ask.call(window.DeviceOrientationEvent).then((v) => { tiltOk.current = v === 'granted'; }, () => {}); } catch { /* asked outside a tap: the next one will do */ }
   };
-  const next = () => { navigator.vibrate?.(10); if (!flipped) setFlipped(true); else if (last) { setStep(N); setFlipped(false); } else setStep(step + 1); };
+  const next = () => { tick(!flipped ? BUZZ.flip : last ? BUZZ.deal : BUZZ.across);
+    if (!flipped) setFlipped(true); else if (last) { setStep(N); setFlipped(false); } else setStep(step + 1); };
   // Share: a card while it is face up, the whole year on the last screen. The phone's own share sheet where there is one, else the line is copied.
   const [copied, setCopied] = useState(false);
   const share = async () => {
+    tick();
     const one = shown || picked; // a single card is up: share that card
     const line = one ? `${one.say(YEAR[one.id])} ${one.data(YEAR[one.id])}. My 2026 on slice.` : `My 2026 on slice: ${YEAR.busy.payments} payments, a ${YEAR.streak.days}-day streak and ${YEAR.interest.amount} in interest.`;
     try {
@@ -527,10 +557,11 @@ export default function PackGame({ onClose }) {
   };
   const again = () => { tear.set(0); setDir(0); setPhase('sealed'); setStep(0); setFlipped(false); setFocus(null); setLastFocus(null); };
 
+  const zip = useRef(0); // how far the cut had got at the last zip tick, px
   const down = (e) => {
     if (!sealed && !open) return;
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* no such pointer: the drag still works while it stays over the stage */ }
-    const at = local(e); press.current = { from: at, moved: false }; setTrail(sealed ? [at] : []);
+    const at = local(e); press.current = { from: at, moved: false }; zip.current = 0; setTrail(sealed ? [at] : []);
   };
   const drag = (e) => {
     if (!press.current) return;
@@ -546,6 +577,7 @@ export default function PackGame({ onClose }) {
       const gone = d > 0 ? p[0] - Math.max(from[0], left) : p[0] - Math.min(from[0], left + SPAN);
       const pulled = gone * d > 0 ? clamp(gone, SPAN) : 0; // only the way you started
       tear.set(pulled);
+      if (Math.abs(pulled) - zip.current >= 22) { zip.current = Math.abs(pulled); tick(BUZZ.zip); }
       if (Math.abs(pulled) >= Math.min(SPAN * 0.85, 190)) detach(d);
     } else if (shown) { rawY.set(clamp(dx / 5, 22)); rawX.set(clamp(-(p[1] - from[1]) / 7, 14)); }
   };
@@ -557,7 +589,7 @@ export default function PackGame({ onClose }) {
     if (sealed) {
       const pulled = tear.get();
       if (Math.abs(pulled) >= Math.min(SPAN * 0.5, 110)) detach(Math.sign(pulled)); // far enough: it finishes tearing
-      else { setNudge(true); animate(tear, 0, { type: 'spring', stiffness: 400, damping: 28 }).then(() => setDir(0)); } // not far enough: it closes again, and the hint comes up
+      else { if (Math.abs(pulled) > 8) tick(BUZZ.shut); setNudge(true); animate(tear, 0, { type: 'spring', stiffness: 400, damping: 28 }).then(() => setDir(0)); } // not far enough: it closes again, and the hint comes up
     } else if (open && !done && !moved) next();
   };
   // the phone's own tilt leans the card in play, when no finger is on it
@@ -602,7 +634,7 @@ export default function PackGame({ onClose }) {
       {!sealed && (
         <div style={{ ...fill, perspective: 1100, pointerEvents: 'none' }}>
           {CARDS.map((card, i) => {
-            const pose = open ? poseOf(i, step, flipped, high, focus, lastFocus, vary) : emerge(i);
+            const pose = open ? poseOf(i, step, flipped, high, focus, lastFocus, vary, foot) : emerge(i);
             // Forming the collection: the cards fly in together, visible the whole way, each a beat after the last. (A version that
             // kept them hidden until they had spread out, to avoid any crossing, made them pop in near their places and read as a glitch.
             // A little crossing on the way is fine.) Out of the pack the whole stack comes forward as one: no card leads.
@@ -646,12 +678,13 @@ export default function PackGame({ onClose }) {
         )}
       </AnimatePresence>
 
-      <div style={{ position: 'absolute', left: 24, right: 24, bottom: 'calc(32px + env(safe-area-inset-bottom, 0px))', zIndex: 9, display: 'flex', flexDirection: 'column', alignItems: !open || fresh ? 'center' : 'flex-start', gap: 16, pointerEvents: done ? 'auto' : 'none' }}>
+      {/* 32 off the bottom; on a phone with a home indicator, 8 above its inset (the inset is already empty space, so adding 32 to it left a hole under the buttons and pushed them up into the cards) */}
+      <div ref={bar} style={{ position: 'absolute', left: 24, right: 24, bottom: 'max(32px, calc(env(safe-area-inset-bottom, 0px) + 8px))', zIndex: 9, display: 'flex', flexDirection: 'column', alignItems: !open || fresh ? 'center' : 'flex-start', gap: 16, pointerEvents: done ? 'auto' : 'none' }}>
         {calm && nudge && (sealed || (open && !done)) && <motion.p key={sealed ? 'slide' : hint} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="pk-pill" style={{ ...text(12, 16, 500), letterSpacing: '0.24px', height: 36, padding: '0 16px', borderRadius: 18, display: 'flex', alignItems: 'center' }}>{sealed ? 'Slash across the top to open' : hint}</motion.p>}
         {done && !picked && (
           <motion.div initial={{ opacity: 0, y: calm ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: calm || lastFocus != null ? 0 : 0.85 }} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <button type="button" onClick={onClose} style={{ ...NO_SELECT, ...text(16, 24, 500, WHITE), width: '100%', height: 48, padding: '12px 24px', border: 'none', borderRadius: 100, background: MAGENTA, letterSpacing: '0.32px', cursor: 'pointer' }}>Done</button>
-            <button type="button" onClick={again} className="pk-tertiary" style={{ ...NO_SELECT, ...text(16, 24, 500), width: '100%', height: 48, padding: '12px 24px', borderRadius: 100, letterSpacing: '0.32px', background: 'transparent', border: 'none', cursor: 'pointer' }}>Open it again</button>
+            <button type="button" onClick={() => { tick(); onClose(); }} style={{ ...NO_SELECT, ...text(16, 24, 500, WHITE), width: '100%', height: 48, padding: '12px 24px', border: 'none', borderRadius: 100, background: MAGENTA, letterSpacing: '0.32px', cursor: 'pointer' }}>Done</button>
+            <button type="button" onClick={() => { tick(); again(); }} className="pk-tertiary" style={{ ...NO_SELECT, ...text(16, 24, 500), width: '100%', height: 48, padding: '12px 24px', borderRadius: 100, letterSpacing: '0.32px', background: 'transparent', border: 'none', cursor: 'pointer' }}>Open it again</button>
           </motion.div>
         )}
       </div>
@@ -661,7 +694,7 @@ export default function PackGame({ onClose }) {
     "Maintain the back and the share, but we should not have the go-back CTA." */}
       <div style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 9 }}>
         <div style={{ height: 'var(--status-reserve, 54px)' }} />
-        <AppBar variant="standard" title={null} leading={picked ? undefined : <CloseGlyph />} onBack={picked ? () => setFocus(null) : onClose} actions={done || shown ? [<ShareAction key="share" onShare={share} copied={copied} />] : []} />
+        <AppBar variant="standard" title={null} leading={picked ? undefined : <CloseGlyph />} onBack={picked ? () => { tick(BUZZ.home); setFocus(null); } : onClose} actions={done || shown ? [<ShareAction key="share" onShare={share} copied={copied} />] : []} />
       </div>
     </div>
   );
