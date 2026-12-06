@@ -15,13 +15,12 @@
 //        — Save | Transfer button row (Save replaced Request, matching the live app) (white-20 bg, 16/24 Medium, equal flex)
 //   6. Bottom nav (rendered by App.jsx)
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useL1 } from '../../components/L1Stack.jsx';
 import { SPLASH_EXIT_MS, useBoot } from '../../boot.js';
 import Avatar from '../../components/Avatar.jsx';
 import EmphasisPill from '../../components/EmphasisPill.jsx';
-import { CODE, saveRecap } from '../recap/data.js';
 import formatINR from '../../utils/formatINR.js';
 
 import { BRAND_BG, WHITE, WHITE_05, WHITE_10, WHITE_20, WHITE_70 } from '../../tokens.js';
@@ -442,8 +441,7 @@ export default function L0ValentinoHome({ onScrollChange }) {
       }
       if (prev === '0') return key;
       const [intPart, decPart] = prev.split('.');
-      // the recap code is 8 digits, one more than an amount may have: let it through
-      if (decPart === undefined && intPart + key !== CODE) {
+      if (decPart === undefined) {
         const proposed = Number(intPart + key);
         if (proposed > 5000000) return prev; // ₹50,00,000 cap
         if ((intPart + key).length > 7) return prev;
@@ -451,13 +449,6 @@ export default function L0ValentinoHome({ onScrollChange }) {
       return prev + key;
     });
   };
-
-  // slice recap 2026: the code from the pixel game, typed here, opens the reward
-  useEffect(() => {
-    if (amount !== CODE) return undefined;
-    const t = setTimeout(() => { saveRecap({ unlocked: true }); setAmount('0'); push('recapUnlock'); }, 400);
-    return () => clearTimeout(t);
-  }, [amount, push]);
 
   return (
     <div

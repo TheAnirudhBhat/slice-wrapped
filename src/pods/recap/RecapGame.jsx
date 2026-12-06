@@ -1,19 +1,18 @@
 // slice recap 2026, the pixel game. Opens from the "2026 Recap" pill on Pay home.
-// Flow: splash → menu (the three steps) → how it works → quick play or the town → share card →
-// what slice paid you → the code. Quick play asks a question before each reveal.
+// Flow: the opening (the town under slice's colour) → how to play → the town → share card → what slice paid you.
 // The town fills the whole screen. Drag to look around; tap a place or a person and
 // the mascot walks there. Each of the eight stops plays its own short moment (a scene
-// while the number counts up) and gives one digit of the code. A few things hide a secret.
+// while the number counts up). A few things hide a secret.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { T, INK, MAGENTA, loadArt, loadStickers, renderGround } from './art.js';
-import { PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, V_100, SLATE_30, WHITE } from '../../tokens.js';
+import { PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, V_100, WHITE } from '../../tokens.js';
 import { buildTown, buildIsoTown } from './maps.js';
 import PackGame from './PackGame.jsx';
 import QuizGame from './QuizGame.jsx';
-import { CODE, STOPS, SECRETS, NOTES, SHARE, MOOD, EARNED, VERDICT, QUIZ_PICK, loadRecap, saveRecap, resetRecap, loadSettings, subscribeSettings } from './data.js';
+import { STOPS, SECRETS, NOTES, SHARE, MOOD, EARNED, VERDICT, QUIZ_PICK, loadRecap, saveRecap, resetRecap, loadSettings, subscribeSettings } from './data.js';
 
-const TOWN = 'slicepur'; // the world's name
+const TOWN = 'S City'; // the world's name
 const STEP_MS = 120; // one tile
 const DIRS = { down: [0, 1, 0], left: [-1, 0, 1], right: [1, 0, 2], up: [0, -1, 3] }; // third: the mascot sheet's row
 const FACING = [[0, 1], [-1, 0], [1, 0], [0, -1]];
@@ -33,7 +32,8 @@ const quiet = () => ({ ...NO_SELECT, ...text(16, 24, 500, WHITE), height: 48, pa
 const h3 = { ...text(20, 24, 500), letterSpacing: '0.4px' }; // DLS H3: sheet titles
 const body = text(16, 24, 400, GREY);
 const link = { ...NO_SELECT, ...text(16, 24, 500, MAGENTA), height: 48, flexShrink: 0, background: 'transparent', border: 'none', letterSpacing: '0.32px', cursor: 'pointer' }; // the tertiary text link under a primary button
-const STEPS = ['Find your insights', 'Get a number', 'Crack the code'];
+// how to play: a sprite from the town, a title, one line
+const HOW = [['me', 'Tap a place', 'The S guy walks there.'], ['cafe', 'Find 8 places', 'Each one knows something about your year.'], ['fountain', 'Look around', 'Drag the town. A few things hide a secret.']];
 
 // ── pixel bits ───────────────────────────────────────────────────────────────
 const DIGITS = {
@@ -68,8 +68,8 @@ function Bitmap({ rows, px, color, outline }) {
 }
 // `outline` draws a 1px rim in that colour, for digits that sit straight on the game
 const PixelDigit = ({ d, px = 2, color = INK, outline }) => <Bitmap rows={DIGITS[d]} px={px} color={color} outline={outline} />;
-function CodeRow({ digits = CODE, px = 4, color = BLACK }) {
-  return <div role="img" aria-label={`Code ${digits}`} style={{ display: 'flex', gap: px * 1.5 }}>{[...digits].map((d, i) => <PixelDigit key={i} d={d} px={px} color={color} />)}</div>;
+function PixelRow({ digits, px = 4, color = BLACK }) {
+  return <div role="img" aria-label={digits} style={{ display: 'flex', gap: px * 1.5 }}>{[...digits].map((d, i) => <PixelDigit key={i} d={d} px={px} color={color} />)}</div>;
 }
 
 // ── sprites in the UI ────────────────────────────────────────────────────────
@@ -90,10 +90,6 @@ function Art({ sprite, box }) {
   const w = Math.round(sprite.w * k); const h = Math.round(sprite.h * k);
   useEffect(() => { const c = ref.current; c.width = w * 2; c.height = h * 2; const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(sprite.canvas, 0, 0, w * 2, h * 2); }, [sprite, w, h]);
   return <canvas ref={ref} aria-hidden="true" style={{ width: w, height: h, flexShrink: 0 }} />;
-}
-export function Mascot({ size = 40 }) {
-  const art = useArt('toy'); // slice's own render of the S guy
-  return art ? <Art sprite={art.hero} box={size} /> : <span style={{ width: size, height: size, flexShrink: 0 }} />;
 }
 
 // ── the world on a canvas ────────────────────────────────────────────────────
@@ -152,7 +148,7 @@ function drawWorld(ctx, world, s, cx, cy, [vw, vh], now, live = true) {
   // back to front, so you can walk behind a tree or a roof: everything behind the S guy, then him, then everything in front
   const front = view.iso ? (e) => fx < e.x + e.cols - 0.01 && fy < e.y + e.rows - 0.01 : (e) => e.sort > fy * T + T;
   const stand = (e) => {
-    const sp = e.type === 'chest' && s.finished ? art.sprites.chestOpen : e.sprite;
+    const sp = e.sprite;
     // a building the S guy has walked behind goes see-through, so you never lose him
     const hides = view.iso && e.cols === 5 && front(e) && mx > e.dx && mx < e.dx + sp.w && my > e.dy && my < e.dy + sp.h + 8;
     if (hides) ctx.globalAlpha = 0.4;
@@ -176,27 +172,13 @@ function drawWorld(ctx, world, s, cx, cy, [vw, vh], now, live = true) {
     ctx.drawImage(f.canvas, mx - f.w / 2 - cx, my - f.h - cy, f.w, f.h);
   }
   for (const e of world.standing) if (front(e)) stand(e);
-  if (s.opts?.style === 'night') { // the same town after dark: a violet wash, then warm light at lamps and shopfronts
-    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#4A3AA8'; ctx.fillRect(0, 0, vw, vh);
-    ctx.globalCompositeOperation = 'lighter';
-    for (const e of ents) {
-      const lamp = e.type === 'lamp'; if (!lamp && e.cols !== 5) continue;
-      const x = e.tx - cx; const y = (lamp ? e.dy + 12 : e.dy + e.sprite.h * 0.68) - cy; const r = lamp ? 78 : 96;
-      const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
-      glow.addColorStop(0, lamp ? 'rgba(255,196,96,0.6)' : 'rgba(255,170,110,0.38)'); glow.addColorStop(1, 'rgba(255,170,110,0)');
-      ctx.fillStyle = glow; ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-    ctx.globalCompositeOperation = 'source-over';
-  }
-  if (!live || s.opts?.tags === false) return;
-  // name tags: magenta while a stop still has a number for you, quiet once it is done
+  if (!live || s.opts?.tags === false || s.focus?.over) return; // no tags under a moment that plays over the town
+  // name tags: magenta while a stop is still unseen, quiet once it is done
   ctx.font = `500 12px ${FONT}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-  const allFound = s.found.every(Boolean);
   for (const e of ents) {
-    const stop = e.act?.kind === 'stop';
-    if (!stop && !(e.act?.kind === 'chest' && allFound && !s.finished)) continue;
-    const open = !stop || !s.found[e.act.id];
-    const name = stop ? e.tag : 'Open me';
+    if (e.act?.kind !== 'stop') continue;
+    const open = !s.found[e.act.id];
+    const name = e.tag;
     const w = Math.ceil(ctx.measureText(name).width) + 20;
     const x = e.tx - cx; const y = e.dy - cy - 14 + (open ? Math.round(Math.sin(now / 280 + e.x) * 2) : 0);
     ctx.beginPath(); ctx.roundRect(x - w / 2, y - 10, w, 20, 10);
@@ -207,7 +189,7 @@ function drawWorld(ctx, world, s, cx, cy, [vw, vh], now, live = true) {
 }
 
 // ── cards over the game ──────────────────────────────────────────────────────
-const Styles = () => <style>{'@keyframes recap-in{from{opacity:0;transform:translateY(12px)}}.recap-in{animation:recap-in 0.35s cubic-bezier(0.25,0.1,0.25,1) both}@keyframes recap-fade{from{opacity:0}}.recap-fade{animation:recap-fade 0.25s both}@keyframes recap-pop{from{transform:scale(0)}60%{transform:scale(1.3)}}.recap-pop{display:block;animation:recap-pop 0.25s both}@keyframes recap-drop{from{transform:translateY(-140px);opacity:0}}.recap-drop{animation:recap-drop 0.25s ease-in both}@keyframes recap-pulse{50%{transform:scale(1.15)}}.recap-pulse{display:block;transform-origin:50% 100%;animation:recap-pulse 0.5s ease-in-out infinite}@keyframes recap-slide{from{transform:translateX(-80px);opacity:0}}.recap-slide{display:block;animation:recap-slide 0.6s cubic-bezier(0.25,0.1,0.25,1) both}@keyframes recap-send{from{transform:translateX(0);opacity:0}15%,85%{opacity:1}to{transform:translateX(104px);opacity:0}}.recap-send{opacity:0;animation:recap-send 1.4s linear infinite}@keyframes recap-rise{from{transform:translateY(0);opacity:1}to{transform:translateY(-36px);opacity:0}}.recap-rise{opacity:0;animation:recap-rise 1.5s ease-out infinite}@keyframes recap-sheet{from{transform:translateY(100%)}}.recap-sheet{animation:recap-sheet 280ms cubic-bezier(0.22,1,0.36,1) both}@media (prefers-reduced-motion:reduce){.recap-sheet,.recap-in,.recap-fade,.recap-pop,.recap-drop,.recap-pulse,.recap-slide,.recap-send,.recap-rise{animation:none}}'}</style>;
+const Styles = () => <style>{'@keyframes recap-in{from{opacity:0;transform:translateY(12px)}}.recap-in{animation:recap-in 0.35s cubic-bezier(0.25,0.1,0.25,1) both}@keyframes recap-fade{from{opacity:0}}.recap-fade{animation:recap-fade 0.25s both}@keyframes recap-pop{from{transform:scale(0)}60%{transform:scale(1.3)}}.recap-pop{display:block;animation:recap-pop 0.25s both}@keyframes recap-drop{from{transform:translateY(-140px);opacity:0}}.recap-drop{animation:recap-drop 0.25s ease-in both}@keyframes recap-pulse{50%{transform:scale(1.15)}}.recap-pulse{display:block;transform-origin:50% 100%;animation:recap-pulse 0.5s ease-in-out infinite}@keyframes recap-slide{from{transform:translateX(-80px);opacity:0}}.recap-slide{display:block;animation:recap-slide 0.6s cubic-bezier(0.25,0.1,0.25,1) both}@keyframes recap-send{from{transform:translateX(0);opacity:0}15%,85%{opacity:1}to{transform:translateX(104px);opacity:0}}.recap-send{opacity:0;animation:recap-send 1.4s linear infinite}@keyframes recap-rise{from{transform:translateY(0);opacity:1}to{transform:translateY(-36px);opacity:0}}.recap-rise{opacity:0;animation:recap-rise 1.5s ease-out infinite}@keyframes recap-float{from{transform:translateY(0) scale(0.6);opacity:0}20%{opacity:1}to{transform:translateY(-130px) scale(1);opacity:0}}.recap-float{opacity:0;animation:recap-float 1.1s ease-out both}@keyframes recap-sheet{from{transform:translateY(100%)}}.recap-sheet{animation:recap-sheet 280ms cubic-bezier(0.22,1,0.36,1) both}@media (prefers-reduced-motion:reduce){.recap-sheet,.recap-in,.recap-fade,.recap-pop,.recap-drop,.recap-pulse,.recap-slide,.recap-send,.recap-rise,.recap-float{animation:none}}'}</style>;
 
 // The standard slice bottom sheet: fixed to the bottom edge, 16px top corners, 24px padding, a 30% scrim
 // that dismisses on tap (when onScrim is given). One primary button; an escape, if any, is a text link under it.
@@ -219,7 +201,7 @@ function Sheet({ onScrim, children }) {
   );
 }
 
-// A note from the town (a secret, a locked chest, a house): picture, title, one line, one button.
+// A note from the town (a secret, a house): picture, title, one line, one button.
 function Dialog({ page, art, onDone, advance }) {
   advance.current = onDone;
   useEffect(() => () => { advance.current = null; }, [advance]);
@@ -323,41 +305,90 @@ const SCENES = {
     </div>
   ),
 };
+// The other way a moment shows (debug panel: place pages): over the town itself. The camera holds on
+// the place (z: how far it pushes in, at: how far down the screen the place sits) and slice's colour
+// rises from the bottom to hold the number. A scene is drawn from the place's middle: (0, 0) is a
+// little below its centre, minus is up. A building's roof starts near -150, a person's head near -70.
+const outlined = (rows, px, color = WHITE, rim = INK) => <Bitmap rows={rows} px={px} color={color} outline={rim} />;
+const HOUSE = { z: 1.6, at: 0.34 }; const PERSON = { z: 2.2, at: 0.36 };
+const OVER = {
+  // the year as 365 days on a signboard; the 318 you paid on light up
+  guide: { z: 2.2, at: 0.42, Scene: ({ k }) => (
+    <div style={{ position: 'absolute', left: -108, bottom: 150, padding: 8, background: INK, lineHeight: 0 }}>
+      <Field cols={25} total={365} pitch={8} k={k} paint={(ctx, i, x, y, on) => { ctx.fillStyle = on && (i * 7919) % 365 >= 47 ? '#FFFFFF' : 'rgba(255,255,255,0.22)'; ctx.fillRect(x, y, 6, 6); }} />
+    </div>
+  ) },
+  // the roof catches fire, middle first. slice fire is its own colour
+  arcade: { ...HOUSE, Scene: ({ k }) => (
+    <div style={{ position: 'absolute', left: -130, bottom: 150, width: 260, display: 'flex', alignItems: 'flex-end' }}>
+      {[4, 5, 7, 5, 4].map((px, i) => (
+        <span key={i} style={{ width: px * 10, flexShrink: 0, display: 'grid', placeItems: 'center' }}>
+          {k > [0.6, 0.3, 0, 0.3, 0.6][i] && <span className="recap-pop"><span className="recap-pulse" style={{ animationDelay: `${i * 0.12}s` }}>{outlined(GLYPHS.flame, px, i === 2 ? MAGENTA : WHITE, i === 2 ? WHITE : INK)}</span></span>}
+        </span>
+      ))}
+    </div>
+  ) },
+  // coins drop into stacks over the roof
+  bank: { ...HOUSE, Scene: ({ k }) => (
+    <div style={{ position: 'absolute', left: -102, bottom: 158, width: 204, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 6 }}>
+      {[2, 4, 6, 7, 5, 4, 2].map((n, c) => (
+        <div key={c} style={{ display: 'flex', flexDirection: 'column-reverse' }}>
+          {Array.from({ length: Math.round(n * k) }, (_, i) => <span key={i} className="recap-drop" style={{ width: 24, height: 9, marginTop: -2, boxSizing: 'border-box', background: GOLD, border: `2px solid ${INK}` }} />)}
+        </div>
+      ))}
+    </div>
+  ) },
+  // a cup for every visit streams off the roof while the number counts; a gold one lands when it is done
+  cafe: { ...HOUSE, Scene: ({ stage }) => (
+    <>
+      {Array.from({ length: 16 }, (_, i) => <span key={i} className="recap-float" style={{ position: 'absolute', left: ((i * 53) % 180) - 105, top: -107, animationDelay: `${i * 0.1}s` }}>{outlined(GLYPHS.cup, 3)}</span>)}
+      {stage >= 1 && <span className="recap-pop" style={{ position: 'absolute', left: -30, top: -233 }}>{outlined(GLYPHS.cup, 6, GOLD)}</span>}
+    </>
+  ) },
+  // fourteen sparks strike over the shop, one by one
+  shop: { ...HOUSE, Scene: ({ k }) => (
+    <div style={{ position: 'absolute', left: -119, bottom: 156, display: 'grid', gridTemplateColumns: 'repeat(7, 34px)' }}>
+      {Array.from({ length: 14 }, (_, i) => <span key={i} style={{ width: 34, height: 34, display: 'grid', placeItems: 'center' }}>{i < Math.round(14 * k) && <span className="recap-pop">{outlined(GLYPHS.bolt, 3, GOLD)}</span>}</span>)}
+    </div>
+  ) },
+  // the auto-replies pop up over the traveller, in the town's own name-tag style
+  traveller: { ...PERSON, Scene: () => [['On leave', -122, -112, 0.3], ['Back Monday', 8, -150, 0.9], ['Slow to reply', -64, -188, 1.5]].map(([words, x, y, delay]) => (
+    <span key={words} className="recap-pop" style={{ ...text(12, 16, 500, INK), position: 'absolute', left: x, top: y, whiteSpace: 'nowrap', padding: '4px 10px', borderRadius: 100, background: WHITE, border: `1.5px solid ${INK}`, animationDelay: `${delay}s` }}>{words}</span>
+  )) },
+  // the streak fills up over the runner, one bar a day
+  runner: { ...PERSON, Scene: ({ k }) => (
+    <div style={{ position: 'absolute', left: -126, bottom: 84, display: 'flex', gap: 2, padding: 4, background: INK }}>
+      {Array.from({ length: 41 }, (_, i) => <span key={i} style={{ width: 4, height: 14, background: i < Math.round(41 * k) ? GOLD : 'rgba(255,255,255,0.3)' }} />)}
+    </div>
+  ) },
+  // the S guy, standing just below Rahul, keeps sending him money; he likes it
+  rahul: { ...PERSON, Scene: () => (
+    <>
+      {[0, 1, 2, 3].map((i) => <span key={i} className="recap-float" style={{ position: 'absolute', left: -10, top: 100, animationDelay: `${i * 0.28}s`, animationIterationCount: 'infinite' }}>{outlined(GLYPHS.rupee, 2, GOLD)}</span>)}
+      {[0, 1, 2].map((i) => <span key={i} className="recap-rise" style={{ position: 'absolute', left: -34 + i * 24, top: -100, animationDelay: `${0.4 + i * 0.5}s` }}>{outlined(GLYPHS.heart, 2, MAGENTA, WHITE)}</span>)}
+    </>
+  ) },
+};
 // two stops show their number in their own way
 const HEROES = {
   // three reels spin, then lock left to right
-  arcade: ({ k, value }) => (
+  arcade: ({ k, value, weight }) => (
     <span style={{ display: 'flex', gap: 8 }}>
-      {[...value].map((d, i) => <span key={i} style={{ ...text(64, 96, 700, MAGENTA), width: 72, height: 96, borderRadius: 16, background: '#FFFFFF' }}>{k >= 0.5 + (0.5 * i) / (value.length - 1) ? d : Math.floor(Math.random() * 10)}</span>)}
+      {[...value].map((d, i) => <span key={i} style={{ ...text(64, 96, weight, MAGENTA), width: 72, height: 96, borderRadius: 16, background: '#FFFFFF' }}>{k >= 0.5 + (0.5 * i) / (value.length - 1) ? d : Math.floor(Math.random() * 10)}</span>)}
     </span>
   ),
   // letters flip through the alphabet and settle left to right
-  traveller: ({ k, value }) => (
-    <span style={{ ...text(40, 48, 700, '#FFFFFF'), display: 'flex' }}>
+  traveller: ({ k, value, weight }) => (
+    <span style={{ ...text(40, 48, weight, '#FFFFFF'), display: 'flex' }}>
       {[...value].map((ch, i) => <span key={i} style={{ width: '0.62em', textAlign: 'center' }}>{ch === ' ' || k >= (i + 1) / value.length ? ch : String.fromCharCode(65 + Math.floor(Math.random() * 26))}</span>)}
     </span>
   ),
 };
 
-// The code so far, as eight slots. `fresh` lists the slots that were just filled; they pop once `landed`.
-function CodeSlots({ found, fresh, landed, small }) {
-  const [w, h, px] = small ? [20, 28, 2] : [32, 44, 3];
-  return (
-    <span role="img" aria-label={`Your code: ${found.filter(Boolean).length} of ${found.length} slots filled`} style={{ display: 'flex', gap: small ? 4 : 6 }}>
-      {found.map((f, i) => (
-        <span key={i} className={fresh?.includes(i) && landed ? 'recap-pop' : undefined} style={{ width: w, height: h, borderRadius: small ? 6 : 10, display: 'grid', placeItems: 'center', background: fresh?.includes(i) ? MAGENTA : f ? V_100 : SLATE_30 }}>
-          {f ? <PixelDigit d={CODE[i]} px={px} color={fresh?.includes(i) ? '#FFFFFF' : BLACK} /> : <span style={{ width: 6, height: 6, borderRadius: 3, background: 'rgba(9,11,12,0.2)' }} />}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-// A stop's five seconds: its scene plays while the number counts up, then its digit drops into the code.
-function Moment({ stop, art, found, fresh, verdict, sticker, lang, onDone, advance }) { // found: the town's code so far; sticker: the quiz's reaction (it has no code)
-  const line = stop.line[lang] ?? stop.line.genz;
+// A stop's five seconds: its scene plays while the number counts up, then how many places you have seen.
+function Moment({ stop, art, found, last, flat, verdict, sticker, onDone, advance }) { // found: the town's stops so far; sticker: the quiz's reaction
   const reduce = useReducedMotion();
-  const [stage, setStage] = useState(reduce ? 2 : 0); // 0 counting · 1 the line · 2 the digit
+  const [stage, setStage] = useState(reduce ? 2 : 0); // 0 counting · 1 the line · 2 tap to go on
   const [k, setK] = useState(reduce ? 1 : 0); // how far the count has got, 0..1
   useEffect(() => {
     if (reduce) return undefined;
@@ -370,32 +401,35 @@ function Moment({ stop, art, found, fresh, verdict, sticker, lang, onDone, advan
   const next = () => { if (stage < 2) { setStage(2); setK(1); } else onDone(); };
   advance.current = next;
   useEffect(() => () => { advance.current = null; }, [advance]);
-  const Scene = SCENES[stop.look]; const Hero = HEROES[stop.look];
+  const Scene = SCENES[stop.look]; const Hero = HEROES[stop.look]; const Over = flat ? null : OVER[stop.look];
   const m = stop.number.match(/^(\D*)([\d,]+)(.*)$/);
   const counted = m ? `${m[1]}${Math.round(Number(m[2].replace(/,/g, '')) * k).toLocaleString('en-IN')}${m[3]}` : stop.number;
-  const size = stop.number.length <= 3 ? 144 : stop.number.length <= 6 ? 96 : 72;
+  const size = stop.number.length <= 3 ? (Over ? 120 : 144) : stop.number.length <= 6 ? 96 : 72;
   return (
-    <button type="button" onClick={next} aria-label={`${stop.label}: ${stop.number}. ${line}`} className="recap-fade" style={{ ...NO_SELECT, position: 'absolute', inset: 0, border: 'none', background: MAGENTA, padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'pointer', textAlign: 'center' }}>
-      <span style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '0 12px' }}>
-        <span aria-hidden="true" style={{ height: 184, marginBottom: 16, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}><Scene k={k} art={art} /></span>
+    <button type="button" onClick={next} aria-label={`${stop.label}: ${stop.number}. ${stop.line}`} className="recap-fade" style={{ ...NO_SELECT, position: 'absolute', inset: 0, border: 'none', background: Over ? `linear-gradient(to bottom, rgba(211,10,215,0) 44%, ${MAGENTA} 64%)` : MAGENTA, padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'pointer', textAlign: 'center' }}>
+      {Over && <span aria-hidden="true" style={{ position: 'absolute', left: '50%', top: `${Over.at * 100}%`, width: 0, height: 0 }}><Over.Scene k={k} stage={stage} /></span>}
+      <span style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: Over ? 'flex-end' : 'center', gap: 8, padding: Over ? '0 12px 24px' : '0 12px' }}>
+        {!Over && <span aria-hidden="true" style={{ height: 184, marginBottom: 16, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}><Scene k={k} art={art} /></span>}
         {sticker ? (
           <>
             {verdict && <span style={{ ...text(12, 16, 500, WHITE), letterSpacing: '0.24px', padding: '6px 12px', borderRadius: 100, background: 'rgba(255,255,255,0.2)', marginBottom: 4 }}>{verdict}</span>}
-            <span style={{ ...text(28, 36, 500, WHITE), opacity: 0.2 + 0.8 * k }}>{stop.wink[lang] ?? stop.wink.genz}</span>
-            <span style={{ ...text(16, 24, 400, 'rgba(255,255,255,0.8)'), opacity: stage >= 1 ? 1 : 0, transition: 'opacity 0.3s' }}>{stop.fact[lang] ?? stop.fact.genz}</span>
+            <span style={{ ...text(28, 36, 500, WHITE), opacity: 0.2 + 0.8 * k }}>{stop.wink}</span>
+            <span style={{ ...text(16, 24, 400, 'rgba(255,255,255,0.8)'), opacity: stage >= 1 ? 1 : 0, transition: 'opacity 0.3s' }}>{stop.fact}</span>
           </>
         ) : (
           <>
             <span style={text(16, 24, 500, 'rgba(255,255,255,0.8)')}>{stop.label}</span>
-            {Hero ? <Hero k={k} value={stop.number} /> : <span style={{ ...text(size, Math.round(size * 1.1), 700, '#FFFFFF'), letterSpacing: '-0.02em' }}>{counted}</span>}
-            <span style={{ ...text(18, 26, 400, '#FFFFFF'), minHeight: 26, opacity: stage >= 1 ? 1 : 0, transition: 'opacity 0.3s' }}>{line}</span>
+            {Hero ? <Hero k={k} value={stop.number} weight={Over ? 500 : 700} /> : <span style={{ ...text(size, Math.round(size * 1.1), Over ? 500 : 700, '#FFFFFF'), letterSpacing: '-0.02em' }}>{counted}</span>}
+            <span style={{ ...text(18, 26, 400, '#FFFFFF'), minHeight: 26, opacity: stage >= 1 ? 1 : 0, transition: 'opacity 0.3s' }}>{stop.line}</span>
           </>
         )}
       </span>
       {found ? (
-        <span style={{ background: PAGE_BG, borderRadius: '16px 16px 0 0', padding: '24px 24px 32px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, opacity: stage >= 2 ? 1 : 0, transform: stage >= 2 ? 'none' : 'translateY(100%)', transition: 'opacity 0.2s, transform 280ms cubic-bezier(0.22,1,0.36,1)' }}>
-          <span style={{ ...h3, display: 'block' }}>{found.every(Boolean) ? 'Your code is complete' : 'Added to your code'}</span>
-          <CodeSlots found={found} fresh={fresh} landed={stage >= 2} />
+        <span style={{ position: 'relative', paddingBottom: 40, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, opacity: stage >= 2 ? 1 : 0, transition: 'opacity 0.25s' }}>
+          <span role="img" aria-label={`${found.filter(Boolean).length} of ${found.length} places found`} style={{ display: 'flex', gap: 6 }}>
+            {found.map((f, i) => <span key={i} style={{ width: 8, height: 8, borderRadius: 4, background: f ? WHITE : 'rgba(255,255,255,0.3)' }} />)}
+          </span>
+          <span style={text(12, 16, 400, 'rgba(255,255,255,0.7)')}>{last ? 'That is all 8. Tap to see your year' : 'Tap to keep going'}</span>
         </span>
       ) : (
         <span style={{ height: 220, paddingBottom: 32, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 8, opacity: stage >= 2 ? 1 : 0, transform: stage >= 2 ? 'none' : 'translateY(24px) scale(0.9)', transition: 'opacity 0.25s, transform 0.3s cubic-bezier(0.22,1,0.36,1)' }}>
@@ -461,7 +495,7 @@ function ShareCard({ world, state, secrets, onNext }) {
       </div>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         <button type="button" style={pill(true)} onClick={share}>{copied ? 'Copied' : 'Share'}</button>
-        <button type="button" style={link} onClick={onNext}>Get my code</button>
+        <button type="button" style={link} onClick={onNext}>Next</button>
       </div>
     </Sheet>
   );
@@ -472,9 +506,9 @@ function TownGame({ onClose, opts }) {
   const [saved] = useState(loadRecap);
   const [found, setFound] = useState(saved.found);
   const [secrets, setSecrets] = useState(saved.secrets);
-  const [phase, setPhase] = useState('splash'); // splash → menu → intro → play → share → earned → done
+  const [phase, setPhase] = useState('menu'); // menu (the opening) → intro (how to play) → play → share → earned
   const [dialog, setDialog] = useState(null); // { page, then }
-  const [moment, setMoment] = useState(null); // the reveal on screen: { stop, fresh: the code slots it fills }
+  const [moment, setMoment] = useState(null); // the reveal on screen: { stop, last: it was the eighth new one }
   const [hint, setHint] = useState(true);
   const [wide, setWide] = useState(false); // the map button: the whole town in view
   const canvasRef = useRef(null);
@@ -482,11 +516,10 @@ function TownGame({ onClose, opts }) {
   const pressA = useRef(null);
   // everything the frame loop reads lives here, so the loop never restarts on a render
   const g = useRef(null);
-  if (!g.current) g.current = { held: null, tap: null, busy: true, found: saved.found, secrets: saved.secrets, finished: saved.finished, x: 0, y: 0, dir: 0, from: null, t: 0, path: [], goal: null, cam: null, follow: true, drag: null, ping: null };
+  if (!g.current) g.current = { held: null, tap: null, busy: true, found: saved.found, secrets: saved.secrets, x: 0, y: 0, dir: 0, from: null, t: 0, path: [], goal: null, cam: null, follow: true, drag: null, ping: null };
   g.current.busy = phase !== 'play' || !!dialog || !!moment;
   g.current.opts = opts; // look, voice and HUD, set from the debug panel
   g.current.phase = phase; g.current.wide = wide;
-  const concept = opts.style.startsWith('concept:') ? opts.style.slice(8) : null;
   if (import.meta.env.DEV) window.__recap = g.current; // for poking at the game from the console
 
   const world = useMemo(() => {
@@ -509,27 +542,25 @@ function TownGame({ onClose, opts }) {
   const trigger = (e) => {
     const s = g.current; const a = e.act;
     if (a.kind === 'stop') {
-      if (!s.found[a.id]) { s.found = s.found.map((f, i) => f || i === a.id); setFound(s.found); saveRecap({ found: s.found }); }
+      const fresh = !s.found[a.id];
+      if (fresh) { s.found = s.found.map((f, i) => f || i === a.id); setFound(s.found); saveRecap({ found: s.found }); }
       const on = world.ents.find((p) => p.x === e.x && p.y === e.y); // where it is drawn (a keyboard bump hands us the bare map entry)
-      s.busy = true; if (on) s.focus = { x: on.tx, y: on.dy + on.sprite.h * 0.55 }; // the camera pushes in on it first
-      setTimeout(() => setMoment({ stop: STOPS[a.id], fresh: [a.id] }), 420);
+      s.busy = true; if (on) s.focus = { x: on.tx, y: on.dy + on.sprite.h * 0.55, ...(s.opts.pages === 'flat' ? { z: 1.25, at: 0.5 } : { z: OVER[STOPS[a.id].look].z, at: OVER[STOPS[a.id].look].at, over: true }) }; // the camera pushes in on it first; a moment over the town holds it in the top of the screen
+      setTimeout(() => setMoment({ stop: STOPS[a.id], last: fresh && !left() }), 420);
     } else if (a.kind === 'secret') {
       const fresh = !s.secrets.includes(a.id);
       if (fresh) { s.secrets = [...s.secrets, a.id]; setSecrets(s.secrets); saveRecap({ secrets: s.secrets }); }
       say({ label: fresh ? 'Secret found' : SECRETS[a.id].place, text: fresh ? SECRETS[a.id].text : 'You already found this one.', art: e.type });
-    } else if (a.kind === 'note') say({ label: NOTES[a.id].place, text: NOTES[a.id].text, art: e.type });
-    else if (left()) say({ label: 'Locked chest', text: 'It needs your full code. Keep exploring.', art: 'chest' });
-    else { s.finished = true; saveRecap({ finished: true }); say({ label: 'Chest', text: 'It opens. Your code is inside.', art: 'chestOpen' }, () => setPhase('share')); }
+    } else say({ label: NOTES[a.id].place, text: NOTES[a.id].text, art: e.type });
   };
   const triggerRef = useRef(trigger); triggerRef.current = trigger;
-  const closeMoment = () => { setMoment(null); g.current.focus = null; if (!left() && !g.current.finished) say({ label: 'Code complete', text: 'Open the chest in the square.', art: 'chest' }); };
+  const closeMoment = () => { const { last } = moment; setMoment(null); g.current.focus = null; if (last) setPhase('share'); }; // after the eighth: the ending
 
-  const startOver = () => { resetRecap(); const blank = loadRecap(); Object.assign(g.current, { found: blank.found, secrets: blank.secrets, finished: false }); setFound(blank.found); setSecrets(blank.secrets); };
+  const startOver = () => { resetRecap(); const blank = loadRecap(); Object.assign(g.current, { found: blank.found, secrets: blank.secrets }); setFound(blank.found); setSecrets(blank.secrets); };
 
   pressA.current = () => {
     const s = g.current;
     if (moment || dialog) return advance.current?.();
-    if (phase === 'splash') return setPhase('menu');
     if (phase === 'menu') return setPhase('intro');
     if (phase === 'intro') return setPhase('play');
     if (phase !== 'play' || s.from || !world) return undefined; // only the buttons leave the end cards
@@ -573,13 +604,6 @@ function TownGame({ onClose, opts }) {
     ask('dark');
     return () => ask(null);
   }, []);
-
-  // the splash moves on by itself
-  useEffect(() => {
-    if (phase !== 'splash') return undefined;
-    const t = setTimeout(() => setPhase('menu'), 1800);
-    return () => clearTimeout(t);
-  }, [phase]);
 
   // keyboard: arrows or WASD to walk, Enter / Space / Z to use, Esc to leave
   useEffect(() => {
@@ -642,13 +666,14 @@ function TownGame({ onClose, opts }) {
       const whole = { x: (B.x0 + B.x1) / 2, y: (B.y0 + B.y1) / 2, z: Math.min(1, vw / (B.x1 - B.x0 + 48)) }; // the whole town in view
       const [mx, my] = feet(world.view, ...spot(s));
       let want = null;
-      if (s.wide || !['play', 'share', 'earned', 'done'].includes(s.phase)) want = whole; // before you start, and on the map button
-      else if (s.focus) want = { ...s.focus, z: 1.25 }; // arriving at a stop: push in on it before its moment
+      if (s.wide) want = whole; // the map button
+      else if (s.focus) want = { x: s.focus.x, y: s.focus.y + (vh * (0.5 - s.focus.at)) / s.focus.z, z: s.focus.z }; // arriving at a stop
+      else if (s.phase === 'menu' || s.phase === 'intro') want = { x: mx, y: my - 24 + vh * (s.phase === 'menu' ? 0.2 : 0.24), z: 1 }; // before you start: the S guy sits in the open top of the screen
       else if (s.follow) { // walking: stay on the S guy, looking a little ahead to where he is going
         const [ex, ey] = s.path.length ? feet(world.view, ...s.path[s.path.length - 1]) : [mx, my];
         want = { x: mx + (ex - mx) * 0.25, y: my - 24 + (ey - my) * 0.25, z: 1 };
       }
-      if (!s.cam) s.cam = { ...whole };
+      if (!s.cam) s.cam = { x: mx, y: my - 24 + vh * 0.2, z: 1 }; // open close in, on the S guy
       if (want && !s.drag) {
         const k = 1 - Math.exp(-dt / (Math.abs(want.z - s.cam.z) > 0.02 ? 360 : 200)); // a zoom is a slower, calmer move than a follow
         s.cam = { x: s.cam.x + (want.x - s.cam.x) * k, y: s.cam.y + (want.y - s.cam.y) * k, z: s.cam.z + (want.z - s.cam.z) * k };
@@ -664,79 +689,59 @@ function TownGame({ onClose, opts }) {
   }, [world]);
 
   const count = found.filter(Boolean).length;
-  const inTown = ['play', 'share', 'earned', 'done'].includes(phase);
+  const inTown = ['play', 'share', 'earned'].includes(phase);
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: '#43994A', fontFamily: FONT }}>
       <Styles />
 
       <canvas ref={canvasRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { g.current.drag = null; }} aria-label={`${TOWN}, a small town. Tap a place to walk there.`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', touchAction: 'none', cursor: 'pointer' }} />
 
-      {/* splash, then the menu: both on the brand colour */}
-      {(phase === 'splash' || phase === 'menu') && (
-        <div onClick={phase === 'splash' ? () => setPhase('menu') : undefined} style={{ position: 'absolute', inset: 0, background: MAGENTA, display: 'flex', flexDirection: 'column', padding: '0 24px 40px' }}>
-          {phase === 'splash' ? (
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20 }}>
-              <Mascot size={128} />
-              <p style={text(20, 28, 500, '#FFFFFF')}>slice recap</p>
-              <CodeRow digits="2026" px={8} color="#FFFFFF" />
-              <p style={text(16, 24, 400, 'rgba(255,255,255,0.7)')}>Welcome to {TOWN}</p>
-            </div>
-          ) : (
-            <>
-              <div className="recap-in" style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 28 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <Mascot size={48} />
-                  <p style={text(14, 20, 500, 'rgba(255,255,255,0.7)')}>{TOWN} · slice recap 2026</p>
-                </div>
-                <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
-                  {STEPS.map((step, i) => (
-                    <li key={step} style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                      <PixelDigit d={i + 1} px={4} color="#FFFFFF" />
-                      <span style={text(32, 40, 500, '#FFFFFF')}>{step}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-              <button type="button" style={pill(false)} onClick={() => setPhase('intro')}>{count ? 'Continue' : 'Start'}</button>
-              {count > 0 && <button type="button" onClick={startOver} style={quiet('rgba(255,255,255,0.7)')}>Start over ({count} of 8 found)</button>}
-            </>
-          )}
+      {/* the opening: the town itself, live, with slice's colour rising from the bottom to hold the title */}
+      {phase === 'menu' && (
+        <div className="recap-fade" style={{ position: 'absolute', inset: 0, background: `linear-gradient(to bottom, rgba(211,10,215,0) 30%, ${MAGENTA} 62%)`, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '0 24px 40px' }}>
+          <div className="recap-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, paddingBottom: 40, textAlign: 'center' }}>
+            <p style={text(20, 28, 500, WHITE)}>slice recap</p>
+            <PixelRow digits="2026" px={10} color={WHITE} />
+            <p style={{ ...text(16, 24, 400, 'rgba(255,255,255,0.8)'), marginTop: 4 }}>Your year, as a town called {TOWN}.</p>
+          </div>
+          <button type="button" style={pill(false)} onClick={() => setPhase('intro')}>{count ? 'Continue' : 'Start'}</button>
+          {count > 0 && <button type="button" onClick={startOver} style={quiet()}>Start over ({count} of 8 found)</button>}
         </div>
       )}
 
-      {/* how it works, over the town */}
-      {phase === 'intro' && (
+      {/* how to play, over the town: a slice sheet, with the town's own sprites */}
+      {phase === 'intro' && art && (
         <Sheet>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <p style={h3}>Welcome to {TOWN}</p>
-            <p style={body}>Your recap, in one view. Every insight you uncover gives you a number.</p>
-            <p style={body}>Got all 8? Type the full number on your home screen for a secret gift.</p>
+          <p style={h3}>How to play</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {HOW.map(([sprite, title, line]) => (
+              <div key={title} style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                <span style={{ width: 48, height: 48, borderRadius: 24, flexShrink: 0, display: 'grid', placeItems: 'center', background: V_100 }}><Art sprite={sprite === 'me' ? (art.hero || art.mascot[0][0]) : art.sprites[sprite]} box={36} /></span>
+                <div>
+                  <p style={text(16, 24, 500)}>{title}</p>
+                  <p style={text(14, 20, 400, GREY)}>{line}</p>
+                </div>
+              </div>
+            ))}
           </div>
           <button type="button" style={pill(true)} onClick={() => setPhase('play')}>Let's go</button>
         </Sheet>
       )}
 
-      {/* HUD: close and the code so far, straight on the game */}
+      {/* HUD: close and how many places you have seen, straight on the game */}
       {!moment && (
         <div style={{ position: 'absolute', top: 'calc(var(--status-reserve, 54px) + 8px)', left: 0, right: 0, height: 48, padding: '0 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', pointerEvents: 'none' }}>
           {/* the close cross, where the profile screen's app bar has it: a 48 × 48 button with the 14px glyph and nothing behind it */}
           <button type="button" onClick={onClose} aria-label="close recap" style={{ ...NO_SELECT, pointerEvents: 'auto', width: 48, height: 48, flexShrink: 0, display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}>
             <span aria-hidden="true" style={{ width: 14, height: 14, background: WHITE, WebkitMask: 'url(/assets/icons/profile_close.svg) center / contain no-repeat', mask: 'url(/assets/icons/profile_close.svg) center / contain no-repeat', filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.45))' }} />
           </button>
-          {inTown && opts.code === 'slots' && <span style={{ background: PAGE_BG, borderRadius: 12, padding: 6, boxShadow: '0 4px 12px rgba(0,0,0,0.12)' }}><CodeSlots found={found} small /></span>}
-          {inTown && opts.code === 'digits' && (
-            <div role="img" aria-label={`${count} of 8 numbers found`} style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              {found.map((f, i) => (f
-                ? <PixelDigit key={i} d={CODE[i]} px={3} color="#FFFFFF" outline={INK} />
-                : <span key={i} style={{ width: 21, height: 27, display: 'grid', placeItems: 'center' }}><span style={{ width: 21, height: 9, marginTop: 18, background: 'rgba(255,255,255,0.8)', border: `3px solid ${INK}` }} /></span>))}
-            </div>
-          )}
+          {inTown && <span style={{ ...text(14, 20, 500, 'rgba(0,0,0,0.9)'), padding: '8px 16px', borderRadius: 100, background: '#F6F9FC', letterSpacing: '0.28px', boxShadow: '0 4px 12px rgba(0,0,0,0.12)' }}>{count} of 8</span>}
           <span style={{ width: 48 }} />
         </div>
       )}
 
       {/* DLS Small button, on-colour primary: 36 high, 8/16 padding, 14/20 Medium */}
-      {phase === 'play' && !concept && !dialog && !moment && (
+      {phase === 'play' && !dialog && !moment && (
         <button type="button" onClick={() => setWide(!wide)} style={{ ...NO_SELECT, ...text(14, 20, 500, 'rgba(0,0,0,0.9)'), position: 'absolute', right: 16, bottom: 36, height: 36, padding: '8px 16px', borderRadius: 100, border: 'none', background: '#F6F9FC', letterSpacing: '0.28px', boxShadow: '0 4px 12px rgba(0,0,0,0.12)', cursor: 'pointer' }}>{wide ? 'Zoom in' : 'Whole town'}</button>
       )}
 
@@ -744,40 +749,11 @@ function TownGame({ onClose, opts }) {
         <p className="recap-in" style={{ ...text(14, 20, 500, '#FFFFFF'), position: 'absolute', left: '50%', bottom: 92, transform: 'translateX(-50%)', whiteSpace: 'nowrap', padding: '10px 16px', borderRadius: 100, background: 'rgba(9,11,12,0.8)', pointerEvents: 'none' }}>Tap a place to walk there. Drag to look around.</p>
       )}
 
-      {/* a still of another look, picked in the debug panel: to compare, not to play */}
-      {concept && inTown && (
-        <div style={{ position: 'absolute', inset: 0, background: BLACK }}>
-          <img src={`/recap/styles/${concept}.png`} alt={`Concept frame: ${concept}`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-          <p style={{ ...text(12, 16, 500, WHITE), position: 'absolute', left: '50%', bottom: 40, transform: 'translateX(-50%)', whiteSpace: 'nowrap', padding: '8px 12px', borderRadius: 100, background: 'rgba(0,0,0,0.7)' }}>Concept frame. Not playable yet.</p>
-        </div>
-      )}
-
-      {phase === 'play' && opts.dpad && !concept && !dialog && !moment && (
-        <div style={{ position: 'absolute', left: 16, bottom: 32, width: 132, height: 132, display: 'grid', gridTemplate: '". u ." 1fr "l . r" 1fr ". d ." 1fr / 1fr 1fr 1fr', gap: 3 }}>
-          {[['up', 'u', 0], ['left', 'l', -90], ['right', 'r', 90], ['down', 'd', 180]].map(([dir, area, turn]) => (
-            <button key={dir} type="button" aria-label={`move ${dir}`} onPointerDown={(e) => { e.preventDefault(); press(dir); }} onPointerUp={() => release(dir)} onPointerLeave={() => release(dir)} onPointerCancel={() => release(dir)} onContextMenu={(e) => e.preventDefault()} style={{ ...NO_SELECT, touchAction: 'none', gridArea: area, borderRadius: 14, border: 'none', background: 'rgba(255,255,255,0.88)', boxShadow: '0 4px 12px rgba(0,0,0,0.12)', display: 'grid', placeItems: 'center', cursor: 'pointer', padding: 0 }}>
-              <span style={{ width: 0, height: 0, borderLeft: '8px solid transparent', borderRight: '8px solid transparent', borderBottom: `11px solid ${INK}`, transform: `rotate(${turn}deg)` }} />
-            </button>
-          ))}
-        </div>
-      )}
-
       {dialog && art && <Dialog key={dialog.page.label + dialog.page.text} page={dialog.page} art={art} onDone={closeDialog} advance={advance} />}
-      {moment && art && <Moment key={moment.stop.id} stop={moment.stop} fresh={moment.fresh} art={art} found={found} lang={opts.lang} onDone={closeMoment} advance={advance} />}
+      {moment && art && <Moment key={moment.stop.id} stop={moment.stop} last={moment.last} art={art} found={found} flat={opts.pages === 'flat'} onDone={closeMoment} advance={advance} />}
       {phase === 'share' && !dialog && world && <ShareCard world={world} state={g.current} secrets={secrets} onNext={() => setPhase('earned')} />}
 
-      {phase === 'earned' && <EarnedSheet linkLabel="Get my code" onNext={() => setPhase('done')} />}
-
-      {phase === 'done' && (
-        <Sheet>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, textAlign: 'center' }}>
-            <p style={h3}>You cracked it</p>
-            <CodeRow px={4} />
-            <p style={body}>Type this number on your slice home.</p>
-          </div>
-          <button type="button" style={pill(true)} onClick={onClose}>Go to home</button>
-        </Sheet>
-      )}
+      {phase === 'earned' && <EarnedSheet linkLabel="Done" onNext={onClose} />}
     </div>
   );
 }
@@ -789,20 +765,4 @@ export default function RecapGame({ onClose }) {
   useEffect(() => subscribeSettings(setOpts), []);
   if (opts.game === 'pack') return <PackGame key="pack" onClose={onClose} />;
   return opts.game === 'quiz' ? <QuizGame key="quiz" onClose={onClose} opts={opts} /> : <TownGame key="town" onClose={onClose} opts={opts} />;
-}
-
-// What typing the code on Pay home opens. The reward itself is a placeholder.
-export function RecapUnlock({ onClose }) {
-  return (
-    <div style={{ width: '100%', height: '100%', background: '#FFFFFF', display: 'flex', flexDirection: 'column', padding: '0 24px 40px', fontFamily: FONT }}>
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, textAlign: 'center' }}>
-        <Mascot size={128} />
-        <p style={{ ...label, marginTop: 8 }}>Code cracked</p>
-        <CodeRow px={4} />
-        <h1 style={{ ...text(28, 36, 500), marginTop: 8 }}>2026 Legend badge unlocked</h1>
-        <p style={text(16, 24, 400, GREY)}>Plus 2,026 monies, on us.</p>
-      </div>
-      <button type="button" style={pill(true)} onClick={onClose}>Collect</button>
-    </div>
-  );
 }

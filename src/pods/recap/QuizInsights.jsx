@@ -152,9 +152,9 @@ function Footer({ pill, icon, onPill }) {
 }
 
 // One insight's page. A tap anywhere moves on, and so does its pill.
-export function InsightCard({ stop, lang, pill, onNext }) {
+export function InsightCard({ stop, pill, onNext }) {
   const card = CARDS[stop.look];
-  const sub = lang === 'hinglish' ? stop.wink.hinglish : card.sub;
+  const sub = card.sub;
   return (
     <div onClick={onNext} style={{ position: 'absolute', inset: 0, background: card.bg, cursor: 'pointer' }}>
       <Stage>

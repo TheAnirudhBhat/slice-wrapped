@@ -10,7 +10,7 @@ import '@fontsource/rubik/500.css';
 import '@fontsource/rubik/600.css';
 import '@fontsource/rubik/700.css';
 import App from './App.jsx';
-import RecapGame, { RecapUnlock } from './pods/recap/RecapGame.jsx';
+import RecapGame from './pods/recap/RecapGame.jsx';
 import RecapDebug from './pods/recap/RecapDebug.jsx';
 import './index.css';
 
@@ -64,8 +64,8 @@ const debugEnabled = params.has('debug');
 const playgroundParam = params.get('playground');
 const Playground = React.lazy(() => import('./playground/Playground.jsx'));
 
-// slice recap 2026: the pixel game and the reward its code unlocks
-const RECAP_L1 = { recap: { Component: RecapGame, slideFrom: 'bottom' }, recapUnlock: { Component: RecapUnlock, slideFrom: 'bottom' } };
+// slice recap 2026: the pixel game
+const RECAP_L1 = { recap: { Component: RecapGame, slideFrom: 'bottom' } };
 
 let root;
 if (params.has('playground') && !(playgroundParam || '').startsWith('screen:')) {

@@ -1,5 +1,5 @@
 // Run: node src/pods/recap/maps.check.mjs
-// In both towns, every stop, secret, note and the chest must have a tile you can walk to from the start.
+// In both towns, every stop, secret and note must have a tile you can walk to from the start.
 // In the isometric town, no tile you can walk on may lie behind a building (that is its whole point).
 import assert from 'node:assert';
 import { buildTown, buildIsoTown } from './maps.js';
@@ -12,7 +12,6 @@ for (const [name, map] of [['flat', buildTown()], ['iso', buildIsoTown()]]) {
   const ids = (kind) => doers.filter((e) => e.act.kind === kind).map((e) => e.act.id).sort();
   assert.deepStrictEqual(ids('stop'), STOPS.map((s) => s.id), `${name}: one thing per stop`);
   assert.deepStrictEqual(ids('secret'), Object.keys(SECRETS).sort(), `${name}: one thing per secret`);
-  assert.strictEqual(doers.filter((e) => e.act.kind === 'chest').length, 1, `${name}: one chest`);
   assert.strictEqual(map.path(from, [0, 0]), null, `${name}: no path onto a tree`);
   assert.deepStrictEqual(map.path(from, from), [], `${name}: already there`);
   let hidden = 0;

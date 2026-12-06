@@ -42,7 +42,6 @@ export default function QuizGame({ onClose, opts }) {
   const [q, setQ] = useState({ i: 0, picked: null, shown: false, right: 0 }); // picked: an option's index. shown: its insight page is up
   const [copied, setCopied] = useState(false);
   const stop = STOPS[ids[q.i]];
-  const say = (lines) => lines[opts.lang] ?? lines.genz;
 
   const pick = (choice) => {
     if (q.picked != null) return;
@@ -107,7 +106,7 @@ export default function QuizGame({ onClose, opts }) {
                 </div>
               </div>
             )}
-            {insight && <InsightCard stop={stop} lang={opts.lang} pill={q.i + 1 < n ? 'Next' : 'See score'} onNext={next} />}
+            {insight && <InsightCard stop={stop} pill={q.i + 1 < n ? 'Next' : 'See score'} onNext={next} />}
             {ended && <ScoreCard right={q.right} n={n} line={line} shareLabel={copied ? 'Copied' : 'Share'} onShare={share} onMore={() => setPhase('earned')} />}
           </motion.div>
         </AnimatePresence>
@@ -134,7 +133,7 @@ export default function QuizGame({ onClose, opts }) {
               )}
             />
             <AnimatePresence>
-              {insight && <motion.span key={stop.id} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.3, delay: 0.3 } }} exit={{ opacity: 0, transition: { duration: 0.1 } }} style={{ ...text(12, 16, 500, ink), position: 'absolute', right: 24, top: 20, padding: '4px 10px', borderRadius: 100, background: dark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.06)', letterSpacing: '0.24px' }}>{say(VERDICT[won ? 'right' : 'wrong'])}</motion.span>}
+              {insight && <motion.span key={stop.id} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.3, delay: 0.3 } }} exit={{ opacity: 0, transition: { duration: 0.1 } }} style={{ ...text(12, 16, 500, ink), position: 'absolute', right: 24, top: 20, padding: '4px 10px', borderRadius: 100, background: dark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.06)', letterSpacing: '0.24px' }}>{VERDICT[won ? 'right' : 'wrong']}</motion.span>}
             </AnimatePresence>
           </div>
         </div>

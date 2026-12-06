@@ -1,4 +1,4 @@
-// slicepur, twice: one layout for each way of looking at it.
+// S City, twice: one layout for each way of looking at it.
 //   buildTown     the flat town (pixel look): 21 × 31, a grid of blocks seen from above.
 //   buildIsoTown  the isometric town (toy look): 28 × 28. Buildings line the two back edges and
 //                 everything you can walk on is in front of them, so the S guy never goes behind a house.
@@ -73,7 +73,6 @@ export function buildTown() {
   for (const [look, [x, y]] of Object.entries(BUILDING_AT)) add(look, x, y, { cols: 5, rows: 3, at: [x + 2, y + 3], act: actFor(look), tag: stopOf[look]?.place });
   for (const [look, [[x, y], at]] of Object.entries(NPC_AT)) add(look, x, y, { at, act: actFor(look), tag: stopOf[look].place, person: true });
   add('fountain', 9, 13, { cols: 3, rows: 2, at: [10, 15], act: { kind: 'secret', id: 'fountain' } });
-  add('chest', 10, 16, { at: [10, 17], act: { kind: 'chest' } });
   add('bench', 8, 12, { cols: 2 }); add('bench', 11, 12, { cols: 2 });
   return { w: W, h: H, ground: k.ground, square: [8, 12, 5, 6], acts: k.acts, ents: k.ents, walkable: k.walkable, path: k.path, start: { x: 10, y: 19, dir: 0 } }; // just below the square
 }
@@ -105,7 +104,6 @@ export function buildIsoTown() {
   for (let i = 0; i < 28; i += 2) { add(i % 6 ? 'tree' : 'bloom', i, 0); if (i) add(i % 6 === 2 ? 'bloom' : 'tree', 0, i); }
 
   add('fountain', 13, 13, { cols: 3, rows: 2, at: [14, 15], act: { kind: 'secret', id: 'fountain' } });
-  add('chest', 16, 16, { at: [16, 17], act: { kind: 'chest' } });
   add('bench', 11, 16, { cols: 2 });
   add('runner', 11, 12, { at: [11, 13], act: actFor('runner'), tag: stopOf.runner.place, person: true });
   add('traveller', 16, 11, { at: [16, 12], act: actFor('traveller'), tag: stopOf.traveller.place, person: true });
