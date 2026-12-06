@@ -392,7 +392,7 @@ const FLAT = Array(SLIVERS + 1).fill(TEAR_Y); // the straight cut, at every sliv
 
 // The finger's cut ('Follows your finger'). The cut is a depth down the pack at each sliver edge (line), over what has
 // already fallen off (gone). cutRuns reads it as runs of cut edges: [first, last, openAtFirst, openAtLast].
-// An end is open at the pack's side, or where the cut runs out through the top (there it thins to nothing). It is closed
+// An end is open at the pack's side (within one sliver of it), or where the cut runs out through the top (there it thins to nothing). It is closed
 // where the finger simply stopped: that is the hinge a flap hangs from.
 //   open at both ends: it has come away. Side to side opens the pack; anything less is a piece that falls.
 //   open at one end: a flap. It stays cut and curls up from its hinge.
@@ -406,7 +406,7 @@ export function cutRuns(line, gone) {
   for (let k = K_L; k <= K_R + 1; k++) {
     const cut = k <= K_R && line[k] > gone[k];
     if (cut && a < 0) a = k;
-    if (!cut && a >= 0) { const b = k - 1; runs.push([a, b, a === K_L || line[a] - gone[a] <= THIN, b === K_R || line[b] - gone[b] <= THIN]); a = -1; }
+    if (!cut && a >= 0) { const b = k - 1; runs.push([a, b, a <= K_L + 1 || line[a] - gone[a] <= THIN, b >= K_R - 1 || line[b] - gone[b] <= THIN]); a = -1; }
   }
   return runs;
 }
@@ -660,7 +660,7 @@ export default function PackGame({ onClose }) {
     for (const [a, b, openA, openB] of cutRuns(c.line, c.gone)) {
       if (depth(c, a, b) <= THIN || (!openA && !openB)) { if (lifted) for (let k = a; k <= b; k++) c.line[k] = c.gone[k]; continue; }
       if (!(openA && openB)) continue;
-      if (a === K_L && b === K_R) { paint(); detach(d); return true; }
+      if (a <= K_L + 1 && b >= K_R - 1) { paint(); detach(d); return true; } // side to side, give or take a sliver
       const ks = Array.from({ length: b - a + 1 }, (_, i) => a + i);
       const shape = `polygon(${[...ks.map((k) => `${k * SLIVER}px ${c.gone[k]}px`), ...ks.reverse().map((k) => `${k * SLIVER}px ${c.line[k]}px`)].join(', ')})`;
       c.chips = [...c.chips, { id: c.chips.length, s: d, shape, at: `${((a + b) / 2) * SLIVER}px ${c.line[Math.round((a + b) / 2)]}px` }];
@@ -671,16 +671,21 @@ export default function PackGame({ onClose }) {
   };
   // slice: one more stretch of the finger's path, in the pack's own px (X across, Y down from its top). Every sliver edge the
   // stretch crosses is cut to the finger's depth; where the path is above what is left of the top, the cut runs out there, thin.
+  const inPack = (p) => ({ X: p[0] - (stage.current.offsetWidth / 2 - PACK_W / 2), Y: p[1] - (stage.current.offsetHeight / 2 - PACK_H / 2 + PACK_DY) });
   const slice = (p, d) => {
     const c = cutNow.current; const g = press.current;
-    const now = { X: p[0] - (stage.current.offsetWidth / 2 - PACK_W / 2), Y: p[1] - (stage.current.offsetHeight / 2 - PACK_H / 2 + PACK_DY) };
-    const was = g.at; g.at = now; if (!was || was.X === now.X) return;
+    const now = inPack(p);
+    const was = g.at; g.at = now; if (was.X === now.X) return;
     const inside = (q) => q.X >= PACK_L && q.X <= PACK_R && q.Y >= 0 && q.Y <= PACK_H;
-    if (!inside(was) && !inside(now)) return;
+    // A fast finger is only seen every 40 to 100px, so the stretch between two sightings is cut as a straight line, whether or
+    // not either end of it is on the pack. (Before, the stretch from where the finger went down to the first sighting was
+    // dropped, and a quick slash from outside the pack read as one that began on it: a flap, not a full cut.)
+    let cutAny = false;
     for (let k = Math.ceil(Math.min(was.X, now.X) / SLIVER); k <= Math.floor(Math.max(was.X, now.X) / SLIVER); k++) {
       if (k < K_L || k > K_R) continue;
       const y = was.Y + (now.Y - was.Y) * ((k * SLIVER - was.X) / (now.X - was.X));
-      c.line[k] = Math.max(c.line[k], y > c.gone[k] ? Math.min(y, CUT_MAX) : c.gone[k] + 1);
+      if (y < 0 || y > PACK_H) continue; // the path is off the pack at this edge
+      c.line[k] = Math.max(c.line[k], y > c.gone[k] ? Math.min(y, CUT_MAX) : c.gone[k] + 1); cutAny = true;
     }
     if ((was.Y < 0) !== (now.Y < 0)) { // in or out through the top between two edges: the nearest edge outside takes the thin end
       const x = was.X + (now.X - was.X) * (-was.Y / (now.Y - was.Y)); const out = (was.Y < 0) === (now.X > was.X) ? Math.floor(x / SLIVER) : Math.ceil(x / SLIVER);
@@ -688,7 +693,7 @@ export default function PackGame({ onClose }) {
     }
     g.cut = (g.cut || 0) + Math.abs(now.X - was.X);
     if (g.cut - zip.current >= 12) { zip.current = g.cut; tick(BUZZ.zip + Math.round(Math.min(1, g.cut / SPAN) * 14)); shake(p[0]); }
-    if (inside(was) && !inside(now)) settle(d, false); else paint();
+    if (!inside(now) && (inside(was) || cutAny)) settle(d, false); else paint();
   };
   const zip = useRef(0); // how far the cut had got at the last zip tick, px
   // iPhone's rattle while cutting. A switch ticks each time a dragging finger crosses its middle, so at every zip the stage's
@@ -700,7 +705,7 @@ export default function PackGame({ onClose }) {
     if (!sealed && !open) return;
     // not on iPhone: capture hands the lift, and so the click, to the stage, and the switch under the finger (Feel) would never toggle. A touch stays with what it landed on anyway.
     if (!IPHONE) try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* no such pointer: the drag still works while it stays over the stage */ }
-    const at = local(e); press.current = { from: at, moved: false }; zip.current = 0; shake(null); setTrail(sealed ? [[...at, performance.now()]] : []);
+    const at = local(e); press.current = { from: at, moved: false, at: inPack(at) }; zip.current = 0; shake(null); setTrail(sealed ? [[...at, performance.now()]] : []);
   };
   const drag = (e) => {
     if (!press.current) return;
