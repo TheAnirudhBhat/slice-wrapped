@@ -245,7 +245,8 @@ function loadBack() {
 
 // Foil. holo: bands of slice's own hues. glare: one bar of light. Neither moves by itself:
 // each takes its position from a motion value.
-const HOLO = { ...fill, background: 'repeating-linear-gradient(115deg,#ff2bea 0%,#8a5cff 10%,#27c8ff 20%,#ffd1fb 30%,#ff2bea 40%)', backgroundSize: '300% 300%', mixBlendMode: 'color-dodge' };
+const HOLO = { ...fill, background: 'linear-gradient(115deg, transparent 16%, rgba(255,70,225,0.55) 33%, rgba(140,115,255,0.5) 42%, rgba(70,205,255,0.5) 50%, rgba(255,220,250,0.5) 59%, transparent 78%)', backgroundSize: '300% 300%', mixBlendMode: 'color-dodge' }; // one sweep of slice's hues, soft at both edges: no stripes
+const SPARK = { ...fill, backgroundImage: 'radial-gradient(rgba(255,255,255,0.95) 0.5px, transparent 1.1px), radial-gradient(rgba(255,255,255,0.7) 0.5px, transparent 1.2px)', backgroundSize: '7px 7px, 11px 11px', backgroundPosition: '0 0, 3px 5px', mixBlendMode: 'overlay', WebkitMaskImage: 'linear-gradient(115deg, transparent 36%, #000 50%, transparent 64%)', maskImage: 'linear-gradient(115deg, transparent 36%, #000 50%, transparent 64%)', WebkitMaskSize: '300% 300%', maskSize: '300% 300%' }; // foil sparkle: fine points that only show where the sweep is
 const PACK_GLARE = { background: 'linear-gradient(105deg,transparent 45%,rgba(255,255,255,0.4) 50%,transparent 55%)' }; // the pack's own: thinner and softer than a card's
 const GLARE = { ...fill, background: 'linear-gradient(105deg,transparent 38%,rgba(255,255,255,0.75) 50%,transparent 62%)', backgroundSize: '230% 100%', mixBlendMode: 'screen' };
 
@@ -285,10 +286,13 @@ function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, l
   useEffect(() => { on.set(active ? 1 : 0); }, [on, active]);
   const rotY = useTransform([turn, tilt.y, on], ([t, lean, o]) => t + lean * o);
   const rotX = useTransform([tilt.x, on], ([lean, o]) => lean * o);
-  const holoAt = useTransform([rotY, rotX], ([a, b]) => `${50 + (Math.abs(a) - 180) * 2.2}% ${50 + b * 3}%`);
-  const holoUp = useTransform([rotY, rotX], ([a, b]) => Math.min(0.5, 0.2 + (Math.abs(Math.abs(a) - 180) + Math.abs(b)) * 0.015)); // brighter the more it is turned, never enough to wash the art out
-  const glareFace = useTransform(rotY, (a) => `${100 + (Math.abs(a) - 180) * 5}% 0`); // crosses the face as it lands, and when you lean it left
-  const glareBack = useTransform(rotY, (a) => `${-Math.abs(a) * 5}% 0`);
+  const holoAt = useTransform([rotY, rotX], ([a, b]) => `${34 + (Math.abs(a) - 180) * 2.2}% ${42 + b * 3}%`);
+  const holoUp = useTransform([rotY, rotX], ([a, b]) => Math.min(0.42, 0.14 + (Math.abs(Math.abs(a) - 180) + Math.abs(b)) * 0.014)); // brighter the more it is turned, never enough to wash the art out
+  // the highlight: a round, soft patch of light. It slides across as the card turns and up or down as it tips, and it is
+  // faint when the card lies flat.
+  const spot = (flat) => ([a, b]) => { const d = Math.abs(a) - flat; const k = Math.min(0.5, 0.1 + (Math.abs(d) + Math.abs(b)) * 0.022); return `radial-gradient(75% 55% at ${50 - d * 2.4}% ${40 - b * 2.6}%, rgba(255,255,255,${k.toFixed(3)}) 0%, rgba(255,255,255,${(k * 0.3).toFixed(3)}) 40%, rgba(255,255,255,0) 72%)`; };
+  const glareFace = useTransform([rotY, rotX], spot(180));
+  const glareBack = useTransform([rotY, rotX], spot(0));
   const face = `${set.dir}/${card.id}.jpg`; const lift = set.lift?.[card.id] || 0;
   const art = { ...fill, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `50% ${set.tall ? card.at : 50}%` };
   const side = { ...fill, borderRadius: 16, overflow: 'hidden', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
@@ -298,15 +302,16 @@ function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, l
         <div style={{ ...side, background: MAGENTA, boxShadow: 'var(--pk-shadow)' }}>
           <img src={back} alt="" draggable={false} style={{ ...fill, width: '100%', height: '100%', objectFit: 'cover' }} />
           <img src="/assets/splash_logo.svg" alt="" draggable={false} style={{ position: 'absolute', left: '50%', top: '50%', width: 70, height: 28, margin: '-14px 0 0 -35px' }} />
-          {foil && <motion.div style={{ ...HOLO, opacity: 0.22, backgroundPosition: holoAt }} />}
-          {foil && <motion.div style={{ ...GLARE, backgroundPosition: glareBack }} />}
+          {foil && <motion.div style={{ ...HOLO, opacity: 0.16, backgroundPosition: holoAt }} />}
+          {foil && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glareBack }} />}
         </div>
         <div style={{ ...side, transform: 'rotateY(180deg)', background: '#1A0B33', boxShadow: 'var(--pk-shadow)' }}>
           {/* under a lifted image, for the gap it leaves at the bottom: the image's own last 2% (plain floor), stretched to fill it */}
           {lift > 0 && <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: `scaleY(${lift / 2})`, transformOrigin: '50% 100%' }} />}
           <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: lift ? `translateY(-${lift}%)` : undefined }} />
           {foil && <motion.div style={{ ...HOLO, opacity: holoUp, backgroundPosition: holoAt }} />}
-          {foil && <motion.div style={{ ...GLARE, backgroundPosition: glareFace }} />}
+          {foil && <motion.div style={{ ...SPARK, opacity: 0.55, WebkitMaskPosition: holoAt, maskPosition: holoAt }} />}
+          {foil && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glareFace }} />}
           <div style={{ ...fill, borderRadius: 16, boxShadow: 'inset 0 0 0 5px rgba(255,255,255,0.28), inset 0 0 0 6px rgba(0,0,0,0.25)' }} />
           {/* the small print: the year top-left, slice bottom-right. Nothing top-right: that corner runs off the screen. */}
           <span style={{ ...PRINT, top: 14, left: 16 }}>2026</span>
@@ -573,10 +578,10 @@ export default function PackGame({ onClose }) {
       <AnimatePresence mode="wait">
         <motion.div key={sealed ? 'sealed' : shown ? shown.id : picked ? 'picked' : done ? 'done' : 'deck'} initial={{ opacity: 0, y: calm ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1], delay: shown && !calm ? 0.38 : 0 }}
           style={{ position: 'absolute', pointerEvents: 'none', top: 'calc(var(--status-reserve, 54px) + 80px)', left: 24, right: 24 }}>
-          {sealed && <><h1 style={H1}>Your 2026 is in here</h1><p style={BODY}>{N} cards, all about you. Slash the top to open.</p></>}
+          {sealed && <><h1 style={H2}>Your 2026 is in here</h1><p style={BODY}>{N} cards, all about you. Slash the top to open.</p></>}
           {/* two versions (debug panel, Card pack: text): the quirk leads with the stat under it, or the stat leads and the quirk sits under it */}
           {shown && <><h1 style={H1}>{(statFirst ? shown.data : shown.say)(YEAR[shown.id])}</h1><p style={BODY}>{(statFirst ? shown.say : shown.data)(YEAR[shown.id])}</p></>}
-          {done && !picked && <><h1 style={H1}>That&apos;s a wrap on 2026</h1><p style={BODY}>{N} cards, all yours. Tap one for a closer look.</p></>}
+          {done && !picked && <><h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{N} cards, all yours. Tap one for a closer look.</p></>}
         </motion.div>
       </AnimatePresence>
 

@@ -1,159 +1,179 @@
-// The quiz's insight pages: one small moving picture per insight, so no two pages are alike.
-// Each is built from plain shapes, slice's own icons and art (public/assets), and two gradients from the
-// DLS palette: warm (V-500 → Orange-400, like slice's sparkle) and cool (V-500 → Blue-500, the brand pair).
-// Every picture plays once when its page opens and then rests. Reduced motion shows the finished picture.
-import React, { useEffect, useState } from 'react';
+// The quiz's insight pages: the four approved slice wrapped cards, from Figma (file slice-wrapped,
+// Explorations › "These versions are good"): Bloom 53:2883, Big number 53:2933, Gem 53:3002, Every visit 53:3028,
+// plus their approved colour variants (Midnight blue 55:3239, Ember 55:3446 / 55:3761, Forest 55:3661).
+// All Rubik: a Medium label, a Rubik Black number, a Regular line. Art and glows are the Figma exports in
+// public/recap/quiz/cards. Each of the eight insights is given one card, so no two pages in a row look alike.
+// Motion is the only thing added to the approved frames, and each piece plays once as the page opens.
+import '@fontsource/rubik/900.css'; // Rubik Black, for the numbers
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { SURFACE, TEXT_PRIMARY, TEXT_TERTIARY, OUTLINE_SUBTLE, V_500, V_50, WHITE } from '../../tokens.js';
 
-const WARM = [V_500, '#FF9F3D']; const COOL = [V_500, '#2B6ACF'];
-const mix = ([a, b], p) => `color-mix(in srgb, ${b} ${Math.round(p * 100)}%, ${a})`; // a colour p of the way along a pair
-const grad = ([a, b], deg = 135) => `linear-gradient(${deg}deg, ${a}, ${b})`;
+const ART = '/recap/quiz/cards/';
 const OUT = [0.22, 1, 0.36, 1]; const POP = [0.34, 1.56, 0.64, 1]; // slice's default ease, and spring-soft for a one-shot pop
-const type = (size, line, color = TEXT_PRIMARY) => ({ margin: 0, fontFamily: 'Rubik, sans-serif', fontWeight: 500, fontSize: size, lineHeight: `${line}px`, color });
-const CSS = '.qi-day{width:8px;height:8px;border-radius:4px;background:var(--v-50)}.qi-day.on{background:var(--c);animation:qi-day 0.4s both}@keyframes qi-day{from{background:var(--v-50)}}@media (prefers-reduced-motion:reduce){.qi-day.on{animation:none}}';
+const rubik = (weight, size, line, color) => ({ margin: 0, fontFamily: 'Rubik, sans-serif', fontWeight: weight, fontSize: size, lineHeight: line, color });
+const INK = { dark: ['#FFFFFF', 'rgba(255,255,255,0.7)'], light: ['#090B0C', 'rgba(0,0,0,0.62)'] };
+const fade = (delay) => ({ initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.4, ease: OUT, delay } });
 
-// a counter for the pictures that tick: n goes 1, 2, 3… every `ms` up to `last`
-function useTicks(last, ms) {
+// The cards are drawn on Figma's 360-wide frame. Stage scales that frame to the screen's width. What is pinned
+// to the top keeps its distance from the status bar (44 high in the frame); what is pinned to the bottom, from the bottom edge.
+function Stage({ children }) {
+  const ref = useRef(null);
+  const [s, setS] = useState(0);
+  useLayoutEffect(() => {
+    const read = () => setS(ref.current.offsetWidth / 360);
+    read();
+    const ro = new ResizeObserver(read); ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  const top = `(var(--status-reserve, 54px) - ${44 * s}px)`;
+  return (
+    <div ref={ref} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+      {s > 0 && <div style={{ position: 'absolute', left: 0, top: `calc${top}`, width: 360, height: `calc((100% - ${top}) / ${s})`, transform: `scale(${s})`, transformOrigin: '0 0' }}>{children}</div>}
+    </div>
+  );
+}
+
+// A number that counts up to its value ("₹6,940", "214"). It starts at the same number of digits, so it never changes width much.
+function useCount(value, on) {
   const reduce = useReducedMotion();
-  const [n, setN] = useState(reduce ? last : 0);
+  const m = on && !reduce ? value.match(/^(\D*)([\d,]+)(.*)$/) : null;
+  const [k, setK] = useState(m ? 0 : 1);
   useEffect(() => {
-    if (reduce) return undefined;
-    let i = 0; const id = setInterval(() => { i += 1; setN(i); if (i >= last) clearInterval(id); }, ms);
-    return () => clearInterval(id);
-  }, [reduce, last, ms]);
-  return n;
+    if (!m) return undefined;
+    let raf; const t0 = performance.now() + 250;
+    const tick = (t) => { const p = Math.max(0, Math.min(1, (t - t0) / 1100)); setK(1 - (1 - p) ** 3); if (p < 1) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when the page opens
+  }, []);
+  if (!m || k === 1) return value;
+  const end = Number(m[2].replace(/,/g, '')); const start = 10 ** (String(end).length - 1);
+  return `${m[1]}${Math.round(start + (end - start) * k).toLocaleString('en-IN')}${m[3]}`;
 }
 
-// 1,284 payments on 318 days: the year as 365 dots, and the days you paid on light up in a sweep
-function Year() {
+// label, number, line: the same three lines on every card
+function Copy({ card, value, sub, top, align = 'center', light }) {
+  const [ink, soft] = INK[light ? 'light' : 'dark'];
+  const giant = card.size >= 200; // the two-digit giants land with a pop; the rest count up
+  const shown = useCount(value, !giant);
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(25, 8px)', gap: 4 }}>
-      {Array.from({ length: 365 }, (_, i) => <span key={i} className={(i * 7919) % 365 >= 47 ? 'qi-day on' : 'qi-day'} style={{ '--c': mix(COOL, (i % 25) / 24), animationDelay: `${0.2 + i * 0.003}s` }} />)}
+    <div style={{ position: 'absolute', left: 24, top, width: 312, display: 'flex', flexDirection: 'column', gap: 8, alignItems: align === 'left' ? 'flex-start' : 'center', textAlign: align }}>
+      <motion.p {...fade(0.05)} style={{ ...rubik(500, 16, 1.3, soft), whiteSpace: 'nowrap' }}>{card.label}</motion.p>
+      <motion.p initial={giant ? { opacity: 0, scale: 0.8 } : { opacity: 0, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: giant ? 0.6 : 0.4, ease: giant ? POP : OUT, delay: 0.2 }} style={{ ...rubik(900, card.size, 0.88, ink), letterSpacing: '-0.04em', whiteSpace: 'pre' }}>{shown}</motion.p>
+      <motion.p {...fade(1)} style={{ ...rubik(400, 15, 1.35, soft), width: 312 }}>{sub}</motion.p>
     </div>
   );
 }
 
-// 500 monies in one go: three reels spin and lock left to right, then a sparkle lands
-function Reels({ value }) {
-  const lock = (i) => 8 + 4 * i;
-  const n = useTicks(lock(value.length - 1) + 1, 70);
+// Bloom: the copy top-left, the slice card in a blossom tree rising from the bottom
+function Bloom(p) {
   return (
-    <div style={{ position: 'relative', display: 'flex', gap: 8 }}>
-      {[...value].map((d, i) => <span key={i} style={{ ...type(56, 96, V_500), width: 72, height: 96, borderRadius: 16, background: SURFACE, border: `1px solid ${OUTLINE_SUBTLE}`, boxShadow: '0px 4px 24px 0px rgba(0,0,0,0.08)', textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{n >= lock(i) ? d : (n + i * 3) % 10}</span>)}
-      {n > lock(value.length - 1) && <motion.img src="/assets/fire_sparkle.png" alt="" initial={{ opacity: 0, scale: 0.6, rotate: -20 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ duration: 0.5, ease: POP }} style={{ position: 'absolute', right: -30, top: -30, width: 56, height: 56 }} />}
-    </div>
+    <>
+      <motion.img src={`${ART}glow-bloom.svg`} alt="" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, ease: OUT }} style={{ position: 'absolute', left: -10, bottom: -40, width: 520, height: 520 }} />
+      <motion.img src={`${ART}cardbranch.png`} alt="" initial={{ opacity: 0, y: 56 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease: OUT, delay: 0.15 }} style={{ position: 'absolute', left: 70, bottom: 20, width: 300, height: 440, objectFit: 'contain' }} />
+      <Copy {...p} top={112} align="left" />
+    </>
   );
 }
 
-// ₹6,940 in interest: coins drop onto five stacks
-function Coins() {
-  let i = 0;
+// Gem: a stone from the slice S site turning into place over its glow, the copy centred under it
+function Gem(p) {
+  const { glow, art, w, h } = p.card;
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, height: 132 }}>
-      {[3, 5, 8, 6, 4].map((tall, c) => (
-        <div key={c} style={{ display: 'flex', flexDirection: 'column-reverse', gap: 2 }}>
-          {Array.from({ length: tall }, (_, r) => { i += 1; return <motion.span key={r} initial={{ opacity: 0, y: -28 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: OUT, delay: 0.1 + i * 0.04 }} style={{ width: 44, height: 14, borderRadius: 7, background: grad(WARM, 90), boxShadow: 'inset 0 -3px 0 rgba(0,0,0,0.12)' }} />; })}
-        </div>
-      ))}
-    </div>
+    <>
+      <motion.img src={`${ART}${glow}`} alt="" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, ease: OUT }} style={{ position: 'absolute', left: -100, top: -20, width: 560, height: 560 }} />
+      <motion.img src={`${ART}${art}`} alt="" initial={{ opacity: 0, scale: 0.86, rotate: -8, y: 16 }} animate={{ opacity: 1, scale: 1, rotate: 0, y: 0 }} transition={{ duration: 1.1, ease: OUT, delay: 0.1 }} style={{ position: 'absolute', left: (360 - w) / 2, top: 130, width: w, height: h, objectFit: 'contain' }} />
+      <Copy {...p} top={400} />
+    </>
   );
 }
 
-// top 1% of Third Wave fans: a hundred dots, and the one that is you
-function OneInHundred() {
-  const me = 26;
+// Big number: 40px pixels flicker in above and below a giant number. [column, row] on the 9-wide grid; 1 = light accent, 2 = bold accent.
+const PIXELS_TOP = [[0, 0], [1, 0], [3, 0], [6, 0], [8, 0], [0, 1], [7, 1], [8, 1], [2, 1, 1], [5, 2], [8, 2, 2]];
+const PIXELS_END = [[0, 0], [2, 0], [3, 0], [7, 0], [1, 1], [4, 1], [8, 1, 2], [0, 2], [5, 2], [6, 2, 1]];
+function BigNumber(p) {
+  const [, , , lightHue, boldHue] = p.card.hue;
+  const pixel = ([col, row, accent], i, y) => (
+    <motion.span key={`${y}-${i}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25, delay: accent ? 0.9 + i * 0.05 : 0.1 + ((i * 7) % 11) * 0.06 }} style={{ position: 'absolute', left: col * 40, ...y(row), width: 40, height: 40, background: accent === 1 ? lightHue : accent === 2 ? boldHue : 'rgba(255,255,255,0.12)' }} />
+  );
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(10, 14px)', gap: 8 }}>
-      {Array.from({ length: 100 }, (_, i) => (i === me ? (
-        <span key={i} style={{ position: 'relative', width: 14, height: 14 }}>
-          <motion.span initial={{ opacity: 0, scale: 1 }} animate={{ opacity: [0, 0.6, 0], scale: [1, 2.4, 3.6] }} transition={{ duration: 0.9, ease: OUT, delay: 1 }} style={{ position: 'absolute', inset: 0, borderRadius: 7, border: `2px solid ${V_500}` }} />
-          <motion.span initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1.5 }} transition={{ duration: 0.5, ease: POP, delay: 0.9 }} style={{ position: 'absolute', inset: 0, borderRadius: 7, background: grad(WARM) }} />
-        </span>
-      ) : <motion.span key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3, delay: 0.1 + ((i % 10) + Math.floor(i / 10)) * 0.03 }} style={{ width: 14, height: 14, borderRadius: 7, background: V_50 }} />))}
-    </div>
+    <>
+      {PIXELS_TOP.map((px, i) => pixel(px, i, (row) => ({ top: 100 + row * 40 })))}
+      {PIXELS_END.map((px, i) => pixel(px, i, (row) => ({ bottom: 180 - row * 40 })))}
+      <Copy {...p} top={259} />
+    </>
   );
 }
 
-// 14 sparks caught: slice's spark bolt, fourteen times, one after the other
-function Sparks() {
+// Every visit: one dot a visit, filling in row by row, over a skyline that rises from the footer band
+const SKYLINE = [40, 0, 80, 0, 40, 0, 0, 40, 0]; // how far each 40px column stands above the band
+function EveryVisit(p) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 38px)', gap: '16px 8px' }}>
-      {Array.from({ length: 14 }, (_, i) => <motion.span key={i} initial={{ opacity: 0, scale: 0.9, y: 6 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 0.4, ease: POP, delay: 0.15 + i * 0.07 }} style={{ width: 38, height: 38, background: mix(WARM, i / 13), WebkitMask: 'url(/assets/icon_spark.svg) center / contain no-repeat', mask: 'url(/assets/icon_spark.svg) center / contain no-repeat' }} />)}
-    </div>
+    <>
+      <motion.img src={`${ART}dots.svg`} alt="" initial={{ clipPath: 'inset(0 0 100% 0)' }} animate={{ clipPath: 'inset(0 0 0% 0)' }} transition={{ duration: 1.2, ease: 'linear', delay: 0.5 }} style={{ position: 'absolute', left: 30, top: 360, width: 300, height: 149 }} />
+      {SKYLINE.map((rise, i) => rise > 0 && <motion.span key={i} initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 0.5, ease: OUT, delay: 0.2 + i * 0.05 }} style={{ position: 'absolute', left: i * 40, bottom: 84, width: 40, height: rise, background: '#D30AD7', transformOrigin: '50% 100%' }} />)}
+      <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 84, background: '#D30AD7' }} />
+      <Copy {...p} top={116} light />
+    </>
   );
 }
 
-// "Out of office": a departures board. Each letter flips through the alphabet and settles, left to right.
-function Flap({ value }) {
-  const lock = (j) => 6 + j * 2;
-  const n = useTicks(lock(value.length), 60);
-  let j = -1;
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-      {value.split(' ').reduce((rows, word) => { const last = rows[rows.length - 1]; if (last && (last + word).length < 8) rows[rows.length - 1] = `${last} ${word}`; else rows.push(word); return rows; }, []).map((row) => (
-        <div key={row} style={{ display: 'flex', gap: 4 }}>
-          {[...row].map((ch, k) => {
-            if (ch === ' ') return <span key={k} style={{ width: 12 }} />;
-            j += 1; const set = n >= lock(j); const base = ch === ch.toUpperCase() ? 65 : 97;
-            return <span key={k} style={{ ...type(28, 48, set ? TEXT_PRIMARY : TEXT_TERTIARY), width: 34, height: 48, borderRadius: 8, background: V_50, textAlign: 'center' }}>{set ? ch : String.fromCharCode(base + ((n * 7 + j * 13) % 26))}</span>;
-          })}
-        </div>
-      ))}
-    </div>
-  );
-}
+// Big number's three hues: gradient top, middle (at 55%), bottom, then the light and bold accent pixels
+const VIOLET = ['#97009C', '#070A30', '#020102', '#FFC5F7', '#D30AD7'];
+const BLUE = ['#2B6ACF', '#081325', '#020408', '#C9DBF7', '#5E8EDB'];
+const EMBER = ['#C26200', '#2E1700', '#060301', '#FFD9B0', '#FF9F3D'];
+const big = (hue) => `linear-gradient(to bottom, ${hue[0]}, ${hue[1]} 55%, ${hue[2]})`;
 
-// a 41-day streak: one bar a day, filling from the first day to the last
-function Streak({ days, from, to }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ display: 'flex', gap: 2 }}>
-        {Array.from({ length: days }, (_, i) => (
-          <span key={i} style={{ width: 5, height: 72, borderRadius: 3, background: V_50, overflow: 'hidden', display: 'flex', alignItems: 'flex-end' }}>
-            <motion.span initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 0.3, ease: OUT, delay: 0.15 + i * 0.03 }} style={{ width: '100%', height: '100%', background: mix(WARM, i / (days - 1)), transformOrigin: '50% 100%' }} />
-          </span>
-        ))}
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-        <span style={{ ...type(12, 16, TEXT_TERTIARY), fontWeight: 400 }}>{from}</span>
-        <span style={{ ...type(12, 16, TEXT_TERTIARY), fontWeight: 400 }}>{to}</span>
-      </div>
-    </div>
-  );
-}
-
-// your #1 person: rupees fly to him, and he takes a small bow
-function Person() {
-  return (
-    <div style={{ position: 'relative', width: 132, height: 150 }}>
-      {[0, 1, 2, 3, 4].map((i) => <motion.span key={i} initial={{ opacity: 0, x: -130, y: (i % 2 ? -1 : 1) * 14 }} animate={{ opacity: [0, 1, 1, 0], x: 0, y: 0 }} transition={{ duration: 0.7, ease: OUT, delay: 0.2 + i * 0.22 }} style={{ ...type(14, 28, WHITE), position: 'absolute', left: 52, top: 50, width: 28, height: 28, borderRadius: 14, background: grad(WARM), textAlign: 'center' }}>₹</motion.span>)}
-      <motion.img src="/assets/leaderboard_aman.png" alt="" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: [0.95, 1, 1, 1.06, 1] }} transition={{ opacity: { duration: 0.3 }, scale: { duration: 1.8, times: [0, 0.15, 0.75, 0.88, 1], ease: 'easeOut' } }} style={{ position: 'relative', display: 'block', width: 132 }} />
-    </div>
-  );
-}
-
-// which picture each stop gets (by its `look` in data.js), and whether the picture already shows the value
-const PICTURES = {
-  guide: () => <Year />,
-  arcade: (stop) => <Reels value={stop.number} />,
-  bank: () => <Coins />,
-  cafe: () => <OneInHundred />,
-  shop: () => <Sparks />,
-  traveller: (stop) => <Flap value={stop.number} />,
-  runner: () => <Streak days={41} from="9 Sep" to="19 Oct" />,
-  rahul: () => <Person />,
+// Which card each stop gets (by its `look` in data.js). value: what to show when it is not the stop's own number.
+const CARDS = {
+  guide: { Card: BigNumber, bg: big(BLUE), hue: BLUE, label: 'Payments you made', size: 108, sub: 'On 318 days. Your thumb might want a day off.' },
+  arcade: { Card: Gem, bg: '#0A0502', glow: 'glow-ember.svg', art: 'gem2.png', w: 240, h: 240, label: 'Your biggest fire win', size: 132, sub: 'monies in one go. 14 March owes you an explanation.' },
+  bank: { Card: Bloom, bg: '#000000', label: 'Your savings bloomed into', size: 70, sub: 'Worth 17 Rapido rides.' },
+  cafe: { Card: EveryVisit, bg: 'linear-gradient(to bottom, #FFFFFF, #E4E4E4)', light: true, label: 'Visits to Third Wave Coffee', size: 132, sub: 'About four a week, all year.' },
+  shop: { Card: BigNumber, bg: big(VIOLET), hue: VIOLET, label: 'Sparks you caught', size: 220, sub: '₹1,120 back. Full price might be scared of you.' },
+  traveller: { Card: Gem, bg: '#020805', glow: 'glow-forest.svg', art: 'toprock.png', w: 250, h: 283, label: 'Your mood for 2026', size: 56, value: 'Out of\noffice', sub: 'Your auto-reply might deserve a promotion.' },
+  runner: { Card: BigNumber, bg: big(EMBER), hue: EMBER, label: 'Your longest payment streak', size: 220, value: '41', sub: 'days in a row. 9 Sep to 19 Oct.' },
+  rahul: { Card: Gem, bg: '#000000', glow: 'glow-gem.svg', art: 'gem1.png', w: 240, h: 240, label: 'Times you paid Rahul', size: 132, sub: 'Your #1 person. He might owe you a thank-you card.' },
 };
-export const SHOWS_VALUE = { arcade: true, traveller: true }; // their page does not repeat the number under the picture
-export const UNIT = { cafe: ' visits', rahul: ' times' }; // a bare count that needs saying what it counts
+const SCORE = { Card: BigNumber, bg: big(VIOLET), hue: VIOLET, label: 'You called', size: 220 };
+export const isLight = (stop) => !!CARDS[stop.look].light; // so the page's chrome knows which ink to use
 
-// the picture for a stop, on a soft brand glow that blooms in behind it
-export function InsightPicture({ stop }) {
+// The row every card ends on: the slice wordmark, and one small white pill.
+function Footer({ pill, icon, onPill }) {
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', display: 'grid', placeItems: 'center' }}>
-      <style>{CSS}</style>
-      <motion.span aria-hidden="true" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, ease: OUT }} style={{ position: 'absolute', width: 300, height: 300, borderRadius: 150, background: `radial-gradient(closest-side, color-mix(in srgb, ${V_500} 14%, transparent), transparent)` }} />
-      <div aria-hidden="true" style={{ position: 'relative' }}>{PICTURES[stop.look](stop)}</div>
+    <>
+      <img src={`${ART}slice-logo.svg`} alt="slice" style={{ position: 'absolute', left: 24, bottom: 34, width: 60, height: 24 }} />
+      <motion.button type="button" className="quiz-press" onClick={(e) => { e.stopPropagation(); onPill(); }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3, delay: 1.2 }} style={{ ...rubik(500, 14, '20px', '#D30AD7'), position: 'absolute', right: 24, bottom: 28, height: 36, padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 8, border: 'none', borderRadius: 100, background: '#F6F9FC', letterSpacing: '0.28px', cursor: 'pointer' }}>
+        {icon && <img src={`${ART}share.svg`} alt="" style={{ width: 20, height: 20 }} />}
+        {pill}
+      </motion.button>
+    </>
+  );
+}
+
+// One insight's page. A tap anywhere moves on, and so does its pill.
+export function InsightCard({ stop, lang, pill, onNext }) {
+  const card = CARDS[stop.look];
+  const sub = lang === 'hinglish' ? stop.wink.hinglish : card.sub;
+  return (
+    <div onClick={onNext} style={{ position: 'absolute', inset: 0, background: card.bg, cursor: 'pointer' }}>
+      <Stage>
+        <card.Card card={card} value={card.value || stop.number} sub={sub} />
+        <Footer pill={pill} onPill={onNext} />
+      </Stage>
+    </div>
+  );
+}
+
+// The score, as a Big number card: how many you called, with Share in the footer and one button to the ending.
+export function ScoreCard({ right, n, line, shareLabel, onShare, onMore }) {
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: SCORE.bg }}>
+      <Stage>
+        <SCORE.Card card={SCORE} value={String(right)} sub={`of ${n}. ${line}`} />
+        <motion.button type="button" className="quiz-press" onClick={onMore} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3, delay: 1.2 }} style={{ ...rubik(500, 16, '24px', 'rgba(0,0,0,0.9)'), position: 'absolute', left: 24, right: 24, bottom: 84, height: 48, border: 'none', borderRadius: 100, background: '#FFFFFF', letterSpacing: '0.32px', cursor: 'pointer' }}>See what slice paid you</motion.button>
+        <Footer pill={shareLabel} icon onPill={onShare} />
+      </Stage>
     </div>
   );
 }
