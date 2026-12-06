@@ -689,8 +689,9 @@ export default function PackGame({ onClose }) {
       {/* The words: top-left on every screen, 16 under the app bar, one pair of sizes throughout (H1 over Body, 8 apart).
           His note, 7 Dec, after they were moved under the pack and over the buttons: "I didn't mean its placement. The placement
           was good. The font size and spacing between were odd"; "the initial position was much better on the top left". */}
+      {/* Back from a picked card, the end screen's words and buttons fade in where they stand: no rise (his note: "It should just appear rather than sliding in"). */}
       <AnimatePresence mode="wait">
-        <motion.div key={sealed ? 'sealed' : shown ? shown.id : picked ? 'picked' : done ? 'done' : 'deck'} initial={{ opacity: 0, y: calm ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1], delay: shown && !calm ? 0.38 : 0 }}
+        <motion.div key={sealed ? 'sealed' : shown ? shown.id : picked ? 'picked' : done ? 'done' : 'deck'} initial={{ opacity: 0, y: calm || (done && lastFocus != null) ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1], delay: shown && !calm ? 0.38 : 0 }}
           style={{ position: 'absolute', pointerEvents: 'none', top: 'calc(var(--status-reserve, 54px) + 80px)', left: 24, right: 24 }}>
           {sealed && <><h1 style={H2}>Your 2026 is in here</h1><p style={BODY}>{N} cards, all about you. Slash the top to open.</p></>}
           {/* two versions (debug panel, Card pack: text): the quirk leads with the stat under it, or the stat leads and the quirk sits under it */}
@@ -756,7 +757,7 @@ export default function PackGame({ onClose }) {
       <div ref={bar} style={{ position: 'absolute', left: 24, right: 24, bottom: 'max(32px, calc(env(safe-area-inset-bottom, 0px) + 8px))', zIndex: 9, display: 'flex', flexDirection: 'column', alignItems: !open || fresh ? 'center' : 'flex-start', gap: 16, pointerEvents: done ? 'auto' : 'none' }}>
         {calm && nudge && (sealed || (open && !done)) && <motion.p key={sealed ? 'slide' : hint} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="pk-pill" style={{ ...text(12, 16, 500), letterSpacing: '0.24px', height: 36, padding: '0 16px', borderRadius: 18, display: 'flex', alignItems: 'center' }}>{sealed ? 'Slash across the top to open' : hint}</motion.p>}
         {done && !picked && (
-          <motion.div initial={{ opacity: 0, y: calm ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: calm || lastFocus != null ? 0 : 0.85 }} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <motion.div initial={{ opacity: 0, y: calm || lastFocus != null ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: calm || lastFocus != null ? 0 : 0.85 }} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}>
             <button type="button" onClick={onClose} style={{ ...NO_SELECT, ...text(16, 24, 500, WHITE), width: '100%', height: 48, padding: '12px 24px', border: 'none', borderRadius: 100, background: MAGENTA, letterSpacing: '0.32px', cursor: 'pointer' }}>Done</button>
             <button type="button" onClick={again} className="pk-tertiary" style={{ ...NO_SELECT, ...text(16, 24, 500), width: '100%', height: 48, padding: '12px 24px', borderRadius: 100, letterSpacing: '0.32px', background: 'transparent', border: 'none', cursor: 'pointer' }}>Open it again</button>
           </motion.div>
