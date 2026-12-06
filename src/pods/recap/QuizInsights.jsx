@@ -60,7 +60,7 @@ function Copy({ card, value, sub, top, align = 'center', light }) {
     <div style={{ position: 'absolute', left: 24, top, width: 312, display: 'flex', flexDirection: 'column', gap: 8, alignItems: align === 'left' ? 'flex-start' : 'center', textAlign: align }}>
       <motion.p {...fade(0.05)} style={{ ...rubik(500, 16, 1.3, soft), whiteSpace: 'nowrap' }}>{card.label}</motion.p>
       <motion.p initial={giant ? { opacity: 0, scale: 0.8 } : { opacity: 0, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: giant ? 0.6 : 0.4, ease: giant ? POP : OUT, delay: 0.2 }} style={{ ...rubik(900, card.size, 0.88, ink), letterSpacing: '-0.04em', whiteSpace: 'pre' }}>{shown}</motion.p>
-      <motion.p {...fade(1)} style={{ ...rubik(400, 15, 1.35, soft), width: 312 }}>{sub}</motion.p>
+      <motion.p {...fade(1)} style={{ ...rubik(400, 15, 1.35, soft), width: 312, textWrap: 'balance' }}>{sub}</motion.p>
     </div>
   );
 }
