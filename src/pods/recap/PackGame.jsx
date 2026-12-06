@@ -184,13 +184,28 @@ const BUZZ = {
   home: [10, 330, 12], // it going back to its place
   press: 10, // a button
 };
-function tick(ms = BUZZ.press) {
-  try {
-    if (navigator.vibrate) { navigator.vibrate(ms); return; }
-    const label = document.createElement('label'); label.ariaHidden = 'true'; label.style.display = 'none';
-    const box = document.createElement('input'); box.type = 'checkbox'; box.setAttribute('switch', '');
-    label.appendChild(box); document.head.appendChild(label); label.click(); document.head.removeChild(label);
-  } catch { /* no haptics here */ }
+function tick(ms = BUZZ.press) { try { navigator.vibrate?.(ms); } catch { /* no haptics here */ } }
+// iPhone has no Vibration API. Safari does play one light tick when a switch checkbox is toggled, but since iOS 26.5 only
+// when a finger toggles it, not a script. So Feel is an invisible switch laid over a tap target: the tap lands on it,
+// Safari ticks, and the event still bubbles to the target's own handlers. One tick per tap; the timed patterns are Android's.
+// ponytail: cannot be felt from a desktop, so unverified on a phone; the app bar's back and share are not covered.
+const IPHONE = (import.meta.env.DEV && window.location.search.includes('feel')) || (typeof navigator !== 'undefined' && !navigator.vibrate && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches); // ?feel puts the switches in on a desktop, to check taps still get through
+const Feel = () => (IPHONE ? <input type="checkbox" switch="" aria-hidden="true" tabIndex={-1} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', margin: 0, opacity: 0, touchAction: 'none', WebkitTapHighlightColor: 'transparent' }} /> : null);
+
+// The phone's tilt, for leaning a card. gravity: which way is down in the phone's own axes; unlike the raw angles it never
+// jumps when the phone passes upright. leanFrom: how far the phone has turned since it was held at g0, as [sideways, forward],
+// each the sine of the angle and 0 at g0.
+const gravity = (beta, gamma) => { const b = beta * Math.PI / 180; const c = gamma * Math.PI / 180; return [Math.cos(b) * Math.sin(c), Math.sin(b), Math.cos(b) * Math.cos(c)]; };
+export function leanFrom(g0, g) {
+  const u = [1 - g0[0] * g0[0], -g0[0] * g0[1], -g0[0] * g0[2]]; // the phone's sideways axis, with the part along g0 taken out
+  const n = Math.hypot(...u); if (n < 0.3) return [0, 0]; // held on its side: sideways and down are the same line
+  const v = [g0[1] * u[2] - g0[2] * u[1], g0[2] * u[0] - g0[0] * u[2], g0[0] * u[1] - g0[1] * u[0]];
+  const along = (p) => (p[0] * g[0] + p[1] * g[1] + p[2] * g[2]) / n;
+  return [along(u), along(v)];
+}
+if (import.meta.env.DEV) { // the check: nothing at the start, the right way for each turn, and no jump where the angles wrap (80, -10 is 100, 170)
+  const at = (b, c, b0 = 45, c0 = 0) => leanFrom(gravity(b0, c0), gravity(b, c));
+  console.assert(Math.abs(at(45, 0)[0]) < 1e-9 && Math.abs(at(45, 0)[1]) < 1e-9 && at(45, 20)[0] > 0.2 && at(65, 0)[1] > 0.3 && Math.abs(at(100, 170, 80, -10)[0]) < 1e-9, 'leanFrom');
 }
 
 let packArt;
@@ -352,6 +367,7 @@ function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, l
           <span style={{ ...PRINT, bottom: 16, right: 16, textTransform: 'none' }}>slice</span>
         </motion.div>
       </motion.div>
+      {onPick && <Feel />}
     </motion.div>
   );
 }
@@ -564,7 +580,8 @@ export default function PackGame({ onClose }) {
   const zip = useRef(0); // how far the cut had got at the last zip tick, px
   const down = (e) => {
     if (!sealed && !open) return;
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* no such pointer: the drag still works while it stays over the stage */ }
+    // not on iPhone: capture hands the lift, and so the click, to the stage, and the switch under the finger (Feel) would never toggle. A touch stays with what it landed on anyway.
+    if (!IPHONE) try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* no such pointer: the drag still works while it stays over the stage */ }
     const at = local(e); press.current = { from: at, moved: false }; zip.current = 0; setTrail(sealed ? [at] : []);
   };
   const drag = (e) => {
@@ -596,9 +613,17 @@ export default function PackGame({ onClose }) {
       else { if (Math.abs(pulled) > 8) tick(BUZZ.shut); setNudge(true); animate(tear, 0, { type: 'spring', stiffness: 400, damping: 28 }).then(() => setDir(0)); } // not far enough: it closes again, and the hint comes up
     } else if (open && !done && !moved) next();
   };
-  // the phone's own tilt leans the card in play, when no finger is on it
+  // the phone's own tilt leans the card in play, when no finger is on it. It is measured from how the phone was being held
+  // when that card came up (zero), not from a fixed pose.
+  const zero = useRef(null);
+  useEffect(() => { zero.current = null; }, [step, flipped, focus]);
   useEffect(() => {
-    const lean = (e) => { if (e.gamma == null) return; gyro.current = true; if (press.current || held.current) return; rawY.set(clamp(e.gamma / 2, 18)); rawX.set(clamp(-(e.beta - 45) / 4, 12)); };
+    const lean = (e) => {
+      if (e.gamma == null || e.beta == null) return; gyro.current = true;
+      const g = gravity(e.beta, e.gamma); if (!zero.current) zero.current = g; // however the phone is held when the card comes up is flat
+      if (press.current || held.current) return;
+      const [side, fore] = leanFrom(zero.current, g); rawY.set(clamp(side * 40, 18)); rawX.set(clamp(-fore * 15, 12));
+    };
     window.addEventListener('deviceorientation', lean);
     return () => window.removeEventListener('deviceorientation', lean);
   }, [rawX, rawY]);
@@ -664,7 +689,7 @@ export default function PackGame({ onClose }) {
       )}
 
       {/* the whole stage takes the gesture: a slide to tear the top off, then taps to flip and a drag to lean the card */}
-      {!done && <div role="button" tabIndex={0} aria-label={sealed ? 'Slash across the top of the pack to open it' : hint} onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onKeyDown={onKey} style={{ ...NO_SELECT, ...fill, zIndex: 8, cursor: sealed ? 'grab' : 'pointer', touchAction: 'none' }} />}
+      {!done && <div role="button" tabIndex={0} aria-label={sealed ? 'Slash across the top of the pack to open it' : hint} onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onKeyDown={onKey} style={{ ...NO_SELECT, ...fill, zIndex: 8, cursor: sealed ? 'grab' : 'pointer', touchAction: 'none' }}><Feel /></div>}
 
       {/* what to do next, shown rather than said: a fingertip slashes the pack's top, or taps. With reduced motion it is a line of text (below). */}
       <AnimatePresence>
@@ -687,8 +712,8 @@ export default function PackGame({ onClose }) {
         {calm && nudge && (sealed || (open && !done)) && <motion.p key={sealed ? 'slide' : hint} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="pk-pill" style={{ ...text(12, 16, 500), letterSpacing: '0.24px', height: 36, padding: '0 16px', borderRadius: 18, display: 'flex', alignItems: 'center' }}>{sealed ? 'Slash across the top to open' : hint}</motion.p>}
         {done && !picked && (
           <motion.div initial={{ opacity: 0, y: calm ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: calm || lastFocus != null ? 0 : 0.85 }} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <button type="button" onClick={() => { tick(); onClose(); }} style={{ ...NO_SELECT, ...text(16, 24, 500, WHITE), width: '100%', height: 48, padding: '12px 24px', border: 'none', borderRadius: 100, background: MAGENTA, letterSpacing: '0.32px', cursor: 'pointer' }}>Done</button>
-            <button type="button" onClick={() => { tick(); again(); }} className="pk-tertiary" style={{ ...NO_SELECT, ...text(16, 24, 500), width: '100%', height: 48, padding: '12px 24px', borderRadius: 100, letterSpacing: '0.32px', background: 'transparent', border: 'none', cursor: 'pointer' }}>Open it again</button>
+            <button type="button" onClick={() => { tick(); onClose(); }} style={{ ...NO_SELECT, ...text(16, 24, 500, WHITE), width: '100%', height: 48, padding: '12px 24px', border: 'none', borderRadius: 100, background: MAGENTA, letterSpacing: '0.32px', cursor: 'pointer', position: 'relative' }}>Done<Feel /></button>
+            <button type="button" onClick={() => { tick(); again(); }} className="pk-tertiary" style={{ ...NO_SELECT, ...text(16, 24, 500), width: '100%', height: 48, padding: '12px 24px', borderRadius: 100, letterSpacing: '0.32px', background: 'transparent', border: 'none', cursor: 'pointer', position: 'relative' }}>Open it again<Feel /></button>
           </motion.div>
         )}
       </div>
