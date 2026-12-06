@@ -447,7 +447,11 @@ function Pack({ art, calm, tear, dir, off, cut, tilt }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [calm, off, dir, sway]);
-  const turnY = useTransform([sway, tilt.y], ([a, b]) => a + b); // its own sway, plus the phone's tilt (the same lean the cards take)
+  // Its own sway, plus the phone's tilt. The pack is a heavier thing than a card: it takes a third of the lean a card takes
+  // (6 degrees at most, 4 forward and back) and follows on a slow, soft spring, so a small move of the hand does not shake it.
+  const soft = { stiffness: 30, damping: 12 };
+  const leanY = useSpring(useTransform(tilt.y, (v) => v / 3), soft); const leanX = useSpring(useTransform(tilt.x, (v) => v / 3), soft);
+  const turnY = useTransform([sway, leanY], ([a, b]) => a + b);
   const glareAt = useTransform([turnY, tear], ([a, t]) => `${50 + a * 17 - (t / SPAN) * 70}% 0`); // off the pack at each end of the sway, across it in between
   const cutW = useTransform(tear, (t) => Math.abs(t));
   const cutX = useTransform(tear, (t) => (t >= 0 ? PACK_L : PACK_R + t));
@@ -470,7 +474,7 @@ function Pack({ art, calm, tear, dir, off, cut, tilt }) {
     <motion.div initial={calm ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.28 }} exit={{ y: 640, transition: calm ? { duration: 0 } : PACK_OFF }} style={{ position: 'absolute', left: '50%', top: '50%', width: PACK_W, height: PACK_H, marginLeft: -PACK_W / 2, marginTop: -PACK_H / 2 + PACK_DY, zIndex: 5, perspective: 900, pointerEvents: 'none' }}>
       {/* the pack's shadow on the ground: a painted gradient, not a CSS filter (filters on moving things stutter and box in on iPhones) */}
       <div style={{ position: 'absolute', left: '16%', right: '16%', bottom: 6, height: 40, background: 'radial-gradient(closest-side, var(--pk-ground), transparent)' }} />
-      <motion.div animate={off && !calm ? { scaleX: [1, 1.035, 1.01], scaleY: [1, 0.985, 1] } : {}} transition={{ duration: 0.8 * SLOW, times: [0, 0.35, 1] }} style={{ ...fill, rotateY: turnY, rotateX: tilt.x }}>
+      <motion.div animate={off && !calm ? { scaleX: [1, 1.035, 1.01], scaleY: [1, 0.985, 1] } : {}} transition={{ duration: 0.8 * SLOW, times: [0, 0.35, 1] }} style={{ ...fill, rotateY: turnY, rotateX: leanX }}>
         <div style={{ ...skin, clipPath: rest }} />
         {/* the print on the foil: slice's wordmark and Rubik (DLS Header/H3), not the image model's lettering */}
         <div style={{ position: 'absolute', left: 0, right: 0, top: 308, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
