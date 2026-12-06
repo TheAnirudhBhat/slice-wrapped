@@ -10,6 +10,7 @@ const OPTIONS = [
   ['Recap: game', 'game', [['pack', 'Card pack'], ['town', 'Town'], ['quiz', 'Quiz']]],
   ['Card pack: text', 'lead', [['quirk', 'Quirk first'], ['stat', 'Stat first']], ['pack']],
   ['Card pack: open card', 'open', [['same', 'Same place'], ['varied', 'Different each time']], ['pack']],
+  ['Card pack: shine', 'shine', [['gloss', 'Gloss'], ['iris', 'Iridescent']], ['pack']],
   ['Card pack: art', 'cards', [['app', 'In-app style'], ['metaphor', 'Your images'], ['sguy', 'S guy']], ['pack']],
   ['Town: style', 'style', [['toy', '3D toy'], ['day', 'Pixel, day']], ['town']],
   ['Town: place pages', 'pages', [['town', 'Over the town'], ['flat', 'Flat']], ['town']],

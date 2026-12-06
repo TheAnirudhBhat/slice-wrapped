@@ -13,6 +13,9 @@ import App from './App.jsx';
 import RecapGame from './pods/recap/RecapGame.jsx';
 import RecapDebug from './pods/recap/RecapDebug.jsx';
 import './index.css';
+import { initHaptics } from './utils/haptics.js';
+
+initHaptics(); // a light tick on every button, proto-wide
 
 // Agentation: click any element → annotate → emit structured markdown the user
 // can paste back. Mandatory in every slice proto per slice-design skill rules

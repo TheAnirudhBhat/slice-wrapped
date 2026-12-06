@@ -14,6 +14,7 @@ import { MAGENTA } from './art.js';
 import { WHITE } from '../../tokens.js';
 import AppBar from '../../components/AppBar.jsx';
 import { loadSettings, subscribeSettings } from './data.js';
+import { IPHONE, tick } from '../../utils/haptics.js';
 
 // Three sets of card faces, picked in the debug panel (Card pack: art). Same eight ids in each.
 // dir: where the images are. tall: the images are 9:16 with the subject at card.at (the others are 3:4, centred).
@@ -128,7 +129,7 @@ const LANDINGS = [[41, 128, 1.4, 6], [26, 146, 1.36, -5], [54, 116, 1.42, 9], [1
 // top: the card last picked. It keeps the highest place while it travels back, so it never passes under another card.
 // vary: each open card lands a little differently from the last (debug panel: Card pack: open card).
 export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32) {
-  if (step === N && focus === i) return { x: 0, y: -52, scale: 1.4, rotate: 0, rotateY: 180, opacity: 1, zIndex: 40 }; // picked out of the collection: the middle of the screen, alone
+  if (step === N && focus === i) return { x: 0, y: -16, scale: 1.4, rotate: 0, rotateY: 180, opacity: 1, zIndex: 40 }; // picked out of the collection, alone: it and its two lines sit centred in the room under the app bar, so a little below the screen's own middle
   if (step === N) { // the collection: three rows (3, 3, 2), centred in the room between the heading and the buttons
     const roof = -h / 2 + 230; const bottom = h / 2 - (foot + BUTTONS + 32); // from 24 under the heading block (it ends 206 down) to 32 above the two buttons, wherever the phone's inset has put them
     const pitch = Math.min(142, (bottom - roof) / 3); const size = Math.min(0.36, (pitch - 22) / CARD_H); // a row's height, and the card size that leaves 22px between rows
@@ -182,14 +183,10 @@ const BUZZ = {
   deal: [10, 380, 8, 32, 8, 32, 8, 32, 8, 32, 8, 32, 8, 32, 8, 32, 8, 170, 22], // the last tap; eight cards landing 40ms apart; the buttons arriving
   pick: [10, 330, 16], // a card picked out of the collection: the tap, then it arriving in the middle
   home: [10, 330, 12], // it going back to its place
-  press: 10, // a button
 };
-function tick(ms = BUZZ.press) { try { navigator.vibrate?.(ms); } catch { /* no haptics here */ } }
-// iPhone has no Vibration API. Safari does play one light tick when a switch checkbox is toggled, but since iOS 26.5 only
-// when a finger toggles it, not a script. So Feel is an invisible switch laid over a tap target: the tap lands on it,
-// Safari ticks, and the event still bubbles to the target's own handlers. One tick per tap; the timed patterns are Android's.
-// ponytail: cannot be felt from a desktop, so unverified on a phone; the app bar's back and share are not covered.
-const IPHONE = (import.meta.env.DEV && window.location.search.includes('feel')) || (typeof navigator !== 'undefined' && !navigator.vibrate && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches); // ?feel puts the switches in on a desktop, to check taps still get through
+// The pack plays its own haptics (the proto's every-button tick is utils/haptics.js; the stage and the cards opt out of it
+// with data-haptic="off", because that plain tick would cut these patterns short). On iPhone a tick can only come from a
+// finger toggling a switch, so Feel is an invisible one laid over the stage and each card: one tick per tap, no patterns.
 const Feel = () => (IPHONE ? <input type="checkbox" switch="" aria-hidden="true" tabIndex={-1} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', margin: 0, opacity: 0, touchAction: 'none', WebkitTapHighlightColor: 'transparent' }} /> : null);
 
 // The phone's tilt, for leaning a card. gravity: which way is down in the phone's own axes; unlike the raw angles it never
@@ -290,6 +287,13 @@ function loadBack() {
 const HOLO = { ...fill, background: 'linear-gradient(115deg, transparent 16%, rgba(255,70,225,0.55) 33%, rgba(140,115,255,0.5) 42%, rgba(70,205,255,0.5) 50%, rgba(255,220,250,0.5) 59%, transparent 78%)', backgroundSize: '300% 300%', mixBlendMode: 'color-dodge' }; // one sweep of slice's hues, soft at both edges: no stripes
 const SHEEN = { ...fill, background: 'linear-gradient(115deg, transparent 34%, rgba(255,255,255,0.06) 41%, rgba(255,255,255,0.8) 48%, rgba(255,255,255,0.14) 52%, rgba(255,255,255,0.38) 55%, transparent 62%)', backgroundSize: '300% 300%', mixBlendMode: 'overlay' }; // the gloss: a soft band of light with a bright core and a fainter second edge beside it (the way a lamp reflects in a glossy card), riding in the middle of the colour sweep. It lifts the art under it instead of covering it (overlay). It replaced a grid of sparkle points, which read as dots on the card.
 const PACK_GLARE = { background: 'linear-gradient(105deg,transparent 45%,rgba(255,255,255,0.4) 50%,transparent 55%)' }; // the pack's own: thinner and softer than a card's
+// The other shine (debug panel, Card pack: shine): iridescent. No band of light: a film of colour over the whole face that
+// changes hue as the card turns, like a soap bubble or the inside of a shell. Two layers of the same hues slide opposite ways
+// as it tilts, so the colours seem to change in place rather than sweep across. Each is far wider than the card (only about
+// a quarter of it shows at once), so what is seen is one colour melting into the next, never stripes.
+// Only separable blend modes (overlay, color-dodge): iPhone Safari has been unreliable with hue and color.
+const IRIS = { ...fill, background: 'linear-gradient(125deg, #ff7ad9, #b08cff, #6aa8ff, #5ee6e0, #8dffb0, #fff59a, #ffb38a, #ff7ad9)', backgroundSize: '450% 450%', mixBlendMode: 'overlay' }; // the film: tints the art under it
+const IRIS_LIGHT = { ...fill, background: 'linear-gradient(55deg, #ff7ad9, #fff59a, #5ee6e0, #6aa8ff, #b08cff, #ff7ad9)', backgroundSize: '350% 350%', mixBlendMode: 'color-dodge', opacity: 0.2 }; // its light: the bright parts of the art pick up a second, different colour
 const GLARE = { ...fill, background: 'linear-gradient(105deg,transparent 38%,rgba(255,255,255,0.75) 50%,transparent 62%)', backgroundSize: '230% 100%', mixBlendMode: 'screen' };
 
 // Colours that depend on the app's theme. pk-on: a card's stage colour is up, so everything on it is white.
@@ -313,7 +317,7 @@ const PRINT = { position: 'absolute', margin: 0, fontFamily: FONT, fontWeight: 4
 // it tilts it that way (onLean) so the foil catches the light; it settles back when let go.
 // flip: how this card turns over. spin 1 or -1 (which way round), and the spring it turns on.
 // foil: draw this card's holo and glare. Blend layers cost a lot on a phone, so only the cards that can be seen turning get them.
-function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, loose, onLean, flip = FLIP, foil }) {
+function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, loose, onLean, flip = FLIP, foil, iris }) {
   const { zIndex, rotateY, opacity = 1, ...place } = pose;
   // The card's fade is put on its two faces, not on the card: the card keeps its 3D (preserve-3d) for the turn, and iPhone
   // Safari does not apply opacity to a preserve-3d element's turned children. (On the phone the other cards stayed at full
@@ -335,6 +339,10 @@ function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, l
   const holoAt = useTransform([rotY, rotX], ([a, b]) => `${34 + (Math.abs(a) - 180) * 2.2}% ${42 + b * 3}%`);
   const holoUp = useTransform([rotY, rotX], ([a, b]) => Math.min(0.42, 0.14 + (Math.abs(Math.abs(a) - 180) + Math.abs(b)) * 0.014)); // brighter the more it is turned, never enough to wash the art out
   const sheenUp = useTransform(holoUp, (v) => Math.min(0.9, v * 2.2)); // faint with the card flat, clear once it is turned
+  // iridescent: the film slides a long way for a small turn (a few degrees is a new colour), its light the other way
+  const irisAt = useTransform([rotY, rotX], ([a, b]) => `${50 + (Math.abs(a) - 180) * 3.2}% ${50 + b * 4}%`);
+  const irisBack = useTransform([rotY, rotX], ([a, b]) => `${50 - (Math.abs(a) - 180) * 2.4}% ${50 - b * 3}%`);
+  const irisUp = useTransform(holoUp, (v) => Math.min(0.85, 0.3 + v * 1.3)); // always there, stronger once it is turned
   // the highlight: a round, soft patch of light. It slides across as the card turns and up or down as it tips, and it is
   // faint when the card lies flat.
   const spot = (flat) => ([a, b]) => { const d = Math.abs(a) - flat; const k = Math.min(0.5, 0.1 + (Math.abs(d) + Math.abs(b)) * 0.022); return `radial-gradient(75% 55% at ${50 - d * 2.4}% ${40 - b * 2.6}%, rgba(255,255,255,${k.toFixed(3)}) 0%, rgba(255,255,255,${(k * 0.3).toFixed(3)}) 40%, rgba(255,255,255,0) 72%)`; };
@@ -344,20 +352,20 @@ function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, l
   const art = { ...fill, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `50% ${set.tall ? card.at : 50}%` };
   const side = { ...fill, borderRadius: 16, overflow: 'hidden', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
   return (
-    <motion.div initial={IN_PACK} animate={place} transition={move} onTap={onPick} onPan={loose ? (e, info) => onLean(info.offset.x, info.offset.y) : undefined} onPanEnd={loose ? () => onLean(0, 0) : undefined} role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} aria-label={onPick ? card.move || card.name : undefined} onKeyDown={onPick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } } : undefined} style={{ position: 'absolute', left: '50%', top: '50%', width: CARD_W, height: CARD_H, marginLeft: -CARD_W / 2, marginTop: -CARD_H / 2, zIndex, transformStyle: 'preserve-3d', pointerEvents: onPick || loose ? 'auto' : undefined, cursor: loose ? 'grab' : onPick ? 'pointer' : undefined, touchAction: loose ? 'none' : undefined, outline: 'none' }}>
+    <motion.div data-haptic="off" initial={IN_PACK} animate={place} transition={move} onTap={onPick} onPan={loose ? (e, info) => onLean(info.offset.x, info.offset.y) : undefined} onPanEnd={loose ? () => onLean(0, 0) : undefined} role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} aria-label={onPick ? card.move || card.name : undefined} onKeyDown={onPick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } } : undefined} style={{ position: 'absolute', left: '50%', top: '50%', width: CARD_W, height: CARD_H, marginLeft: -CARD_W / 2, marginTop: -CARD_H / 2, zIndex, transformStyle: 'preserve-3d', pointerEvents: onPick || loose ? 'auto' : undefined, cursor: loose ? 'grab' : onPick ? 'pointer' : undefined, touchAction: loose ? 'none' : undefined, outline: 'none' }}>
       <motion.div style={{ ...fill, rotateY: rotY, rotateX: rotX, transformStyle: 'preserve-3d', willChange: 'transform' }}>
         <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, background: MAGENTA, boxShadow: 'var(--pk-shadow)' }}>
           <img src={back} alt="" draggable={false} style={{ ...fill, width: '100%', height: '100%', objectFit: 'cover' }} />
           <img src="/assets/splash_logo.svg" alt="" draggable={false} style={{ position: 'absolute', left: '50%', top: '50%', width: 70, height: 28, margin: '-14px 0 0 -35px' }} />
-          {foil && <motion.div style={{ ...HOLO, opacity: 0.16, backgroundPosition: holoAt }} />}
+          {foil && <motion.div style={iris ? { ...IRIS, opacity: 0.4, backgroundPosition: irisAt } : { ...HOLO, opacity: 0.16, backgroundPosition: holoAt }} />}
           {foil && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glareBack }} />}
         </motion.div>
         <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, rotateY: 180, background: '#1A0B33', boxShadow: 'var(--pk-shadow)' }}>
           {/* under a lifted image, for the gap it leaves at the bottom: the image's own last 2% (plain floor), stretched to fill it */}
           {lift > 0 && <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: `scaleY(${lift / 2})`, transformOrigin: '50% 100%' }} />}
           <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: lift ? `translateY(-${lift}%)` : undefined }} />
-          {foil && <motion.div style={{ ...HOLO, opacity: holoUp, backgroundPosition: holoAt }} />}
-          {foil && <motion.div style={{ ...SHEEN, opacity: sheenUp, backgroundPosition: holoAt }} />}
+          {foil && <motion.div key={iris ? 'film' : 'holo'} style={iris ? { ...IRIS, opacity: irisUp, backgroundPosition: irisAt } : { ...HOLO, opacity: holoUp, backgroundPosition: holoAt }} />}
+          {foil && <motion.div key={iris ? 'light' : 'sheen'} style={iris ? { ...IRIS_LIGHT, backgroundPosition: irisBack } : { ...SHEEN, opacity: sheenUp, backgroundPosition: holoAt }} />}
           {foil && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glareFace }} />}
           <div style={{ ...fill, borderRadius: 16, boxShadow: 'inset 0 0 0 5px rgba(255,255,255,0.28), inset 0 0 0 6px rgba(0,0,0,0.25)' }} />
           {/* the small print: the year top-left, slice bottom-right. Nothing top-right: that corner runs off the screen. */}
@@ -501,7 +509,8 @@ export default function PackGame({ onClose }) {
   const [cards, setCards] = useState(() => loadSettings().cards); // which set of card faces
   const [vary, setVary] = useState(() => loadSettings().open === 'varied'); // does each open card land a little differently
   const [statFirst, setStatFirst] = useState(() => loadSettings().lead === 'stat'); // which line leads: the stat (the number) or the quirk
-  useEffect(() => subscribeSettings((v) => { setCards(v.cards); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); }), []);
+  const [iris, setIris] = useState(() => loadSettings().shine === 'iris'); // which shine the cards have: gloss, or iridescent
+  useEffect(() => subscribeSettings((v) => { setCards(v.cards); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); }), []);
   const set = CARD_SETS[cards] || CARD_SETS.app;
   // fetch and decode this set's faces while the pack is still sealed, so no card waits on its image mid-flip
   useEffect(() => { CARDS.forEach((c) => { const im = new Image(); im.src = `${set.dir}/${c.id}.jpg`; im.decode?.().catch(() => {}); }); }, [set.dir]);
@@ -672,7 +681,7 @@ export default function PackGame({ onClose }) {
             // came back cleanly; the others hung for up to 0.28s first.)
             const gather = (k) => (done && focus == null && lastFocus == null ? (N - 1 - k) * 0.04 * SLOW : 0);
             const move = calm ? { duration: 0 } : !open ? PULL(i) : fresh ? { duration: 0.95 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } };
-            return <Card key={card.id} card={card} set={set} back={back || BACK_ART} pose={pose} move={move} tilt={tilt} active={(open && i === step && flipped) || focus === i} late={open && i === step && flipped && step > 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} foil={done ? focus === i : i === step || i === step + 1} />;
+            return <Card key={card.id} card={card} set={set} back={back || BACK_ART} pose={pose} move={move} tilt={tilt} active={(open && i === step && flipped) || focus === i} late={open && i === step && flipped && step > 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} foil={done ? focus === i : i === step || i === step + 1} />;
           })}
         </div>
       )}
@@ -689,7 +698,7 @@ export default function PackGame({ onClose }) {
       )}
 
       {/* the whole stage takes the gesture: a slide to tear the top off, then taps to flip and a drag to lean the card */}
-      {!done && <div role="button" tabIndex={0} aria-label={sealed ? 'Slash across the top of the pack to open it' : hint} onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onKeyDown={onKey} style={{ ...NO_SELECT, ...fill, zIndex: 8, cursor: sealed ? 'grab' : 'pointer', touchAction: 'none' }}><Feel /></div>}
+      {!done && <div role="button" data-haptic="off" tabIndex={0} aria-label={sealed ? 'Slash across the top of the pack to open it' : hint} onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onKeyDown={onKey} style={{ ...NO_SELECT, ...fill, zIndex: 8, cursor: sealed ? 'grab' : 'pointer', touchAction: 'none' }}><Feel /></div>}
 
       {/* what to do next, shown rather than said: a fingertip slashes the pack's top, or taps. With reduced motion it is a line of text (below). */}
       <AnimatePresence>
@@ -700,7 +709,7 @@ export default function PackGame({ onClose }) {
       {/* under a picked card, with room to breathe: two small lines saying what it was earned for */}
       <AnimatePresence>
         {picked && (
-          <motion.div key={picked.id} initial={{ opacity: 0, y: calm ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ duration: 0.3, delay: calm ? 0 : 0.3 }} style={{ position: 'absolute', left: 24, right: 24, top: 'calc(50% + 234px)', textAlign: 'center', pointerEvents: 'none' }}>
+          <motion.div key={picked.id} initial={{ opacity: 0, y: calm ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ duration: 0.3, delay: calm ? 0 : 0.3 }} style={{ position: 'absolute', left: 24, right: 24, top: 'calc(50% + 270px)', textAlign: 'center', pointerEvents: 'none' }}>
             <p style={{ ...text(14, 20, 400, 'var(--text-secondary)'), letterSpacing: '0.28px' }}>You earned this one for</p>
             <p style={{ ...text(16, 24, 500, 'var(--text-primary)'), letterSpacing: '0.32px', marginTop: 2 }}>{picked.award(YEAR[picked.id])}</p>
           </motion.div>
@@ -712,8 +721,8 @@ export default function PackGame({ onClose }) {
         {calm && nudge && (sealed || (open && !done)) && <motion.p key={sealed ? 'slide' : hint} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="pk-pill" style={{ ...text(12, 16, 500), letterSpacing: '0.24px', height: 36, padding: '0 16px', borderRadius: 18, display: 'flex', alignItems: 'center' }}>{sealed ? 'Slash across the top to open' : hint}</motion.p>}
         {done && !picked && (
           <motion.div initial={{ opacity: 0, y: calm ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: calm || lastFocus != null ? 0 : 0.85 }} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <button type="button" onClick={() => { tick(); onClose(); }} style={{ ...NO_SELECT, ...text(16, 24, 500, WHITE), width: '100%', height: 48, padding: '12px 24px', border: 'none', borderRadius: 100, background: MAGENTA, letterSpacing: '0.32px', cursor: 'pointer', position: 'relative' }}>Done<Feel /></button>
-            <button type="button" onClick={() => { tick(); again(); }} className="pk-tertiary" style={{ ...NO_SELECT, ...text(16, 24, 500), width: '100%', height: 48, padding: '12px 24px', borderRadius: 100, letterSpacing: '0.32px', background: 'transparent', border: 'none', cursor: 'pointer', position: 'relative' }}>Open it again<Feel /></button>
+            <button type="button" onClick={onClose} style={{ ...NO_SELECT, ...text(16, 24, 500, WHITE), width: '100%', height: 48, padding: '12px 24px', border: 'none', borderRadius: 100, background: MAGENTA, letterSpacing: '0.32px', cursor: 'pointer' }}>Done</button>
+            <button type="button" onClick={again} className="pk-tertiary" style={{ ...NO_SELECT, ...text(16, 24, 500), width: '100%', height: 48, padding: '12px 24px', borderRadius: 100, letterSpacing: '0.32px', background: 'transparent', border: 'none', cursor: 'pointer' }}>Open it again</button>
           </motion.div>
         )}
       </div>
