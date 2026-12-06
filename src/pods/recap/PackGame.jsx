@@ -179,7 +179,7 @@ const BUZZ = {
   off: [36, 800, 10, 1140, 18], // the top comes off; the cards have risen out of the mouth (0.85s); the stack has come forward (2s)
   shut: [8, 50, 8], // a slash that fell short: the top closes again
   flip: [10, 300, 18], // the tap, then the first card landing face up
-  across: [10, 530, 18], // the same for a card that crosses over from the deck before it turns
+  across: [10, 580, 18], // the same for a card that comes over from the deck, turning as it travels: it lands at about 0.6s
   deal: [10, 380, 8, 32, 8, 32, 8, 32, 8, 32, 8, 32, 8, 32, 8, 32, 8, 170, 22], // the last tap; eight cards landing 40ms apart; the buttons arriving
   pick: [10, 330, 16], // a card picked out of the collection: the tap, then it arriving in the middle
   home: [10, 330, 12], // it going back to its place
@@ -317,7 +317,7 @@ const PRINT = { position: 'absolute', margin: 0, fontFamily: FONT, fontWeight: 4
 // it tilts it that way (onLean) so the foil catches the light; it settles back when let go.
 // flip: how this card turns over. spin 1 or -1 (which way round), and the spring it turns on.
 // foil: draw this card's holo and glare. Blend layers cost a lot on a phone, so only the cards that can be seen turning get them.
-function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, loose, onLean, flip = FLIP, foil, iris }) {
+function Card({ card, set, back, pose, move, tilt, active, calm, onPick, loose, onLean, flip = FLIP, foil, iris }) {
   const { zIndex, rotateY, opacity = 1, ...place } = pose;
   // The card's fade is put on its two faces, not on the card: the card keeps its 3D (preserve-3d) for the turn, and iPhone
   // Safari does not apply opacity to a preserve-3d element's turned children. (On the phone the other cards stayed at full
@@ -325,14 +325,9 @@ function Card({ card, set, back, pose, move, tilt, active, late, calm, onPick, l
   const fade = { opacity }; const fadeMove = { duration: move.duration === 0 ? 0 : 0.25 * SLOW, delay: move.opacity?.delay || 0 };
   const turn = useSpring(rotateY * flip.spin, { stiffness: flip.stiffness / SLOW ** 2, damping: 2 * Math.sqrt(flip.stiffness) / SLOW }); // critically damped: the card turns and stops face up. (The springs used to be looser, about 0.7 of this, and every flip swung 7 to 9 degrees past flat and came back. His note, 7 Dec: "The card flips a little over... it should not flip a little over like it's doing. Kind of looks weird.")
   const on = useMotionValue(0);
-  // late: this card is coming across from the small deck in the corner. It slides out first and turns as it
-  // arrives, so the turn happens near its place and at nearly its size, not edge-on in the middle of a swoop.
-  // The first card (from the stack in the middle) turns at once: that is the first flip, unchanged.
-  useEffect(() => {
-    if (rotateY !== 180 || !late || calm) { turn.set(rotateY * flip.spin); return undefined; }
-    const t = setTimeout(() => turn.set(180 * flip.spin), 230 * SLOW);
-    return () => clearTimeout(t);
-  }, [turn, rotateY, late, calm]);
+  // The turn starts the moment the card is told to turn, together with its move (see `across` in PackGame for the timing of
+  // the two). It used to wait 230ms for a card coming from the deck, which read as two moves in a row: grow, then flip.
+  useEffect(() => { turn.set(rotateY * flip.spin); }, [turn, rotateY, flip.spin]);
   useEffect(() => { on.set(active ? 1 : 0); }, [on, active]);
   const rotY = useTransform([turn, tilt.y, on], ([t, lean, o]) => t + lean * o);
   const rotX = useTransform([tilt.x, on], ([lean, o]) => lean * o);
@@ -693,8 +688,13 @@ export default function PackGame({ onClose }) {
             // sending it back start at once for every card. (With the stagger left on, only the top-left card, whose delay is 0,
             // came back cleanly; the others hung for up to 0.28s first.)
             const gather = (k) => (done && focus == null && lastFocus == null ? (N - 1 - k) * 0.04 * SLOW : 0);
-            const move = calm ? { duration: 0 } : !open ? PULL(i) : fresh ? { duration: 0.95 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } };
-            return <Card key={card.id} card={card} set={set} back={back || BACK_ART} pose={pose} move={move} tilt={tilt} active={(open && i === step && flipped) || focus === i} late={open && i === step && flipped && step > 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} foil={done ? focus === i : i === step || i === step + 1} />;
+            // A card coming over from the small deck: one gesture. It starts to turn as it leaves, and the turn leads (edge-on at
+            // about 0.15s, face up by 0.45s); its travel and growth run over 0.62s on a curve that starts slowly and lands softly.
+            // So it is edge-on while still small and beside the deck, shows its face early, and grows into place face up.
+            // (Turning at the same pace as a quick-starting move was the old swoop: a big card edge-on in mid-screen.)
+            const across = open && i === step && flipped && step > 0;
+            const move = calm ? { duration: 0 } : !open ? PULL(i) : fresh ? { duration: 0.95 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : across ? { duration: 0.62 * SLOW, ease: [0.5, 0, 0.2, 1], opacity: { duration: 0.25 * SLOW, delay: 0 } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } };
+            return <Card key={card.id} card={card} set={set} back={back || BACK_ART} pose={pose} move={move} tilt={tilt} active={(open && i === step && flipped) || focus === i} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} foil={done ? focus === i : i === step || i === step + 1} />;
           })}
         </div>
       )}
