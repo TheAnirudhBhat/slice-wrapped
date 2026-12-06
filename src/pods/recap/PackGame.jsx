@@ -349,9 +349,12 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
   const irisUp = useTransform(holoUp, (v) => Math.min(0.62, 0.26 + v * 0.9)); // always there, stronger once it is turned, never enough to bury the art
   // the highlight: a round, soft patch of light. It slides across as the card turns and up or down as it tips, and it is
   // faint when the card lies flat.
-  const spot = (flat) => ([a, b]) => { const d = Math.abs(a) - flat; const k = Math.min(0.5, 0.1 + (Math.abs(d) + Math.abs(b)) * 0.022); return `radial-gradient(75% 55% at ${50 - d * 2.4}% ${40 - b * 2.6}%, rgba(255,255,255,${k.toFixed(3)}) 0%, rgba(255,255,255,${(k * 0.3).toFixed(3)}) 40%, rgba(255,255,255,0) 72%)`; };
+  const spot = (flat) => ([a, b]) => { const d = flat ? Math.abs(a) - flat : a; const k = Math.min(0.5, 0.1 + (Math.abs(d) + Math.abs(b)) * 0.022); return `radial-gradient(75% 55% at ${50 - d * 2.4}% ${40 - b * 2.6}%, rgba(255,255,255,${k.toFixed(3)}) 0%, rgba(255,255,255,${(k * 0.3).toFixed(3)}) 40%, rgba(255,255,255,0) 72%)`; };
   const glareFace = useTransform([rotY, rotX], spot(180));
   const glareBack = useTransform([rotY, rotX], spot(0));
+  // the back's own colour sweep: placed and brightened by how far the card leans from lying face down (0 degrees, either way)
+  const backAt = useTransform([rotY, rotX], ([a, b]) => `${within(50 + a * 2.2)}% ${within(50 + b * 3)}%`);
+  const backUp = useTransform([rotY, rotX], ([a, b]) => Math.min(0.5, 0.2 + (Math.abs(a) + Math.abs(b)) * 0.014));
   const face = `${set.dir}/${card.id}.jpg`; const lift = set.lift?.[card.id] || 0;
   const art = { ...fill, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `50% ${set.tall ? card.at : 50}%` };
   const side = { ...fill, borderRadius: 16, overflow: 'hidden', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
@@ -361,7 +364,7 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
         <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, background: MAGENTA, boxShadow: 'var(--pk-shadow)' }}>
           <img src={back} alt="" draggable={false} style={{ ...fill, width: '100%', height: '100%', objectFit: 'cover' }} />
           <img src="/assets/splash_logo.svg" alt="" draggable={false} style={{ position: 'absolute', left: '50%', top: '50%', width: 70, height: 28, margin: '-14px 0 0 -35px' }} />
-          {foil && <motion.div style={iris ? { ...IRIS, opacity: 0.32, backgroundPosition: irisAt } : { ...HOLO, opacity: 0.16, backgroundPosition: holoAt }} />}
+          {foil && <motion.div style={{ ...(iris ? IRIS : HOLO), opacity: backUp, backgroundPosition: backAt }} />}
           {foil && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glareBack }} />}
         </motion.div>
         <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, rotateY: 180, background: '#1A0B33', boxShadow: 'var(--pk-shadow)' }}>
@@ -386,9 +389,12 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
 
 // One sliver of the pack's top strip. The strip is cut into slivers so it can bend: a sliver
 // the cut has passed rises along a curve, higher and steeper the further behind the cut it is.
-// Text comes and goes softly: a slow, even fade (0.55s in, 0.3s out) and at most a 6px rise. His note, 7 Dec: "the text appearing
-// and disappearing should be smooth and soft.. right now it feels harsh" (it was 0.28s in on a sharp ease, 0.15s out, 12px rise).
-const GENTLE = { duration: 0.55, ease: 'easeInOut' };
+// Text comes and goes softly: a pure fade, no movement, 0.6s in and 0.35s out on an even ease. The old line starts leaving on
+// the tap and the new one comes in over it (no waiting for the old one to finish), timed to the card: see the words block.
+// His notes, 7 Dec: "the text appearing and disappearing should be smooth and soft.. right now it feels harsh", then
+// "its not in sync with the card flips, also i feel like it can be softer".
+const GENTLE = { duration: 0.6 * SLOW, ease: 'easeInOut' };
+const LEAVE = { opacity: 0, transition: { duration: 0.35 * SLOW, ease: 'easeInOut' } };
 const TAIL = 160; // ms of the finger's path the slash shows
 const SLIVERS = 22; const SLIVER = PACK_W / SLIVERS;
 const CURL = 0.0016; // the curve: rise = CURL x (px behind the cut) squared. About 70px at the free end of a full tear
@@ -447,14 +453,16 @@ function Pack({ art, calm, tear, dir, off, cut, tilt }) {
   useEffect(() => {
     if (calm || off || dir) { animate(sway, 0, { duration: 0.2 }); return undefined; }
     let raf; const t0 = performance.now();
-    const tick = (t) => { sway.set(Math.sin((t - t0) / 900) * 6); raf = requestAnimationFrame(tick); };
+    const tick = (t) => { sway.set(Math.sin((t - t0) / 900) * (tilt.live.current ? 2 : 6)); raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [calm, off, dir, sway]);
-  // Its own sway, plus the phone's tilt. The pack is a heavier thing than a card: it takes a third of the lean a card takes
-  // (6 degrees at most, 4 forward and back) and follows on a slow, soft spring, so a small move of the hand does not shake it.
-  const soft = { stiffness: 30, damping: 12 };
-  const leanY = useSpring(useTransform(tilt.y, (v) => v / 3), soft); const leanX = useSpring(useTransform(tilt.x, (v) => v / 3), soft);
+  // Its own sway, plus the phone's tilt. The pack takes half the lean a card takes (9 degrees at most, 6 forward and back) on
+  // a spring that follows the hand without bouncing. (Full lean on the cards' quick spring was "very sensitive"; a third of
+  // it on a slow spring could not be seen at all: "the pack should also tilt with gyro".) While the phone is reporting its
+  // tilt the pack's own sway drops to a third, so the two are not fighting.
+  const soft = { stiffness: 70, damping: 16 };
+  const leanY = useSpring(useTransform(tilt.y, (v) => v / 2), soft); const leanX = useSpring(useTransform(tilt.x, (v) => v / 2), soft);
   const turnY = useTransform([sway, leanY], ([a, b]) => a + b);
   const glareAt = useTransform([turnY, tear], ([a, t]) => `${50 + a * 17 - (t / SPAN) * 70}% 0`); // off the pack at each end of the sway, across it in between
   const cutW = useTransform(tear, (t) => Math.abs(t));
@@ -573,7 +581,8 @@ export default function PackGame({ onClose }) {
   useEffect(() => { if (!tailing) return undefined; const t = setInterval(() => setTrail(recent), 40); return () => clearInterval(t); }, [tailing]);
   const tear = useMotionValue(0);
   const rawX = useMotionValue(0); const rawY = useMotionValue(0);
-  const tilt = { x: useSpring(rawX, { stiffness: 220, damping: 18 }), y: useSpring(rawY, { stiffness: 220, damping: 18 }) };
+  const gyro = useRef(false); // the phone is reporting its tilt: then the phone turns the card, and the idle turn stands down
+  const tilt = { x: useSpring(rawX, { stiffness: 220, damping: 18 }), y: useSpring(rawY, { stiffness: 220, damping: 18 }), live: gyro };
   useEffect(() => { loadPack().then(setArt, () => setArt(PACK_ART)); }, []);
   const [back, setBack] = useState(null); // the card back with the generated word painted out; cards wait for it, like the pack waits for its art
   useEffect(() => { loadBack().then(setBack, () => setBack(BACK_ART)); }, []);
@@ -605,7 +614,6 @@ export default function PackGame({ onClose }) {
   const pick = (i) => { tick(BUZZ.pick); setLastFocus(i); setFocus(i); };
   const idle = useRef(false); // a card is picked and no thumb is on it: it turns by itself
   const held = useRef(false); // a thumb is on the picked card
-  const gyro = useRef(false); // the phone is reporting its tilt: then the phone turns the card, and the idle turn stands down
   const lean = (dx, dy) => { held.current = !!(dx || dy); idle.current = !!picked && !held.current; rawY.set(clamp(dx / 4, 26)); rawX.set(clamp(-dy / 6, 18)); }; // a finger over the picked card tilts it; it does not move
   // The picked card is the hero and is never quite still: a slow turn left and right with a slight nod, small enough to read
   // as the card catching light. A thumb on it takes over (lean); letting go hands it back.
@@ -786,8 +794,10 @@ export default function PackGame({ onClose }) {
           His note, 7 Dec, after they were moved under the pack and over the buttons: "I didn't mean its placement. The placement
           was good. The font size and spacing between were odd"; "the initial position was much better on the top left". */}
       {/* Back from a picked card, the end screen's words and buttons fade in where they stand: no rise, and a fade slow enough to read as one (his notes: "it should smoothly show up like the CTA does", and before that: "It should just appear rather than sliding in"). */}
-      <AnimatePresence mode="wait">
-        <motion.div key={sealed ? 'sealed' : shown ? shown.id : picked ? 'picked' : done ? 'done' : 'deck'} initial={{ opacity: 0, y: calm || (done && lastFocus != null) ? 0 : 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.3, ease: 'easeInOut' } }} transition={{ ...GENTLE, delay: shown && !calm ? 0.2 : 0 }}
+      {/* In step with the card. A card's line starts as its face first shows (edge-on: 0.12s into the first card's flip, 0.3s
+          for a card that crosses over from the deck) and is fully there just after the card lands (about 0.55s and 0.7s). */}
+      <AnimatePresence>
+        <motion.div key={sealed ? 'sealed' : shown ? shown.id : picked ? 'picked' : done ? 'done' : 'deck'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={{ ...GENTLE, delay: calm ? 0 : (shown ? (step > 0 ? 0.3 : 0.12) : done && lastFocus == null ? 0.3 : 0) * SLOW }}
           style={{ position: 'absolute', pointerEvents: 'none', top: 'calc(var(--status-reserve, 54px) + 80px)', left: 24, right: 24 }}>
           {sealed && <><h1 style={H2}>Your 2026 is in here</h1><p style={BODY}>{N} cards, all about you. Slash the top to open.</p></>}
           {/* two versions (debug panel, Card pack: text): the quirk leads with the stat under it, or the stat leads and the quirk sits under it */}
@@ -814,7 +824,7 @@ export default function PackGame({ onClose }) {
             // the turn sits inside it rather than before or after it.
             const across = open && i === step && flipped && step > 0;
             const move = calm ? { duration: 0 } : !open ? PULL(i) : fresh ? { duration: 0.95 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : across ? { duration: 0.7 * SLOW, ease: [0.45, 0, 0.3, 1], opacity: { duration: 0.25 * SLOW, delay: 0 } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } };
-            return <Card key={card.id} card={card} set={set} back={back || BACK_ART} pose={pose} move={move} tilt={tilt} active={(open && i === step && flipped) || focus === i} wait={across ? 180 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} foil={done ? focus === i : i === step || i === step + 1} />;
+            return <Card key={card.id} card={card} set={set} back={back || BACK_ART} pose={pose} move={move} tilt={tilt} active={(open && !done && i >= step) || focus === i} wait={across ? 180 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} foil={done ? focus === i : i === step || i === step + 1} />;
           })}
         </div>
       )}
@@ -843,7 +853,7 @@ export default function PackGame({ onClose }) {
       {/* under a picked card, with room to breathe: two small lines saying what it was earned for */}
       <AnimatePresence>
         {picked && (
-          <motion.div key={picked.id} initial={{ opacity: 0, y: calm ? 0 : 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.3, ease: 'easeInOut' } }} transition={{ ...GENTLE, delay: calm ? 0 : 0.3 }} style={{ position: 'absolute', left: 24, right: 24, top: 'calc(50% + 270px)', textAlign: 'center', pointerEvents: 'none' }}>
+          <motion.div key={picked.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={{ ...GENTLE, delay: calm ? 0 : 0.25 * SLOW }} style={{ position: 'absolute', left: 24, right: 24, top: 'calc(50% + 270px)', textAlign: 'center', pointerEvents: 'none' }}>
             <p style={{ ...text(14, 20, 400, 'var(--text-secondary)'), letterSpacing: '0.28px' }}>You earned this one for</p>
             <p style={{ ...text(16, 24, 500, 'var(--text-primary)'), letterSpacing: '0.32px', marginTop: 2 }}>{picked.award(YEAR[picked.id])}</p>
           </motion.div>
@@ -853,8 +863,9 @@ export default function PackGame({ onClose }) {
       {/* 32 off the bottom; on a phone with a home indicator, 8 above its inset (the inset is already empty space, so adding 32 to it left a hole under the buttons and pushed them up into the cards) */}
       <div ref={bar} style={{ position: 'absolute', left: 24, right: 24, bottom: 'max(32px, calc(env(safe-area-inset-bottom, 0px) + 8px))', zIndex: 9, display: 'flex', flexDirection: 'column', alignItems: !open || fresh ? 'center' : 'flex-start', gap: 16, pointerEvents: done ? 'auto' : 'none' }}>
         {calm && nudge && (sealed || (open && !done)) && <motion.p key={sealed ? 'slide' : hint} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="pk-pill" style={{ ...text(12, 16, 500), letterSpacing: '0.24px', height: 36, padding: '0 16px', borderRadius: 18, display: 'flex', alignItems: 'center' }}>{sealed ? 'Slash across the top to open' : hint}</motion.p>}
+        {/* the buttons come up from below as they fade in, 32px, on first arrival and on the way back from a card (his note: "should pop in from the bottom like slide in a fade in, right now they just appear") */}
         {done && !picked && (
-          <motion.div initial={{ opacity: 0, y: calm || lastFocus != null ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...GENTLE, delay: calm || lastFocus != null ? 0 : 0.85 }} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <motion.div initial={{ opacity: 0, y: calm ? 0 : 32 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], opacity: { duration: 0.35 * SLOW, ease: 'easeOut' }, delay: calm || lastFocus != null ? 0 : 0.85 * SLOW }} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}>
             <button type="button" onClick={onClose} style={{ ...NO_SELECT, ...text(16, 24, 500, WHITE), width: '100%', height: 48, padding: '12px 24px', border: 'none', borderRadius: 100, background: MAGENTA, letterSpacing: '0.32px', cursor: 'pointer' }}>Done</button>
             <button type="button" onClick={again} className="pk-tertiary" style={{ ...NO_SELECT, ...text(16, 24, 500), width: '100%', height: 48, padding: '12px 24px', borderRadius: 100, letterSpacing: '0.32px', background: 'transparent', border: 'none', cursor: 'pointer' }}>Open it again</button>
           </motion.div>
