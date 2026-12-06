@@ -21,7 +21,6 @@ import { useL1 } from '../../components/L1Stack.jsx';
 import { SPLASH_EXIT_MS, useBoot } from '../../boot.js';
 import Avatar from '../../components/Avatar.jsx';
 import EmphasisPill from '../../components/EmphasisPill.jsx';
-import { Mascot } from '../recap/RecapGame.jsx';
 import { CODE, saveRecap } from '../recap/data.js';
 import formatINR from '../../utils/formatINR.js';
 
@@ -227,10 +226,11 @@ function ActionPills({ upiId, onRecap }) {
       className="no-scrollbar"
       style={{ height: 64, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '16px 24px 12px', overflowX: 'auto' }}
     >
-      {/* slice recap 2026: the row's one emphasis pill, opens the pixel game */}
+      {/* slice recap 2026: the row's one emphasis pill, opens the recap game. Its glyph is the official DLS
+          calendar (Time/Calendar, DLS 2.0 node 601:78), tinted like the other pills' glyphs. */}
       <motion.div data-pill initial={false} animate={intro(0).animate} transition={intro(0).transition} style={{ flexShrink: 0, display: 'flex' }}>
         <EmphasisPill label="2026 Recap" onTap={onRecap} glide={false} arcDelay={1.6}>
-          <Mascot size={18} />
+          <PillGlyph src="/assets/icons/pill_calendar.svg" />
           <span style={PILL_TEXT}>2026 Recap</span>
         </EmphasisPill>
       </motion.div>
