@@ -596,6 +596,9 @@ export default function PackGame({ onClose }) {
   };
   const again = () => { tear.set(0); setDir(0); setLine(null); setPhase('sealed'); setStep(0); setFlipped(false); setFocus(null); setLastFocus(null); };
 
+  // How far the cut has to get. Straight: it finishes itself at 85%, and letting go past half finishes it too.
+  // Following the finger: only a cut right across opens the pack; anything less closes again when you let go.
+  const cutDone = freeCut ? SPAN - 4 : Math.min(SPAN * 0.85, 190); const cutEnough = freeCut ? SPAN - 4 : Math.min(SPAN * 0.5, 110);
   const zip = useRef(0); // how far the cut had got at the last zip tick, px
   // iPhone's rattle while cutting. A switch ticks each time a dragging finger crosses its middle, so at every zip the stage's
   // switch is slid to put the finger on the other side of its middle: a tick per zip instead of one per slash.
@@ -619,7 +622,9 @@ export default function PackGame({ onClose }) {
       if (!d) return;
       if (freeCut) { // every sliver edge at or ahead of the finger takes the finger's height; the ones it has passed keep theirs
         const at = (p[0] - (stage.current.offsetWidth / 2 - PACK_W / 2)) / SLIVER;
-        const y = Math.max(CUT_MIN, Math.min(CUT_MAX, p[1] - (stage.current.offsetHeight / 2 - PACK_H / 2 + PACK_DY)));
+        const raw = p[1] - (stage.current.offsetHeight / 2 - PACK_H / 2 + PACK_DY);
+        if (raw < -16 || raw > PACK_H + 16) return; // the finger has left the pack: nothing is being cut until it comes back
+        const y = Math.max(CUT_MIN, Math.min(CUT_MAX, raw));
         setLine((was) => (was || Array(SLIVERS + 1).fill(y)).map((v, k) => ((k - at) * d >= 0 ? y : v)));
       }
       // A slash can start beside the pack: the cut begins at the pack's edge, or where the finger went down if that was on the pack.
@@ -628,17 +633,17 @@ export default function PackGame({ onClose }) {
       const pulled = gone * d > 0 ? clamp(gone, SPAN) : 0; // only the way you started
       tear.set(pulled);
       if (Math.abs(pulled) - zip.current >= 12) { zip.current = Math.abs(pulled); tick(BUZZ.zip + Math.round(Math.abs(pulled) / SPAN * 14)); shake(p[0]); }
-      if (Math.abs(pulled) >= Math.min(SPAN * 0.85, 190)) detach(d);
+      if (Math.abs(pulled) >= cutDone) detach(d);
     } else if (shown) { rawY.set(clamp(dx / 5, 22)); rawX.set(clamp(-(p[1] - from[1]) / 7, 14)); }
   };
   const up = () => {
     askTilt(); shake(null);
     if (!press.current) return;
-    const { moved } = press.current; press.current = null; if (sealed && Math.abs(tear.get()) < Math.min(SPAN * 0.5, 110)) setTrail([]);
+    const { moved } = press.current; press.current = null; if (sealed && Math.abs(tear.get()) < cutEnough) setTrail([]);
     rawX.set(0); rawY.set(0);
     if (sealed) {
       const pulled = tear.get();
-      if (Math.abs(pulled) >= Math.min(SPAN * 0.5, 110)) detach(Math.sign(pulled)); // far enough: it finishes tearing
+      if (Math.abs(pulled) >= cutEnough) detach(Math.sign(pulled)); // far enough: it finishes tearing
       else { if (Math.abs(pulled) > 8) tick(BUZZ.shut); setNudge(true); animate(tear, 0, { type: 'spring', stiffness: 400, damping: 28 }).then(() => setDir(0)); } // not far enough: it closes again, and the hint comes up
     } else if (open && !done && !moved) next();
   };
