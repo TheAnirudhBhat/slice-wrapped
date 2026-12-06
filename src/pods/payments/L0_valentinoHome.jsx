@@ -22,6 +22,8 @@ import { SPLASH_EXIT_MS, useBoot } from '../../boot.js';
 import Avatar from '../../components/Avatar.jsx';
 import EmphasisPill from '../../components/EmphasisPill.jsx';
 import formatINR from '../../utils/formatINR.js';
+import { askMotion } from '../../utils/motion.js';
+import { loadSettings } from '../recap/data.js';
 
 import { BRAND_BG, WHITE, WHITE_05, WHITE_10, WHITE_20, WHITE_70 } from '../../tokens.js';
 
@@ -465,7 +467,7 @@ export default function L0ValentinoHome({ onScrollChange }) {
       }}
     >
       <AppBar onAvatarTap={() => push('profile')} />
-      <ActionPills upiId={UPI_ID} onRecap={() => push('recap')} />
+      <ActionPills upiId={UPI_ID} onRecap={() => { if (loadSettings().game === 'pack') askMotion(); push('recap'); }} /> {/* the card pack leans with the phone: iOS wants that asked from a tap, and this is the first one */}
       <AmountHero amount={amount} />
       <div
         style={{

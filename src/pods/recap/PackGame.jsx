@@ -15,6 +15,7 @@ import { WHITE } from '../../tokens.js';
 import AppBar from '../../components/AppBar.jsx';
 import { loadSettings, subscribeSettings } from './data.js';
 import { IPHONE, tick } from '../../utils/haptics.js';
+import { askMotion } from '../../utils/motion.js';
 
 // Three sets of card faces, picked in the debug panel (Card pack: art). Same eight ids in each.
 // dir: where the images are. tall: the images are 9:16 with the subject at card.at (the others are 3:4, centred).
@@ -632,15 +633,10 @@ export default function PackGame({ onClose }) {
     if (!calm) { setTimeout(() => setPhase('clear'), 900 * SLOW); setTimeout(() => setPhase('open'), 1350 * SLOW); } // peek, the pack drops, then the cards come forward as it clears them
   };
   // one tap does the next thing: flip the top card, or put it away and flip the next
-  // The phone's tilt turns the card (the deviceorientation listener below). iOS only hands tilt out after the page asks from
-  // inside a real tap, over https; so it is asked on the pack coming off and again on every finger lifted, until it is given.
-  const tiltOk = useRef(false);
-  const askTilt = () => {
-    if (tiltOk.current) return;
-    const ask = window.DeviceOrientationEvent?.requestPermission;
-    if (!ask) { tiltOk.current = true; return; } // not iOS: nothing to ask
-    try { ask.call(window.DeviceOrientationEvent).then((v) => { tiltOk.current = v === 'granted'; }, () => {}); } catch { /* asked outside a tap: the next one will do */ }
-  };
+  // The phone's tilt turns the card (the deviceorientation listener below). iOS asks the person once, and only from inside a
+  // tap: that is the tap on the recap pill that opens this screen (L0_valentinoHome). It is asked again here on every finger
+  // lifted until it is given, in case the screen was opened some other way.
+  const askTilt = askMotion;
   const next = () => { tick(!flipped ? BUZZ.flip : last ? BUZZ.deal : BUZZ.across);
     if (!flipped) setFlipped(true); else if (last) { setStep(N); setFlipped(false); } else setStep(step + 1); };
   // Share: a card while it is face up, the whole year on the last screen. The phone's own share sheet where there is one, else the line is copied.
