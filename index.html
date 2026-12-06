@@ -23,7 +23,12 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="slice" />
+    <meta name="apple-mobile-web-app-title" content="slice wrapped" />
+    <!-- Home-screen icon: the slice wordmark on the wrapped cards' violet ground and pixels
+         (source: public/icons/slice-wrapped.svg). iOS wants a 180px PNG with no transparency
+         and rounds the corners itself. Like the tags above, iOS reads it once, when the icon is added. -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icons/slice-wrapped.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>slice app proto</title>
     <!-- Splash (Figma 11762:12087): a static twin of components/Splash.jsx that paints
