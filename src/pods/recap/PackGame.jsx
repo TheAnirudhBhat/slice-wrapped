@@ -457,12 +457,17 @@ function Pack({ art, calm, tear, dir, off, cut, tilt }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [calm, off, dir, sway]);
-  // Its own sway, plus the phone's tilt. The pack takes half the lean a card takes (9 degrees at most, 6 forward and back) on
+  // Its own sway, plus the phone's tilt. The pack takes 0.7 of the lean a card takes (12 degrees at most, 8 forward and back) on
   // a spring that follows the hand without bouncing. (Full lean on the cards' quick spring was "very sensitive"; a third of
   // it on a slow spring could not be seen at all: "the pack should also tilt with gyro".) While the phone is reporting its
   // tilt the pack's own sway drops to a third, so the two are not fighting.
-  const soft = { stiffness: 70, damping: 16 };
-  const leanY = useSpring(useTransform(tilt.y, (v) => v / 2), soft); const leanX = useSpring(useTransform(tilt.x, (v) => v / 2), soft);
+  const soft = { stiffness: 80, damping: 15 };
+  const leanY = useSpring(useTransform(tilt.y, (v) => v * 0.7), soft); const leanX = useSpring(useTransform(tilt.x, (v) => v * 0.7), soft);
+  // More than a turn (his note: "the tilt on the pack with gyro can be a little more elaborate"): the pack slides a little the
+  // way it leans, its shadow goes the other way, and the print rides a touch further than the foil under it, so it has depth.
+  const slideX = useTransform(leanY, (v) => v * 0.5); const slideY = useTransform(leanX, (v) => -v * 0.5);
+  const shadowX = useTransform(leanY, (v) => -v * 1.2);
+  const printX = useTransform(leanY, (v) => v * 0.35); const printY = useTransform(leanX, (v) => -v * 0.35);
   const turnY = useTransform([sway, leanY], ([a, b]) => a + b);
   const glareAt = useTransform([turnY, tear], ([a, t]) => `${50 + a * 17 - (t / SPAN) * 70}% 0`); // off the pack at each end of the sway, across it in between
   const cutW = useTransform(tear, (t) => Math.abs(t));
@@ -485,14 +490,14 @@ function Pack({ art, calm, tear, dir, off, cut, tilt }) {
   return (
     <motion.div initial={calm ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.28 }} exit={{ y: 640, transition: calm ? { duration: 0 } : PACK_OFF }} style={{ position: 'absolute', left: '50%', top: '50%', width: PACK_W, height: PACK_H, marginLeft: -PACK_W / 2, marginTop: -PACK_H / 2 + PACK_DY, zIndex: 5, perspective: 900, pointerEvents: 'none' }}>
       {/* the pack's shadow on the ground: a painted gradient, not a CSS filter (filters on moving things stutter and box in on iPhones) */}
-      <div style={{ position: 'absolute', left: '16%', right: '16%', bottom: 6, height: 40, background: 'radial-gradient(closest-side, var(--pk-ground), transparent)' }} />
-      <motion.div animate={off && !calm ? { scaleX: [1, 1.035, 1.01], scaleY: [1, 0.985, 1] } : {}} transition={{ duration: 0.8 * SLOW, times: [0, 0.35, 1] }} style={{ ...fill, rotateY: turnY, rotateX: leanX }}>
+      <motion.div style={{ position: 'absolute', left: '16%', right: '16%', bottom: 6, height: 40, x: shadowX, background: 'radial-gradient(closest-side, var(--pk-ground), transparent)' }} />
+      <motion.div animate={off && !calm ? { scaleX: [1, 1.035, 1.01], scaleY: [1, 0.985, 1] } : {}} transition={{ duration: 0.8 * SLOW, times: [0, 0.35, 1] }} style={{ ...fill, x: slideX, y: slideY, rotateY: turnY, rotateX: leanX }}>
         <div style={{ ...skin, clipPath: rest }} />
         {/* the print on the foil: slice's wordmark and Rubik (DLS Header/H3), not the image model's lettering */}
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 308, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+        <motion.div style={{ position: 'absolute', left: 0, right: 0, top: 308, x: printX, y: printY, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
           <img src="/assets/splash_logo.svg" alt="slice" draggable={false} style={{ width: 80, height: 32 }} />
           <span style={{ ...text(20, 24, 500, WHITE), letterSpacing: '0.4px' }}>wrapped 2026</span>
-        </div>
+        </motion.div>
         <motion.div style={{ ...GLARE, ...PACK_GLARE, ...mask, clipPath: rest, backgroundPosition: glareAt }} />
         {!cut && <motion.div style={{ position: 'absolute', top: TEAR_Y - 2, height: 4, borderRadius: 2, left: cutX, width: cutW, opacity: off ? 0 : cutOn, background: WHITE, boxShadow: `0 0 14px 4px ${WHITE}, 0 0 40px 12px ${MAGENTA}` }} />} {/* the light in a straight cut; a finger's cut has the finger's own trail on it */}
         <motion.div initial={false} animate={off ? { x: [0, d * 60, d * 150], y: [0, -40, 560], rotate: [0, d * 14, d * 50], opacity: [1, 1, 0] } : { x: 0, y: 0, rotate: 0, opacity: 1 }} transition={off ? { duration: 1.1 * SLOW, times: [0, 0.22, 1], ease: ['easeOut', 'easeIn'] } : { duration: 0 }} style={fill}>
@@ -507,6 +512,17 @@ function Pack({ art, calm, tear, dir, off, cut, tilt }) {
       </motion.div>
     </motion.div>
   );
+}
+
+// Where you are in the pack, in the app bar between close and share. Three versions to try, or off (debug panel, Card pack:
+// progress): story bars, a count, or slice's own pagination dots. at: how many cards have been turned so far.
+function Progress({ kind, at, total }) {
+  const step = (on) => ({ background: 'var(--text-primary)', opacity: on ? 1 : 0.2, transition: 'opacity 0.35s ease' });
+  if (kind === 'count') return at ? <span style={{ ...text(14, 20, 500, 'var(--text-secondary)'), letterSpacing: '0.28px', fontVariantNumeric: 'tabular-nums' }}>{at} of {total}</span> : null;
+  if (kind === 'bars') return <div style={{ display: 'flex', gap: 4, width: '100%' }}>{Array.from({ length: total }, (_, k) => <div key={k} style={{ flex: 1, height: 3, borderRadius: 2, ...step(k < at) }} />)}</div>; // story bars: one per card, filled once it is turned
+  // slice's own pagination: the DLS Dot Indicator, Pill type (reference_dls_dot_indicator.md). 6px dots, 6 apart, the current one
+  // 12 wide; black at 20% and at 5%. Here that is the text colour at those strengths, so it turns white in dark mode.
+  return <div style={{ display: 'flex', gap: 6, height: 6 }}>{Array.from({ length: total }, (_, k) => <div key={k} style={{ width: k === at - 1 ? 12 : 6, height: 6, borderRadius: 45, background: 'var(--text-primary)', opacity: k === at - 1 ? 0.2 : 0.05, transition: 'width 0.3s ease, opacity 0.3s ease' }} />)}</div>;
 }
 
 // The official close glyph, masked so it takes the bar's colour (same as the Profile screen's).
@@ -589,11 +605,12 @@ export default function PackGame({ onClose }) {
   const [cards, setCards] = useState(() => loadSettings().cards); // which set of card faces
   const [vary, setVary] = useState(() => loadSettings().open === 'varied'); // does each open card land a little differently
   const [statFirst, setStatFirst] = useState(() => loadSettings().lead === 'stat'); // which line leads: the stat (the number) or the quirk
+  const [progress, setProgress] = useState(() => loadSettings().progress); // the stepper in the app bar: bars, count, dots or off
   const [iris, setIris] = useState(() => loadSettings().shine === 'iris'); // which shine the cards have: gloss, or iridescent
   const [freeCut, setFreeCut] = useState(() => loadSettings().cut !== 'straight'); // does the pack tear along the finger's own path, or straight across under the crimp
   const cutNow = useRef(noCut()); const [cut, setCut] = useState(cutNow.current); // the finger's cut so far: handlers write cutNow, paint() shows it
   const paint = () => { const c = cutNow.current; setCut({ line: [...c.line], gone: [...c.gone], chips: c.chips }); };
-  useEffect(() => subscribeSettings((v) => { setCards(v.cards); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); }), []);
+  useEffect(() => subscribeSettings((v) => { setCards(v.cards); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress); }), []);
   const set = CARD_SETS[cards] || CARD_SETS.app;
   // fetch and decode this set's faces while the pack is still sealed, so no card waits on its image mid-flip
   useEffect(() => { CARDS.forEach((c) => { const im = new Image(); im.src = `${set.dir}/${c.id}.jpg`; im.decode?.().catch(() => {}); }); }, [set.dir]);
@@ -650,6 +667,14 @@ export default function PackGame({ onClose }) {
   const askTilt = askMotion;
   const next = () => { tick(!flipped ? BUZZ.flip : last ? BUZZ.deal : BUZZ.across);
     if (!flipped) setFlipped(true); else if (last) { setStep(N); setFlipped(false); } else setStep(step + 1); };
+  // back a card: the one face up goes back on the deck and the one before it comes back in. From the first card, it turns face down again.
+  const prev = () => { tick(BUZZ.across); if (step > 0) setStep(step - 1); else setFlipped(false); };
+  // On iPhone a tap acts on its click, not on the finger lifting: the tick comes from the switch under the finger (Feel), which
+  // toggles on the click, and the last card's tap takes the stage (and that switch) away. Acting on the lift left that one tap
+  // silent. If no click comes within 80ms, it acts anyway.
+  const pend = useRef(null);
+  const act = (fn) => { if (!IPHONE) { fn(); return; } clearTimeout(pend.current?.t); pend.current = { fn, t: setTimeout(() => { pend.current = null; fn(); }, 80) }; };
+  const clicked = () => { const p = pend.current; if (!p) return; clearTimeout(p.t); pend.current = null; p.fn(); };
   // Share: a card while it is face up, the whole year on the last screen. The phone's own share sheet where there is one, else the line is copied.
   const [copied, setCopied] = useState(false);
   const share = async () => {
@@ -740,7 +765,7 @@ export default function PackGame({ onClose }) {
   const up = () => {
     askTilt(); shake(null);
     if (!press.current) return;
-    const { moved } = press.current; press.current = null; if (sealed && Math.abs(tear.get()) < cutEnough) setTrail([]);
+    const { moved, from } = press.current; press.current = null; if (sealed && Math.abs(tear.get()) < cutEnough) setTrail([]);
     rawX.set(0); rawY.set(0);
     if (sealed && freeCut) { // the finger's cut: what is cut stays cut
       setTrail([]); setDir(0);
@@ -749,7 +774,11 @@ export default function PackGame({ onClose }) {
       const pulled = tear.get();
       if (Math.abs(pulled) >= cutEnough) detach(Math.sign(pulled)); // far enough: it finishes tearing
       else { if (Math.abs(pulled) > 8) tick(BUZZ.shut); setNudge(true); animate(tear, 0, { type: 'spring', stiffness: 400, damping: 28 }).then(() => setDir(0)); } // not far enough: it closes again, and the hint comes up
-    } else if (open && !done && !moved) next();
+    } else if (open && !done && !moved) {
+      // the left side of the screen, above the small deck, goes back a card, the way stories do; anywhere else goes on
+      const back = (step > 0 || flipped) && from[0] < stage.current.offsetWidth * 0.3 && from[1] < stage.current.offsetHeight / 2 + 220;
+      act(back ? prev : next);
+    }
   };
   // the phone's own tilt leans the card in play, when no finger is on it. It is measured from how the phone was being held
   // when that card came up (zero), not from a fixed pose.
@@ -842,7 +871,7 @@ export default function PackGame({ onClose }) {
       )}
 
       {/* the whole stage takes the gesture: a slide to tear the top off, then taps to flip and a drag to lean the card */}
-      {!done && <div role="button" data-haptic="off" tabIndex={0} aria-label={sealed ? 'Slash across the top of the pack to open it' : hint} onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onKeyDown={onKey} style={{ ...NO_SELECT, ...fill, zIndex: 8, cursor: sealed ? 'grab' : 'pointer', touchAction: 'none' }}><Feel box={rattle} /></div>}
+      {!done && <div role="button" data-haptic="off" tabIndex={0} aria-label={sealed ? 'Slash across the top of the pack to open it' : hint} onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onClick={clicked} onKeyDown={onKey} style={{ ...NO_SELECT, ...fill, zIndex: 8, cursor: sealed ? 'grab' : 'pointer', touchAction: 'none' }}><Feel box={rattle} /></div>}
 
       {/* what to do next, shown rather than said: a fingertip slashes the pack's top, or taps. With reduced motion it is a line of text (below). */}
       <AnimatePresence>
@@ -878,6 +907,14 @@ export default function PackGame({ onClose }) {
       <div style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 9 }}>
         <div style={{ height: 'var(--status-reserve, 54px)' }} />
         <AppBar variant="standard" title={null} leading={picked ? undefined : <CloseGlyph />} onBack={picked ? () => { tick(BUZZ.home); setFocus(null); } : onClose} actions={done || shown ? [<ShareAction key="share" onShare={share} copied={copied} />] : []} />
+        <AnimatePresence>
+          {/* only once a card is face up: not over the sealed pack or the face-down stack (his note: "should start after all the cards have flipped ... not before") */}
+          {shown && progress !== 'off' && (
+            <motion.div key={progress} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={GENTLE} style={{ position: 'absolute', left: 68, right: 68, top: 'calc(var(--status-reserve, 54px) + 8px)', height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+              <Progress kind={progress} at={flipped ? step + 1 : step} total={N} />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );
