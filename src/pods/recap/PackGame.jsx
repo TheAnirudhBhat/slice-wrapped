@@ -102,7 +102,7 @@ const PACK_ART = '/recap/cards/pack-mid.jpg'; // glossy foil with the S guy on t
 const PACK_L = 61; const PACK_R = 269; const SPAN = PACK_R - PACK_L; // the pack's left and right edge inside the box
 const TEAR_Y = 62; // where the top comes off, px down the box: just under the top crimp strip
 const PACK_DY = 46; // the pack sits in the middle of the room under the heading, which is below the middle of the screen
-const DECK_DY = 46; // the open deck sits in the middle of the free space, a little below the screen's middle
+const DECK_DY = 8; // the open deck sits in the middle of the screen. (It was 46, the middle of the room under the app bar; but that bar is nearly empty, so the stack read as low. His note, 7 Dec: "the whole deck is a little lower on the screen. It's not visually in the center.")
 const FONT = 'Rubik, sans-serif';
 const text = (size, line, weight, color) => ({ margin: 0, fontFamily: FONT, fontWeight: weight, fontSize: size, lineHeight: `${line}px`, color });
 // Type, from the DLS 2.0 text styles (read from the library, 7 Dec): nothing on this screen uses a size outside them.
@@ -875,7 +875,7 @@ export default function PackGame({ onClose }) {
       {/* what to do next, shown rather than said: a fingertip slashes the pack's top, or taps. With reduced motion it is a line of text (below). */}
       <AnimatePresence>
         {!calm && nudge && sealed && !dir && <Touch key="slash" kind="slash" at={[0, -PACK_H / 2 + PACK_DY + TEAR_Y]} />}
-        {!calm && nudge && open && !done && <Touch key={fresh ? 'flip' : 'next'} kind="tap" at={fresh ? [0, 110] : last ? [0, 96] : [41, 128]} />} {/* the tap hint sits on the middle of the card in play, not out on the small deck */}
+        {!calm && nudge && open && !done && <Touch key={fresh ? 'flip' : 'next'} kind="tap" at={fresh ? [0, 72] : last ? [0, 96] : [41, 128]} />} {/* the tap hint sits on the middle of the card in play, not out on the small deck */}
       </AnimatePresence>
 
       {/* under a picked card, with room to breathe: two small lines saying what it was earned for */}
