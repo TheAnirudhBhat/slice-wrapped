@@ -13,6 +13,7 @@ const OPTIONS = [
   ['Card pack: pagination', 'progress', [['dots', 'On'], ['off', 'Off']], ['pack']],
   ['Card pack: open card', 'open', [['same', 'Same place'], ['varied', 'Different each time']], ['pack']],
   ['Card pack: shine', 'shine', [['iris', 'Iridescent'], ['gloss', 'Gloss']], ['pack']],
+  ['Card pack: card back', 'back', [['weave', 'Weave'], ['rosette', 'Rosette'], ['prism', 'Prism'], ['satin', 'Satin']], ['pack']],
   ['Card pack: art', 'cards', [['app', 'In-app style'], ['metaphor', 'Your images'], ['sguy', 'S guy']], ['pack']],
   ['Town: style', 'style', [['toy', '3D toy'], ['day', 'Pixel, day']], ['town']],
   ['Town: place pages', 'pages', [['town', 'Over the town'], ['flat', 'Flat']], ['town']],

@@ -254,6 +254,9 @@ if (typeof window !== 'undefined') (window.requestIdleCallback || ((f) => setTim
 // matches a strip beside the word) and feathered in at its rim. Card sets the real wordmark over it.
 // ponytail: tuned to back.jpg; redraw the back without lettering and this goes.
 const BACK_ART = '/recap/cards/back.jpg';
+// Other backs to try (debug panel, Card pack: card back). Generated in Figma on 7 Dec with no lettering, so they are used as
+// they are; the real wordmark still goes over them in Card. 'weave' is BACK_ART, the first one.
+const BACKS = { rosette: '/recap/cards/back-rosette.jpg', prism: '/recap/cards/back-prism.jpg', satin: '/recap/cards/back-satin.jpg' };
 let backArt;
 function loadBack() {
   backArt ||= new Promise((ok, fail) => {
@@ -601,6 +604,9 @@ export default function PackGame({ onClose }) {
   useEffect(() => { loadPack().then(setArt, () => setArt(PACK_ART)); }, []);
   const [back, setBack] = useState(null); // the card back with the generated word painted out; cards wait for it, like the pack waits for its art
   useEffect(() => { loadBack().then(setBack, () => setBack(BACK_ART)); }, []);
+  const [backKind, setBackKind] = useState(() => loadSettings().back); // which back the cards wear
+  const backArtNow = BACKS[backKind] || back || BACK_ART;
+  useEffect(() => { new Image().src = backArtNow; }, [backArtNow]); // fetched before the cards come out
   const [cards, setCards] = useState(() => loadSettings().cards); // which set of card faces
   const [vary, setVary] = useState(() => loadSettings().open === 'varied'); // does each open card land a little differently
   const [statFirst, setStatFirst] = useState(() => loadSettings().lead === 'stat'); // which line leads: the stat (the number) or the quirk
@@ -609,7 +615,7 @@ export default function PackGame({ onClose }) {
   const [freeCut, setFreeCut] = useState(() => loadSettings().cut !== 'straight'); // does the pack tear along the finger's own path, or straight across under the crimp
   const cutNow = useRef(noCut()); const [cut, setCut] = useState(cutNow.current); // the finger's cut so far: handlers write cutNow, paint() shows it
   const paint = () => { const c = cutNow.current; setCut({ line: [...c.line], gone: [...c.gone], chips: c.chips }); };
-  useEffect(() => subscribeSettings((v) => { setCards(v.cards); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress !== 'off'); }), []);
+  useEffect(() => subscribeSettings((v) => { setCards(v.cards); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress !== 'off'); setBackKind(v.back); }), []);
   const set = CARD_SETS[cards] || CARD_SETS.app;
   // fetch and decode this set's faces while the pack is still sealed, so no card waits on its image mid-flip
   useEffect(() => { CARDS.forEach((c) => { const im = new Image(); im.src = `${set.dir}/${c.id}.jpg`; im.decode?.().catch(() => {}); }); }, [set.dir]);
@@ -852,7 +858,7 @@ export default function PackGame({ onClose }) {
             // the turn sits inside it rather than before or after it.
             const across = open && i === step && flipped && step > 0;
             const move = calm ? { duration: 0 } : !open ? PULL(i) : fresh ? { duration: 0.95 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : across ? { duration: 0.7 * SLOW, ease: [0.45, 0, 0.3, 1], opacity: { duration: 0.25 * SLOW, delay: 0 } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } };
-            return <Card key={card.id} card={card} set={set} back={back || BACK_ART} pose={pose} move={move} tilt={tilt} active={(open && !done && i >= step) || focus === i} wait={across ? 180 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} foil={done ? focus === i : i === step || i === step + 1} />;
+            return <Card key={card.id} card={card} set={set} back={backArtNow} pose={pose} move={move} tilt={tilt} active={(open && !done && i >= step) || focus === i} wait={across ? 180 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} foil={done ? focus === i : i === step || i === step + 1} />;
           })}
         </div>
       )}
