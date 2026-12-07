@@ -514,16 +514,15 @@ function Pack({ art, calm, tear, dir, off, cut, tilt }) {
   );
 }
 
-// Where you are in the pack, in the app bar between close and share. Three versions to try, or off (debug panel, Card pack:
-// progress): story bars, a count, or slice's own pagination dots. at: how many cards have been turned so far.
-function Progress({ kind, at, total }) {
-  const step = (on) => ({ background: 'var(--text-primary)', opacity: on ? 1 : 0.2, transition: 'opacity 0.35s ease' });
-  if (kind === 'count') return at ? <span style={{ ...text(14, 20, 500, 'var(--text-secondary)'), letterSpacing: '0.28px', fontVariantNumeric: 'tabular-nums' }}>{at} of {total}</span> : null;
-  if (kind === 'bars') return <div style={{ display: 'flex', gap: 4, width: '100%' }}>{Array.from({ length: total }, (_, k) => <div key={k} style={{ flex: 1, height: 3, borderRadius: 2, ...step(k < at) }} />)}</div>; // story bars: one per card, filled once it is turned
-  // slice's own pagination: the DLS Dot Indicator, Pill type (reference_dls_dot_indicator.md). 6px dots, 6 apart, the current one
-  // 12 wide; black at 20% and at 5%. Here that is the text colour at those strengths, so it turns white in dark mode.
-  return <div style={{ display: 'flex', gap: 6, height: 6 }}>{Array.from({ length: total }, (_, k) => <div key={k} style={{ width: k === at - 1 ? 12 : 6, height: 6, borderRadius: 45, background: 'var(--text-primary)', opacity: k === at - 1 ? 0.2 : 0.05, transition: 'width 0.3s ease, opacity 0.3s ease' }} />)}</div>;
-}
+// Where you are in the pack, in the app bar between close and share: slice's own pagination, the DLS Dot Indicator, Pill type
+// (reference_dls_dot_indicator.md). 6px dots, 6 apart, the current one 12 wide; black at 20% and at 5%. Here that is the text
+// colour at those strengths, so it turns white in dark mode. at: how many cards have been turned so far.
+// (Story bars and a "3 of 8" count were tried beside it on 7 Dec; his call: "Set slice pagination as default. Remove all the rest.")
+const Progress = ({ at, total }) => (
+  <div style={{ display: 'flex', gap: 6, height: 6 }}>
+    {Array.from({ length: total }, (_, k) => <div key={k} style={{ width: k === at - 1 ? 12 : 6, height: 6, borderRadius: 45, background: 'var(--text-primary)', opacity: k === at - 1 ? 0.2 : 0.05, transition: 'width 0.3s ease, opacity 0.3s ease' }} />)}
+  </div>
+);
 
 // The official close glyph, masked so it takes the bar's colour (same as the Profile screen's).
 const CloseGlyph = () => (
@@ -605,12 +604,12 @@ export default function PackGame({ onClose }) {
   const [cards, setCards] = useState(() => loadSettings().cards); // which set of card faces
   const [vary, setVary] = useState(() => loadSettings().open === 'varied'); // does each open card land a little differently
   const [statFirst, setStatFirst] = useState(() => loadSettings().lead === 'stat'); // which line leads: the stat (the number) or the quirk
-  const [progress, setProgress] = useState(() => loadSettings().progress); // the stepper in the app bar: bars, count, dots or off
+  const [progress, setProgress] = useState(() => loadSettings().progress !== 'off'); // the pagination dots in the app bar: on or off
   const [iris, setIris] = useState(() => loadSettings().shine === 'iris'); // which shine the cards have: gloss, or iridescent
   const [freeCut, setFreeCut] = useState(() => loadSettings().cut !== 'straight'); // does the pack tear along the finger's own path, or straight across under the crimp
   const cutNow = useRef(noCut()); const [cut, setCut] = useState(cutNow.current); // the finger's cut so far: handlers write cutNow, paint() shows it
   const paint = () => { const c = cutNow.current; setCut({ line: [...c.line], gone: [...c.gone], chips: c.chips }); };
-  useEffect(() => subscribeSettings((v) => { setCards(v.cards); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress); }), []);
+  useEffect(() => subscribeSettings((v) => { setCards(v.cards); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress !== 'off'); }), []);
   const set = CARD_SETS[cards] || CARD_SETS.app;
   // fetch and decode this set's faces while the pack is still sealed, so no card waits on its image mid-flip
   useEffect(() => { CARDS.forEach((c) => { const im = new Image(); im.src = `${set.dir}/${c.id}.jpg`; im.decode?.().catch(() => {}); }); }, [set.dir]);
@@ -909,9 +908,9 @@ export default function PackGame({ onClose }) {
         <AppBar variant="standard" title={null} leading={picked ? undefined : <CloseGlyph />} onBack={picked ? () => { tick(BUZZ.home); setFocus(null); } : onClose} actions={done || shown ? [<ShareAction key="share" onShare={share} copied={copied} />] : []} />
         <AnimatePresence>
           {/* only once a card is face up: not over the sealed pack or the face-down stack (his note: "should start after all the cards have flipped ... not before") */}
-          {shown && progress !== 'off' && (
-            <motion.div key={progress} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={GENTLE} style={{ position: 'absolute', left: 68, right: 68, top: 'calc(var(--status-reserve, 54px) + 8px)', height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
-              <Progress kind={progress} at={flipped ? step + 1 : step} total={N} />
+          {shown && progress && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={GENTLE} style={{ position: 'absolute', left: 68, right: 68, top: 'calc(var(--status-reserve, 54px) + 8px)', height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+              <Progress at={step + 1} total={N} />
             </motion.div>
           )}
         </AnimatePresence>
