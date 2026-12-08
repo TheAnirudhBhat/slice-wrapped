@@ -296,7 +296,7 @@ function loadPack(kind) {
       for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); }
       for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
       while (stack.length) { const i = stack.pop(); const x = i % W; p[i * 4 + 3] = 0; if (x > 0) push(i - 1); if (x < W - 1) push(i + 1); if (i >= W) push(i - W); if (i < W * (H - 1)) push(i + W); }
-      ctx.putImageData(d, 0, 0); c.toBlob((blob) => ok(URL.createObjectURL(blob)), 'image/png'); // encoded off the main thread
+      ctx.putImageData(d, 0, 0); c.toBlob((blob) => { const url = URL.createObjectURL(blob); const im = new Image(); im.src = url; (im.decode ? im.decode() : Promise.resolve()).then(() => ok(url), () => ok(url)); }, 'image/png'); // encoded off the main thread, and decoded before it is handed over, so the pack does not make the page stutter as it slides in
     };
     img.onerror = () => fail(new Error(`recap art missing: ${art.src}`));
     img.src = art.src;
@@ -771,8 +771,8 @@ export default function PackGame({ onClose }) {
   const packNow = PACKS[packKind] || PACKS.lockup;
   useEffect(() => { let on = true; loadPack(packKind).then((url) => on && setArt(url), () => on && setArt(packNow.src)); return () => { on = false; }; }, [packKind]); // eslint-disable-line react-hooks/exhaustive-deps
   const [back, setBack] = useState(null); // the card back with the generated word painted out; cards wait for it, like the pack waits for its art
-  useEffect(() => { loadBack().then(setBack, () => setBack(BACK_ART)); }, []);
   const [backKind, setBackKind] = useState(() => loadSettings().cardBack); // which back the cards wear (the key was `back`; renamed so the simple back shows over an older saved choice)
+  useEffect(() => { if (BACKS[backKind]) return; loadBack().then(setBack, () => setBack(BACK_ART)); }, [backKind]); // only the 'weave' back needs this (a canvas pass and a JPEG encode on the main thread); it used to run on every open, in the middle of the page sliding in
   const [layout, setLayout] = useState(() => loadSettings().layout); // where the card and its words sit: one of LAYOUT
   const [table, setTable] = useState(() => loadSettings().table); // what the row of cards under a 'Words in card' card lies on: one of TABLES, or 'off'
   const [who, setWho] = useState(() => loadSettings().user); // whose year it is: one of USERS

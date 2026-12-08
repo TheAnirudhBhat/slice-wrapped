@@ -760,9 +760,19 @@ function TownGame({ onClose, opts }) {
 
 // The quiz is its own file: QuizGame.jsx.
 // The pill on Pay home opens whichever game the debug panel has picked.
+// The page slides in on the compositor, and mounting the card pack is main-thread work (about 60ms on a slow phone). Done in
+// the same instant as the tap, that work held back the slide's first frame, so the page opened with a hitch. Two frames
+// later the slide is already under way and does not feel it. His note, 8 Dec: "opening and closing of the page should be
+// super smooth, seems jittery.. when i click on the recap pill for the first time".
+function Later({ children }) {
+  const [go, setGo] = useState(false);
+  useEffect(() => { let b; const a = requestAnimationFrame(() => { b = requestAnimationFrame(() => setGo(true)); }); return () => { cancelAnimationFrame(a); cancelAnimationFrame(b); }; }, []);
+  return go ? children : null;
+}
+
 export default function RecapGame({ onClose }) {
   const [opts, setOpts] = useState(loadSettings);
   useEffect(() => subscribeSettings(setOpts), []);
-  if (opts.game === 'pack') return <PackGame key="pack" onClose={onClose} />;
+  if (opts.game === 'pack') return <Later><PackGame key="pack" onClose={onClose} /></Later>;
   return opts.game === 'quiz' ? <QuizGame key="quiz" onClose={onClose} opts={opts} /> : <TownGame key="town" onClose={onClose} opts={opts} />;
 }
