@@ -65,13 +65,15 @@ const PACK_W = 330; const PACK_H = 440; // the pack image's box; the pack itself
 // The pack's art (debug panel, Card pack: pack). Every one is drawn into the same place, so nothing else changes with the art:
 // the pack fills x 61 to 269 and y 20 to 420 of the box. box: the pack's edges in the image, px. plain: stretches of bare
 // foil, px down the image, that are squeezed so a tall slim pack comes out the shape of a card booster without squashing
-// the art printed on it. print: where the wordmark block starts, px down the box. count: also print how many cards are inside.
+// the art printed on it. print: where the wordmark block starts, px down the box. small: a smaller print, where the bare foil is short.
 // gem and fan were generated in Figma on 8 Dec with no lettering, after feedback that the first pack "looks like a chocolate
 // pack": flat foil, straight sealed bands and cards on the front, not a pillowy wrapper with a mascot.
 const PACKS = {
-  gem: { src: '/recap/cards/pack-gem.jpg', box: [240, 83, 719, 1195], plain: [[150, 225], [775, 1090]], print: 306, count: true },
-  fan: { src: '/recap/cards/pack-fan.jpg', box: [226, 39, 733, 1240], plain: [[135, 300], [800, 1125]], print: 303, count: true },
-  sguy: { src: '/recap/cards/pack-mid.jpg', print: 308 }, // the first one: a glossy pouch with the S guy on it. Used as it is, its lettering painted out
+  // the first one, and the default: a glossy holo pouch with the S guy on it. Used as it is, its lettering painted out. His
+  // verdict on the two below, 8 Dec: "the old pack was better.. this new ones seems pretty bland".
+  sguy: { src: '/recap/cards/pack-mid.jpg', print: 308 },
+  gem: { src: '/recap/cards/pack-gem.jpg', box: [240, 83, 719, 1195], plain: [[150, 225], [775, 1090]], print: 306, small: true },
+  fan: { src: '/recap/cards/pack-fan.jpg', box: [226, 39, 733, 1240], plain: [[135, 300], [800, 1125]], print: 303, small: true },
 };
 const PACK_L = 61; const PACK_R = 269; const SPAN = PACK_R - PACK_L; // the pack's left and right edge inside the box
 const TEAR_Y = 62; // where the top comes off, px down the box: just under the top crimp strip
@@ -103,7 +105,11 @@ const LANDINGS = [[41, 128, 1.4, 6], [26, 146, 1.36, -5], [54, 116, 1.42, 9], [1
 // [x, y]; a null y means just above the bottom of the screen. end: the last card, which has no deck beside it [x, y, size].
 const LAYOUT = {
   corner: { up: [41, 128, 1.4, 6], deck: [-150, 290], end: [0, 96, 1.4] }, // words top-left; the card bottom-right and off the edge
-  below: { up: [41, -40, 1.4, 6], deck: [-150, 160], end: [0, -40, 1.4] }, // the same card higher up, the words under it
+  // Words below: every card comes to the middle, a little smaller, leaning only a touch (one way, then the other), with its quirky
+  // line printed small at its foot; the core stat alone, centred, under it. still: the landings never vary. His notes, 8 Dec:
+  // "words below is good. lets center it", "the cards can be slightly smaller", "the core stat should only be below in the
+  // words", "all cards come in the center.. maybe very slightly tilted".
+  below: { up: [0, -30, 1.25, 2], deck: [-150, 130], end: [0, -30, 1.25], still: true },
   centre: { up: [0, 100, 1.3, 0], deck: [-150, 290], end: [0, 100, 1.3] }, // the card in the middle, the words centred over it
   inside: { up: [0, 30, 1.5, 0], deck: [-140, null], end: [0, 30, 1.5] }, // one big card that carries its own words
 };
@@ -129,8 +135,8 @@ export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary
   }
   if (i < step) return { x: 480, y: L.up[1], scale: L.up[2], rotate: 20, rotateY: 180, opacity: 0, zIndex: 0 }; // seen: off to the right
   if (i === step && flipped && step === n - 1) return { x: L.end[0], y: L.end[1], scale: L.end[2], rotate: 0, rotateY: 180, opacity: 1, zIndex: 20 }; // the last card: no deck is left beside it, so it sits whole and straight
-  if (i === step && flipped && vary && L.up[3]) { const [x, y, scale, rotate] = LANDINGS[step % LANDINGS.length]; return { x: x - 41 + L.up[0], y: y - 128 + L.up[1], scale: scale - 1.4 + L.up[2], rotate, rotateY: 180, opacity: 1, zIndex: 20 }; } // the landings are written for the corner layout; other leaning layouts shift them. A straight layout does not vary.
-  if (i === step && flipped) return { x: L.up[0], y: L.up[1], scale: L.up[2], rotate: L.up[3], rotateY: 180, opacity: 1, zIndex: 20 }; // face up. In the corner layout: bottom-right and big, a little off the right edge, its left edge over part of the small deck (not all of it)
+  if (i === step && flipped && vary && L.up[3] && !L.still) { const [x, y, scale, rotate] = LANDINGS[step % LANDINGS.length]; return { x: x - 41 + L.up[0], y: y - 128 + L.up[1], scale: scale - 1.4 + L.up[2], rotate, rotateY: 180, opacity: 1, zIndex: 20 }; } // the landings are written for the corner layout; other leaning layouts shift them. A straight layout does not vary.
+  if (i === step && flipped) return { x: L.up[0], y: L.up[1], scale: L.up[2], rotate: L.still && step % 2 ? -L.up[3] : L.up[3], rotateY: 180, opacity: 1, zIndex: 20 }; // face up. In the corner layout: bottom-right and big, a little off the right edge, its left edge over part of the small deck (not all of it)
   const k = i - step; // place in the deck, 0 on top
   if (step === 0 && !flipped) return { x: k * 1.5, y: DECK_DY - k * 1.5, scale: 1, rotate: k ? MESS[k % MESS.length][2] * 0.6 : 0, rotateY: 0, opacity: 1, zIndex: n - k }; // just out of the pack: they come forward to a full-size stack in the middle, the top card straight and the rest a little loose
   // The rest of the deck while you flip: small, bottom-left. His call, 7 Dec ("the rest of the cards on the bottom left were a much
@@ -193,7 +199,7 @@ if (import.meta.env.DEV) { // the check: nothing at the start, the right way for
 
 const packArt = {};
 function loadPack(kind) {
-  const art = PACKS[kind] || PACKS.gem;
+  const art = PACKS[kind] || PACKS.sguy;
   packArt[art.src] ||= new Promise((ok, fail) => {
     const img = new Image();
     img.onload = () => {
@@ -317,7 +323,7 @@ const PRINT = { position: 'absolute', margin: 0, fontFamily: FONT, fontWeight: 4
 // it tilts it that way (onLean) so the foil catches the light; it settles back when let go.
 // flip: how this card turns over. spin 1 or -1 (which way round), and the spring it turns on.
 // foil: draw this card's holo and glare. Blend layers cost a lot on a phone, so only the cards that can be seen turning get them.
-function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPick, loose, onLean, flip = FLIP, foil, iris, words }) {
+function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPick, loose, onLean, flip = FLIP, foil, iris, words, quip }) {
   const { zIndex, rotateY, opacity = 1, ...place } = pose;
   // The card's fade is put on its two faces, not on the card: the card keeps its 3D (preserve-3d) for the turn, and iPhone
   // Safari does not apply opacity to a preserve-3d element's turned children. (On the phone the other cards stayed at full
@@ -376,6 +382,12 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
           {/* the 'Words in card' layout: the line and its stat are printed on the card, over a soft dark foot so they read on any
               art. Sized to land on DLS sizes once the card is shown at 1.5: Header/H2 24/32 and 14/20. Shown only while the card
               is the big one; on the small cards of the collection they fade out. */}
+          {/* the 'Words below' layout: the quirky line is small print at the card's foot (14/20 once the card is shown at 1.25) */}
+          {quip && (
+            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '40px 16px 34px', background: 'linear-gradient(to top, rgba(10,4,24,0.72) 0%, rgba(10,4,24,0.4) 60%, rgba(10,4,24,0) 100%)', opacity: quip.on ? 1 : 0, transition: 'opacity 0.4s ease' }}>
+              <p style={{ margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.2, lineHeight: '16px', letterSpacing: '0.22px', color: 'rgba(255,255,255,0.92)' }}>{quip.text}</p>
+            </div>
+          )}
           {words && (
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '56px 16px 36px', background: 'linear-gradient(to top, rgba(10,4,24,0.8) 0%, rgba(10,4,24,0.55) 55%, rgba(10,4,24,0) 100%)', opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }}>
               <p style={{ margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 16, lineHeight: '21.33px', letterSpacing: '0.32px', color: WHITE }}>{words.lead}</p>
@@ -383,11 +395,11 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
             </div>
           )}
           <div style={{ ...fill, borderRadius: 16, boxShadow: 'inset 0 0 0 5px rgba(255,255,255,0.28), inset 0 0 0 6px rgba(0,0,0,0.25)' }} />
-          {/* the small print along the bottom: the year on the left, slice on the right. Nothing top-right: that corner runs off the screen. */}
-          <span style={{ ...PRINT, bottom: 16, left: 16 }}>2026</span>
+          {/* the small print at the card's foot is the person's own second fact ("Top 1% of their fans"), not "2026" and "slice"
+              (his note, 8 Dec: "we don't need 2026 and slice on the bottom right.. that can be more user data") */}
+          {card.more && <span style={{ ...PRINT, bottom: 16, left: 16, right: 16 }}>{card.more}</span>}
           {/* the card's name, top-left: the one thing it says, plainly. No box, no number. (His note, 7 Dec: "the name of the card should be on the top left, and 2026 can go on the bottom left".) */}
           <span style={{ position: 'absolute', left: 16, top: 12, margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px', color: WHITE, textShadow: '0 1px 3px rgba(0,0,0,0.45)' }}>{card.name}</span>
-          <span style={{ ...PRINT, bottom: 16, right: 16, textTransform: 'none' }}>slice</span>
         </motion.div>
       </motion.div>
       {onPick && <Feel />}
@@ -505,10 +517,10 @@ function Pack({ art, kind, count, calm, tear, dir, off, cut, tilt }) {
         <div style={{ ...skin, clipPath: rest }} />
         {/* the print on the foil: slice's wordmark and Rubik (DLS Header/H3), not the image model's lettering */}
         <motion.div style={{ position: 'absolute', left: 0, right: 0, top: kind.print, x: printX, y: printY, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-          <img src="/assets/splash_logo.svg" alt="slice" draggable={false} style={kind.count ? { width: 70, height: 28 } : { width: 80, height: 32 }} />
-          <span style={{ ...(kind.count ? text(16, 24, 500, WHITE) : text(20, 24, 500, WHITE)), letterSpacing: kind.count ? '0.32px' : '0.4px' }}>wrapped 2026</span>
+          <img src="/assets/splash_logo.svg" alt="slice" draggable={false} style={kind.small ? { width: 70, height: 28 } : { width: 80, height: 32 }} />
+          <span style={{ ...(kind.small ? text(16, 24, 500, WHITE) : text(20, 24, 500, WHITE)), letterSpacing: kind.small ? '0.32px' : '0.4px' }}>wrapped 2026</span>
           {/* what a card pack says on its face: how many are inside */}
-          {kind.count && <span style={{ ...PRINT, position: 'static' }}>{count} cards</span>}
+          <span style={{ ...PRINT, position: 'static' }}>{count} cards</span>
         </motion.div>
         <motion.div style={{ ...GLARE, ...PACK_GLARE, ...mask, clipPath: rest, backgroundPosition: glareAt }} />
         {!cut && <motion.div style={{ position: 'absolute', top: TEAR_Y - 2, height: 4, borderRadius: 2, left: cutX, width: cutW, opacity: off ? 0 : cutOn, background: WHITE, boxShadow: `0 0 14px 4px ${WHITE}, 0 0 40px 12px ${MAGENTA}` }} />} {/* the light in a straight cut; a finger's cut has the finger's own trail on it */}
@@ -612,7 +624,7 @@ export default function PackGame({ onClose }) {
   const follow = { stiffness: 480, damping: 35 }; // quicker than the old 220/18 and nearly without bounce: it keeps up with the phone and does not wobble after it
   const tilt = { x: useSpring(rawX, follow), y: useSpring(rawY, follow), live: gyro };
   const [packKind, setPackKind] = useState(() => loadSettings().pack); // which pack art
-  const packNow = PACKS[packKind] || PACKS.gem;
+  const packNow = PACKS[packKind] || PACKS.sguy;
   useEffect(() => { let on = true; loadPack(packKind).then((url) => on && setArt(url), () => on && setArt(packNow.src)); return () => { on = false; }; }, [packKind]); // eslint-disable-line react-hooks/exhaustive-deps
   const [back, setBack] = useState(null); // the card back with the generated word painted out; cards wait for it, like the pack waits for its art
   useEffect(() => { loadBack().then(setBack, () => setBack(BACK_ART)); }, []);
@@ -701,7 +713,7 @@ export default function PackGame({ onClose }) {
   const share = async () => {
     tick();
     const one = shown || picked; // a single card is up: share that card
-    const line = one ? `${one.say} ${one.data}. My 2026 on slice.` : `My 2026 on slice: ${hand.slice(0, 3).map((c) => c.award).join(', ')}.`;
+    const line = one ? `${one.say} ${one.stat}. My 2026 on slice.` : `My 2026 on slice: ${hand.slice(0, 3).map((c) => c.award).join(', ')}.`;
     try {
       if (navigator.share) await navigator.share({ text: line });
       else { await navigator.clipboard.writeText(line); setCopied(true); setTimeout(() => setCopied(false), 1600); }
@@ -852,11 +864,12 @@ export default function PackGame({ onClose }) {
           for a card that crosses over from the deck) and is fully there just after the card lands (about 0.55s and 0.7s). */}
       <AnimatePresence>
         <motion.div key={sealed ? 'sealed' : shown ? shown.id : picked ? 'picked' : done ? 'done' : 'deck'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={{ ...GENTLE, delay: calm ? 0 : (shown ? (step > 0 ? 0.3 : 0.12) : done && lastFocus == null ? 0.3 : 0) * SLOW }}
-          style={{ position: 'absolute', pointerEvents: 'none', left: 24, right: 24, textAlign: layout === 'centre' ? 'center' : undefined, ...(layout === 'below' && shown ? { bottom: 'max(32px, calc(env(safe-area-inset-bottom, 0px) + 8px))' } : { top: 'calc(var(--status-reserve, 54px) + 80px)' }) }}>
+          style={{ position: 'absolute', pointerEvents: 'none', left: 24, right: 24, ...(layout === 'below' && shown ? { textAlign: 'center', top: 'calc(50% + 207px)' } : { textAlign: layout === 'centre' ? 'center' : undefined, top: 'calc(var(--status-reserve, 54px) + 80px)' }) }}> {/* in Words below, the stat hangs 26px under the card (the card ends 175 below the middle, 181 at its low corner), so one line and two lines both sit close to it; that leaves about 110px to the bottom edge (it was "too close to the bottom edge" at 32) */}
           {/* the first screen says what to do, not what this is (his note, 8 Dec: "more oriented with what I have to do on this page.. we don't have to be heavy on the upfront slice wrapped") */}
           {sealed && <><h1 style={H2}>Slash the pack to open it</h1><p style={BODY}>{N} cards from your 2026 are inside.</p></>}
           {/* two versions (debug panel, Card pack: text): the quirk leads with the stat under it, or the stat leads and the quirk sits under it */}
-          {shown && layout !== 'inside' && <><h1 style={H1}>{statFirst ? shown.data : shown.say}</h1><p style={BODY}>{statFirst ? shown.say : shown.data}</p></>}
+          {shown && layout === 'below' && <h1 style={H1}>{shown.stat}</h1>}
+          {shown && layout !== 'inside' && layout !== 'below' && <><h1 style={H1}>{statFirst ? shown.stat : shown.say}</h1><p style={BODY}>{statFirst ? shown.say : shown.stat}</p></>}
           {done && !picked && <><h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{N} cards, all yours. Tap one for a closer look.</p></>}
         </motion.div>
       </AnimatePresence>
@@ -879,7 +892,7 @@ export default function PackGame({ onClose }) {
             // the turn sits inside it rather than before or after it.
             const across = open && i === step && flipped && step > 0;
             const move = calm ? { duration: 0 } : !open ? PULL(i) : fresh ? { duration: 0.95 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : across ? { duration: 0.7 * SLOW, ease: [0.45, 0, 0.3, 1], opacity: { duration: 0.25 * SLOW, delay: 0 } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } };
-            return <Card key={card.id} card={card} set={set} back={backArtNow} pose={pose} move={move} tilt={tilt} active={(open && !done && i >= step) || focus === i} wait={across ? 180 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} words={layout === 'inside' ? { lead: statFirst ? card.data : card.say, sub: statFirst ? card.say : card.data, on: (open && !done && i === step && flipped) || focus === i } : null} foil={done ? focus === i : i === step || i === step + 1} />;
+            return <Card key={card.id} card={card} set={set} back={backArtNow} pose={pose} move={move} tilt={tilt} active={(open && !done && i >= step) || focus === i} wait={across ? 180 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} quip={layout === 'below' ? { text: card.say, on: (open && !done && i === step && flipped) || focus === i } : null} words={layout === 'inside' ? { lead: statFirst ? card.stat : card.say, sub: statFirst ? card.say : card.stat, on: (open && !done && i === step && flipped) || focus === i } : null} foil={done ? focus === i : i === step || i === step + 1} />;
           })}
         </div>
       )}

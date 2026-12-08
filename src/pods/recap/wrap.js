@@ -20,10 +20,10 @@ const day = (iso, short) => { const [, m, d] = iso.split('-').map(Number); retur
 
 // The mood buckets (#9): the user's own merchant payments sorted by category; the biggest bucket is the mood.
 const MOODS = {
-  out_of_office: { name: 'Out of office', line: 'Out of office. Emotionally too.' },
-  add_to_cart: { name: 'Add to cart', line: 'Add to cart was a personality.' },
-  ordering_in: { name: 'Ordering in', line: 'The kitchen was a rumour.' },
-  build_mode: { name: 'Build mode', line: 'Your AIs are on the payroll.' },
+  out_of_office: { name: 'Out of office', line: 'Your auto-reply worked harder than you did.' },
+  add_to_cart: { name: 'Add to cart', line: 'Your cart was never empty for long.' },
+  ordering_in: { name: 'Ordering in', line: 'Your kitchen saw you twice. Maybe.' },
+  build_mode: { name: 'Build mode', line: 'Three AIs on your payroll. Zero HR.' },
 };
 
 export const USERS = {
@@ -31,7 +31,7 @@ export const USERS = {
   heavy: {
     payments: 1284, payment_days: 318,
     top_brand: 'Third Wave', top_brand_visits: 214, top_brand_percentile: 1, top_brand_slicers: 4200,
-    top_person: 'Rahul', top_person_payments: 86, top_person_paid_back: 12,
+    top_person: 'Rahul', top_person_payments: 86, top_person_paid_back: 12, people_paid: 23,
     longest_streak_days: 41, longest_streak_from: '2026-09-09', longest_streak_to: '2026-10-19',
     interest_earned: 6940, interest_covers_units: 17, interest_covers_what: 'Rapido rides',
     sparks_paid: 14, sparks_cashback: 1120, sparks_best_brand: 'Myntra',
@@ -42,7 +42,7 @@ export const USERS = {
   regular: {
     payments: 312, payment_days: 141,
     top_brand: 'Zepto', top_brand_visits: 38, top_brand_percentile: 12, top_brand_slicers: 310000,
-    top_person: 'Priya', top_person_payments: 24, top_person_paid_back: 6,
+    top_person: 'Priya', top_person_payments: 24, top_person_paid_back: 6, people_paid: 11,
     longest_streak_days: 9, longest_streak_from: '2026-06-02', longest_streak_to: '2026-06-10',
     interest_earned: 840, interest_covers_units: 4, interest_covers_what: 'Swiggy orders',
     sparks_paid: 2, sparks_cashback: 90, sparks_best_brand: 'Swiggy',
@@ -53,7 +53,7 @@ export const USERS = {
   light: {
     payments: 34, payment_days: 21,
     top_brand: 'Swiggy', top_brand_visits: 6, top_brand_percentile: 48, top_brand_slicers: 520000,
-    top_person: 'Amma', top_person_payments: 6, top_person_paid_back: 0,
+    top_person: 'Amma', top_person_payments: 6, top_person_paid_back: 0, people_paid: 4,
     longest_streak_days: 3, longest_streak_from: '2026-04-11', longest_streak_to: '2026-04-13',
     interest_earned: 64, interest_covers_units: 0, interest_covers_what: '',
     sparks_paid: 0, sparks_cashback: 0, sparks_best_brand: '',
@@ -62,75 +62,85 @@ export const USERS = {
   },
 };
 
-// id: also the card's art file (public/recap/cards*/<id>.jpg). name: the card's own name, printed on it.
-// say: the quirky line. data: the stat that backs it. award: what the card was earned for, read under a picked card.
+// id: also the card's art file (public/recap/cards*/<id>.jpg). name: the card's own name, printed on it (a string, or a
+// function of the record). say: the quirky line, in the voice of a friend who has the receipts; it never carries the
+// number. stat: the core stat, short, on its own. more: a second fact, printed small at the foot of the card; it may be
+// empty. award: what the card was earned for, read under a picked card.
 // at: which part of a tall image the card shows, % from the top. glow: the light behind the card.
 export const TEMPLATES = [
   { // #1 your year in numbers: everyone in the wrap
-    id: 'busy', name: 'Thumb of steel', at: 50, glow: '#C13BE0',
+    id: 'busy', name: 'Serial tapper', at: 50, glow: '#C13BE0',
     when: (u) => u.payments >= 10,
-    say: () => 'Your thumb has filed a complaint.',
-    data: (u) => `${num(u.payments)} payments on ${u.payment_days} days`,
+    say: () => 'Your thumb wants a raise. And a day off.',
+    stat: (u) => `${num(u.payments)} payments on ${u.payment_days} days`,
+    more: (u) => (u.payments < 300 ? '' : (334 * 24) / u.payments < 20 ? `One payment every ${Math.round((334 * 24) / u.payments)} hours` : 'About one payment a day'), // the rate line needs 300+ payments
     award: (u) => `${num(u.payments)} payments on ${u.payment_days} days`,
   },
   { // #5 top fan of a brand: top 5% at a brand with 1,000+ slicers, and 10+ visits
-    id: 'regular', name: "Regular's nod", at: 30, glow: '#D9418F',
+    id: 'regular', name: 'The usual', at: 30, glow: '#D9418F',
     when: (u) => u.top_brand_percentile <= 5 && u.top_brand_slicers >= 1000 && u.top_brand_visits >= 10,
-    say: (u) => `${u.top_brand} thinks you two are dating.`,
-    data: (u) => `${num(u.top_brand_visits)} visits. Top ${u.top_brand_percentile}% of their fans`,
+    say: (u) => `At this point, ${u.top_brand} owes you equity.`,
+    stat: (u) => `${num(u.top_brand_visits)} visits to ${u.top_brand}`,
+    more: (u) => `Top ${u.top_brand_percentile}% of their fans`,
     award: (u) => `${num(u.top_brand_visits)} visits to ${u.top_brand}`,
   },
   { // #7 your #1 person: 10+ payments to them and at least 1 back. First name only.
-    id: 'bestie', name: 'Tag team', at: 30, glow: '#E0569B',
+    id: 'bestie', name: 'Ride or die', at: 30, glow: '#E0569B',
     when: (u) => u.top_person_payments >= 10 && u.top_person_paid_back >= 1,
-    say: (u) => `${u.top_person} is basically on your payroll.`,
-    data: (u) => `${num(u.top_person_payments)} payments to ${u.top_person}`,
+    say: () => "Friendship isn't about keeping score. We kept it anyway.",
+    stat: (u) => `${num(u.top_person_payments)} payments to ${u.top_person}`,
+    more: (u) => `You paid ${u.people_paid} people in all`,
     award: (u) => `${num(u.top_person_payments)} payments to ${u.top_person}`,
   },
   { // payment streak (on the must-do list; the shortlist gives no cut). mine: a week or more
-    id: 'streak', name: 'Unbroken', at: 26, glow: '#7A3BFF',
+    id: 'streak', name: 'Hot streak', at: 26, glow: '#7A3BFF',
     when: (u) => u.longest_streak_days >= 7,
-    say: (u) => `${u.longest_streak_days} days straight. Absolutely unhinged.`,
-    data: (u) => `Longest streak: ${day(u.longest_streak_from, true)} to ${day(u.longest_streak_to, true)}`,
+    say: () => 'You showed up every single day. Your gym could never.',
+    stat: (u) => `${u.longest_streak_days} days in a row`,
+    more: (u) => `${day(u.longest_streak_from, true)} to ${day(u.longest_streak_to, true)}`,
     award: (u) => `a ${u.longest_streak_days}-day streak`,
   },
   { // #19 interest earned: ₹100+. #20 what it paid for joins the stat when it covers 3+ of something the user buys often
-    id: 'interest', name: 'Earn while asleep', at: 30, glow: '#3D5BFF',
+    id: 'interest', name: 'Paid to sleep', at: 30, glow: '#3D5BFF',
     when: (u) => u.interest_earned >= 100,
-    say: () => 'Your money has a job. You nap.',
-    data: (u) => (u.interest_covers_units >= 3 ? `${inr(u.interest_earned)} in interest. That is ${u.interest_covers_units} ${u.interest_covers_what}` : `${inr(u.interest_earned)} in interest this year`),
+    say: () => 'Your money went to work. You stayed in bed.',
+    stat: (u) => `${inr(u.interest_earned)} in interest`,
+    more: (u) => (u.interest_covers_units >= 3 ? `That is ${u.interest_covers_units} ${u.interest_covers_what}` : ''), // #20: only when it covers 3+
     award: (u) => `${inr(u.interest_earned)} in interest`,
   },
   { // #13 your Spark haul: 3+ Sparks that paid cashback
-    id: 'catch', name: 'Snap catch', at: 50, glow: '#B03BFF',
+    id: 'catch', name: 'Deal hunter', at: 50, glow: '#B03BFF',
     when: (u) => u.sparks_paid >= 3,
-    say: () => 'Full price has you blocked.',
-    data: (u) => `${u.sparks_paid} sparks caught, ${inr(u.sparks_cashback)} back`,
+    say: () => "Paying full price? Couldn't be you.",
+    stat: (u) => `${u.sparks_paid} sparks, ${inr(u.sparks_cashback)} back`,
+    more: (u) => `Best catch: ${u.sparks_best_brand}`,
     award: (u) => `${u.sparks_paid} sparks caught`,
   },
   { // #12 your luckiest game of fire: 10+ games and a win. The luck line only if luckier than half the players
-    id: 'lucky', name: 'Jackpot', at: 50, glow: '#D30AD7',
+    id: 'lucky', name: 'Lucky strike', at: 50, glow: '#D30AD7',
     when: (u) => u.fire_games >= 10 && u.fire_wins >= 1,
-    say: (u) => `${day(u.fire_best_day)} chose you. No notes.`,
-    data: (u) => (u.fire_luck_percentile > 50 ? `${num(u.fire_best_win)} monies in one go. Luckier than ${u.fire_luck_percentile}% of players` : `${num(u.fire_best_win)} monies won in one go`),
+    say: (u) => `${day(u.fire_best_day)} woke up and chose you.`,
+    stat: (u) => `${num(u.fire_best_win)} monies in one go`,
+    more: (u) => (u.fire_luck_percentile > 50 ? `Luckier than ${u.fire_luck_percentile}% of players` : ''), // the luck line only if luckier than half
     award: (u) => `${num(u.fire_best_win)} monies won in one go`,
   },
   { // #9 mood of the year: 20+ merchant payments
-    id: 'vibe', name: 'Auto-reply', at: 36, glow: '#6A7BFF',
+    id: 'vibe', name: (u) => MOODS[u.mood].name, at: 36, glow: '#6A7BFF',
     when: (u) => u.merchant_payments >= 20 && !!MOODS[u.mood],
     say: (u) => MOODS[u.mood].line,
-    data: (u) => `Your mood for 2026: ${MOODS[u.mood].name}`,
+    stat: (u) => `Mood of 2026: ${MOODS[u.mood].name}`,
+    more: (u) => `From ${num(u.merchant_payments)} payments`,
     award: (u) => `a year of ${MOODS[u.mood].name.toLowerCase()}`,
   },
 ];
 
 // One user's pack: the cards they qualify for, with the words already filled in.
 export function deal(user) {
-  return TEMPLATES.filter((t) => t.when(user)).map(({ when, say, data, award, ...card }) => ({ ...card, say: say(user), data: data(user), award: award(user) }));
+  return TEMPLATES.filter((t) => t.when(user)).map(({ when, name, say, stat, more, award, ...card }) => ({ ...card, name: typeof name === 'function' ? name(user) : name, say: say(user), stat: stat(user), more: more(user), award: award(user) }));
 }
 
 if (import.meta.env.DEV) { // the check: a heavy user gets every card, a light one a thin pack, and no template leaks a blank
   const sizes = Object.values(USERS).map((u) => deal(u).length).join(',');
-  const blank = Object.values(USERS).flatMap(deal).some((c) => /undefined|NaN/.test(c.say + c.data + c.award));
+  const blank = Object.values(USERS).flatMap(deal).some((c) => /undefined|NaN/.test(c.name + c.say + c.stat + c.more + c.award));
   console.assert(sizes === `${TEMPLATES.length},6,3` && !blank, 'wrap.js deal()', sizes);
 }
