@@ -473,12 +473,13 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
               as shares of the card's width so they scale with it. Later, 8 Dec: "text in the card can be center aligned.. maintain 24
               margin on left and right, so they always look center, and avoid orphan text": centred, 24px of the screen in from the card's
               sides at any card size (the card is scaled, so the inset is divided by its scale), lines balanced so none ends on one word.
+              And 32 off the card's foot ("on the subtext inside the card, lets make the bottom margin bigger, like 32").
               The sizes: on a 360 screen the line is 18.4/22.1, the small line 12.9/18.4
               and the name 22.1/29.5, each 24px in from the card's border. Shown only while the card is the big one. */}
           {words && (
             <>
               <div style={{ position: 'absolute', left: 0, right: 0, top: '63.1%', bottom: 0, background: tone ? `linear-gradient(to bottom, rgba(${tone}, 0) 0%, rgb(${tone}) 39.3%)` : undefined, opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }} />
-              <div style={{ position: 'absolute', left: 24 / (place.scale || 1), right: 24 / (place.scale || 1), bottom: 24 / (place.scale || 1), display: 'flex', flexDirection: 'column', gap: 5.82, textAlign: 'center', textWrap: 'balance', opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }}>
+              <div style={{ position: 'absolute', left: 24 / (place.scale || 1), right: 24 / (place.scale || 1), bottom: 32 / (place.scale || 1), display: 'flex', flexDirection: 'column', gap: 5.82, textAlign: 'center', textWrap: 'balance', opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }}>
                 <p style={{ margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 14.54, lineHeight: '17.45px', letterSpacing: '0.29px', color: WHITE }}>{words.lead}</p>
                 <p style={{ margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 10.18, lineHeight: '14.54px', letterSpacing: '0.2px', color: 'rgba(255,255,255,0.7)' }}>{words.sub}</p>
               </div>
