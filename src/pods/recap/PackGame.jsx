@@ -33,6 +33,15 @@ const CARD_SETS = {
   // a part of the visual.. and not separate.. it can be slightly different with each card". (Tried and thrown out on the way:
   // a whole set in the pack's foil, and the name set in code over the old art.) To go back: Card pack: art, In-app style.
   named: { dir: '/recap/cards-named', named: true },
+  // The second way, kept beside the first ("keep this set of visual and add another one"): the plain in-app art, and over it
+  // the person's own headline as live lettering (Hero): their number, their friend's name, their brand with its logo. A card
+  // drawn with one fixed title says the same thing to everyone; this one says something only they have. His brief, 8 Dec:
+  // "brands need to be shown in spark and my top brand one, so our visual should allow for any brand logo to be put in it",
+  // "for the important numbers card or #1 person, we should show name up top", "some cards need to be more textual with heavy
+  // visual and dynamic text", "the text we use and the visual should gel together".
+  // sink: these four pictures have their object a little above the middle, right where the headline goes. Each is enlarged by
+  // that many percent from its top edge, which moves the object down and out from under the lettering.
+  personal: { dir: '/recap/cards-app', personal: true, sink: { milestone: 10, quick: 14, slab: 12, glowup: 12 } },
 };
 // The first eight cards have art in every set. The four added on 8 Dec (milestone, quick, slab, glowup) have it in the named
 // and the in-app sets only, so in the other two they show the in-app picture. ponytail: draw them for a set if it ships.
@@ -418,6 +427,51 @@ function footTone(src) {
 // moment it was tapped away. His note, 8 Dec: "the holographic effect goes away when i tap on the card.. that effect should even
 // stay on the last screen".) foil now only says which cards are kept as moving layers.
 // ponytail: twelve cards with three blended layers each; if a phone stutters on the last screen, drop the glare there first.
+// The 'Personal headline' set's lettering: the card's own headline, live, so it can be any number, name or brand. It is set
+// in Rubik Black Italic: of the faces tried beside the lettering drawn into the named art (Nunito Black Italic, Baloo 2,
+// Lilita One, Fredoka), it is the nearest in weight, width and slant, it has the rupee sign, and it is already in the
+// app's own Rubik package. White, with an edge and a thick side in a dark shade of the card's colour and a soft shadow,
+// leaning up to the right over the top of the art, like the drawn titles. One or two lines, each as big as fits; a single
+// long line (a long brand name) breaks in two. Over it, where a brand is the point, the brand's logo in a glass ring:
+// any round logo image, or the brand's initial where there is none.
+// Rubik Black is outside the two DLS weights on purpose: this is a title drawn as artwork, not interface text.
+// ponytail: one face and one treatment for every card. Per-card treatments (a curve, a stamp, a ticket) are the next step.
+const HERO_FONT = 'italic 900 100px Rubik';
+let pen;
+const span = (t) => { pen ||= document.createElement('canvas').getContext('2d'); pen.font = HERO_FONT; return pen.measureText(t).width / 100; }; // a line's width at 1px
+const Logo = ({ name, logo, size, lap }) => (
+  <div style={{ width: size, height: size, marginLeft: lap, borderRadius: '50%', flexShrink: 0, padding: size * 0.07, background: 'rgba(255,255,255,0.3)', boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,0.75), 0 4px 10px rgba(0,0,0,0.22)' }}>
+    {logo ? <img src={logo} alt={name} draggable={false} style={{ width: '100%', height: '100%', maxWidth: 'none', borderRadius: '50%', display: 'block' }} />
+      : <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: 'rgba(255,255,255,0.92)', color: '#1A0B33', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, fontWeight: 500, fontSize: size * 0.42 }}>{name.slice(0, 1)}</div>}
+  </div>
+);
+function Hero({ card, ink = '#5B2BD9' }) {
+  const [ready, setReady] = useState(() => document.fonts.check(HERO_FONT));
+  useEffect(() => { if (!ready) document.fonts.load(HERO_FONT).then(() => setReady(true), () => setReady(true)); }, [ready]);
+  const lines = useMemo(() => {
+    let text = card.hero; const w = text[0].split(' ');
+    if (text.length === 1 && w.length > 1 && 196 / span(text[0]) < 30) { let best = null; for (let k = 1; k < w.length; k++) { const two = [w.slice(0, k).join(' '), w.slice(k).join(' ')]; if (!best || Math.abs(two[0].length - two[1].length) < Math.abs(best[0].length - best[1].length)) best = two; } text = best; }
+    const lead = card.hero.length === 1; // one thing said over two lines: both lines the same size
+    return text.map((t, k) => ({ text: t, size: Math.min(k && !lead ? 27 : 48, (k && !lead ? 150 : 196) / span(t)) }));
+  }, [card.hero, ready]); // ready: the sizes are taken again once the face has loaded
+  const edge = `color-mix(in srgb, ${ink} 70%, #14062E)`; const side = `color-mix(in srgb, ${ink} 42%, #14062E)`;
+  const many = card.logos.length > 1;
+  return (
+    <div style={{ position: 'absolute', left: 0, right: 0, top: card.logos.length ? 14 : 24, display: 'flex', flexDirection: 'column', alignItems: 'center', rotate: '-6deg', opacity: ready ? 1 : 0, filter: 'drop-shadow(0 6px 9px rgba(0,0,0,0.22))', pointerEvents: 'none' }}>
+      {card.logos.length > 0 && <div style={{ display: 'flex', marginBottom: 4 }}>{card.logos.slice(0, 4).map((l, k) => <Logo key={l.name} {...l} size={many ? 36 : 46} lap={k ? -8 : 0} />)}</div>}
+      {lines.map((l, k) => {
+        const w = span(l.text) * l.size + l.size * 0.5; const h = l.size * 1.1;
+        return (
+          <svg key={l.text} width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ display: 'block', overflow: 'visible', marginTop: k ? -l.size * 0.16 : 0, fontFamily: 'Rubik', fontWeight: 900, fontStyle: 'italic', fontSize: l.size }} aria-hidden="true">
+            <text x={w / 2 + l.size * 0.03} y={h * 0.8 + l.size * 0.09} textAnchor="middle" strokeLinejoin="round" strokeWidth={l.size * 0.2} style={{ fill: side, stroke: side }}>{l.text}</text>
+            <text x={w / 2} y={h * 0.8} textAnchor="middle" strokeLinejoin="round" strokeWidth={l.size * 0.15} fill="#FFFFFF" style={{ stroke: edge, paintOrder: 'stroke' }}>{l.text}</text>
+          </svg>
+        );
+      })}
+    </div>
+  );
+}
+
 function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPick, loose, onLean, flip = FLIP, foil, iris, words, still = null }) {
   const { zIndex, rotateY, opacity = 1, ...place } = pose;
   const inCard = !!words; const [tone, setTone] = useState(null); // the foot tint, for the 'Words in card' layout
@@ -458,7 +512,7 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
   // the back's own colour sweep: placed and brightened by how far the card leans from lying face down (0 degrees, either way)
   const backAt = useTransform([rotY, rotX], ([a, b]) => `${within(50 + a * 2.2)}% ${within(50 + b * 3)}%`);
   const backUp = useTransform([rotY, rotX], ([a, b]) => Math.min(0.5, 0.2 + (Math.abs(a) + Math.abs(b)) * 0.014));
-  const face = faceOf(set, card); const lift = set.lift?.[card.id] || 0;
+  const face = faceOf(set, card); const lift = (set.personal ? CARD_SETS.app.lift : set.lift)?.[card.id] || 0; const sink = set.sink?.[card.id] || 0;
   useEffect(() => { if (!inCard) return undefined; let on = true; footTone(face).then((t) => { if (on) setTone(t); }); return () => { on = false; }; }, [face, inCard]);
   const art = { ...fill, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `50% ${set.tall ? card.at : 50}%` };
   const side = { ...fill, borderRadius: 16, overflow: 'hidden', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
@@ -476,7 +530,8 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
         <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, rotateY: 180, background: '#1A0B33', boxShadow: 'var(--pk-shadow)' }}>
           {/* under a lifted image, for the gap it leaves at the bottom: the image's own last 2% (plain floor), stretched to fill it */}
           {lift > 0 && <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: `scaleY(${lift / 2})`, transformOrigin: '50% 100%' }} />}
-          <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: lift ? `translateY(-${lift}%)` : undefined }} />
+          <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: lift ? `translateY(-${lift}%)` : sink ? `scale(${1 + sink / 100})` : undefined, transformOrigin: sink ? '50% 0%' : undefined }} />
+          {set.personal && <Hero card={card} ink={CARD_SETS.app.stage[card.id]} />}
           {still != null && <div style={{ ...QUIET, backgroundPosition: `${20 + ((still * 37) % 60)}% 0, 0 0` }} />}
           {still == null && <motion.div key={iris ? 'film' : 'holo'} style={iris ? { ...IRIS, opacity: irisUp, backgroundPosition: irisAt } : { ...HOLO, opacity: holoUp, backgroundPosition: holoAt }} />}
           {still == null && <motion.div key={iris ? 'light' : 'sheen'} style={iris ? { ...IRIS_LIGHT, backgroundPosition: irisBack } : { ...SHEEN, opacity: sheenUp, backgroundPosition: holoAt }} />}
@@ -503,7 +558,7 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
               (his note, 8 Dec: "we don't need 2026 and slice on the bottom right.. that can be more user data") */}
           {card.more && !words && <span style={{ ...PRINT, bottom: 16, left: 16, right: 16 }}>{card.more}</span>}
           {/* the card's name, top-left: the one thing it says, plainly. No box, no number. (His note, 7 Dec: "the name of the card should be on the top left, and 2026 can go on the bottom left".) */}
-          {!set.named && <span style={{ position: 'absolute', margin: 0, fontFamily: FONT, fontWeight: 500, color: WHITE, textShadow: '0 1px 3px rgba(0,0,0,0.45)', ...(words ? { left: 23.25, top: 23.25, fontSize: 17.45, lineHeight: '23.27px', letterSpacing: '0.35px' } : { left: 16, top: 12, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px' }) }}>{card.name}</span>}
+          {!set.named && !set.personal && <span style={{ position: 'absolute', margin: 0, fontFamily: FONT, fontWeight: 500, color: WHITE, textShadow: '0 1px 3px rgba(0,0,0,0.45)', ...(words ? { left: 23.25, top: 23.25, fontSize: 17.45, lineHeight: '23.27px', letterSpacing: '0.35px' } : { left: 16, top: 12, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px' }) }}>{card.name}</span>}
         </motion.div>
       </motion.div>
       {onPick && <Feel />}

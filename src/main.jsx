@@ -9,6 +9,7 @@ import '@fontsource/rubik/400.css';
 import '@fontsource/rubik/500.css';
 import '@fontsource/rubik/600.css';
 import '@fontsource/rubik/700.css';
+import '@fontsource/rubik/900-italic.css'; // the card pack's 'Personal headline' lettering only (PackGame.jsx, Hero)
 import App from './App.jsx';
 import RecapGame from './pods/recap/RecapGame.jsx';
 import RecapDebug from './pods/recap/RecapDebug.jsx';

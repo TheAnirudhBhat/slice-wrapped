@@ -18,7 +18,7 @@ const OPTIONS = [
   ['Card pack: shine', 'shine', [['iris', 'Iridescent'], ['gloss', 'Gloss']], ['pack']],
   ['Card pack: pack', 'packArt', [['lockup', 'slice wrapped 2026'], ['wrapped', 'With S guy'], ['sguy', 'First S guy'], ['gem', 'Gem'], ['fan', 'Card fan']], ['pack']],
   ['Card pack: card back', 'cardBack', [['simple', 'Simple'], ['weave', 'Weave'], ['rosette', 'Rosette'], ['prism', 'Prism'], ['satin', 'Satin']], ['pack']],
-  ['Card pack: art', 'cardArt', [['named', 'Name in the art'], ['app', 'In-app style'], ['metaphor', 'Your images'], ['sguy', 'S guy']], ['pack']],
+  ['Card pack: art', 'cardArt', [['named', 'Name in the art'], ['personal', 'Personal headline'], ['app', 'In-app style'], ['metaphor', 'Your images'], ['sguy', 'S guy']], ['pack']],
   ['Town: style', 'style', [['toy', '3D toy'], ['day', 'Pixel, day']], ['town']],
   ['Town: place pages', 'pages', [['town', 'Over the town'], ['flat', 'Flat']], ['town']],
   ['Quiz: insights', 'count', [[8, '8'], [5, '5'], [3, '3']], ['quiz']],
