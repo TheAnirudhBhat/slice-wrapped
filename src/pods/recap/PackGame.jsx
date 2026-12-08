@@ -1035,10 +1035,11 @@ export default function PackGame({ onClose }) {
           {done && <div style={{ position: 'absolute', left: 0, width: 1, height: 1, top: `calc(50% + ${grid.end + grid.pad - 1}px)` }} />}
           {/* the last page's heading, top-left, 16 under the app bar: his Figma frame of this page (node 112:1691; 8 Dec: "lets add a heading
               on the last page", after it had been taken out earlier that day). It is on the cards' layer, so where the page scrolls it
-              goes up with the cards. It fades in once the cards have gathered, and again on the way back from a card. */}
+              goes up with the cards. It fades in as the cards start to gather (0.1s in, done by 0.55s), and the same on the way back from a
+              card. It used to wait half a second for them: "last pages heading and subtext appear a little late, i feel". */}
           <AnimatePresence>
             {done && !picked && (
-              <motion.div key="wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={{ ...GENTLE, delay: calm ? 0 : (lastFocus != null ? 0.25 : 0.5) * SLOW }} style={{ position: 'absolute', left: 24, right: 24, top: under + 16, pointerEvents: 'none' }}>
+              <motion.div key="wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={{ duration: 0.45 * SLOW, ease: 'easeOut', delay: calm ? 0 : 0.1 * SLOW }} style={{ position: 'absolute', left: 24, right: 24, top: under + 16, pointerEvents: 'none' }}>
                 <h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{N} cards, all yours. Tap one for a closer look.</p>
               </motion.div>
             )}
