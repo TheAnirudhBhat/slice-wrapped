@@ -62,7 +62,17 @@ const mesh = ([a, b, c, d, base]) => `radial-gradient(75% 45% at 8% 10%, ${a}cc 
 // the person's own brand, name and number. Nothing below may assume a count.
 const CARD_W = 246; const CARD_H = 328; // 3:4, the art's shape
 const PACK_W = 330; const PACK_H = 440; // the pack image's box; the pack itself is the middle of it
-const PACK_ART = '/recap/cards/pack-mid.jpg'; // glossy foil with the S guy on the cover, slimmer and straighter than the first (pack.jpg); pack-booster.jpg is the flat framed one
+// The pack's art (debug panel, Card pack: pack). Every one is drawn into the same place, so nothing else changes with the art:
+// the pack fills x 61 to 269 and y 20 to 420 of the box. box: the pack's edges in the image, px. plain: stretches of bare
+// foil, px down the image, that are squeezed so a tall slim pack comes out the shape of a card booster without squashing
+// the art printed on it. print: where the wordmark block starts, px down the box. count: also print how many cards are inside.
+// gem and fan were generated in Figma on 8 Dec with no lettering, after feedback that the first pack "looks like a chocolate
+// pack": flat foil, straight sealed bands and cards on the front, not a pillowy wrapper with a mascot.
+const PACKS = {
+  gem: { src: '/recap/cards/pack-gem.jpg', box: [240, 83, 719, 1195], plain: [[150, 225], [775, 1090]], print: 306, count: true },
+  fan: { src: '/recap/cards/pack-fan.jpg', box: [226, 39, 733, 1240], plain: [[135, 300], [800, 1125]], print: 303, count: true },
+  sguy: { src: '/recap/cards/pack-mid.jpg', print: 308 }, // the first one: a glossy pouch with the S guy on it. Used as it is, its lettering painted out
+};
 const PACK_L = 61; const PACK_R = 269; const SPAN = PACK_R - PACK_L; // the pack's left and right edge inside the box
 const TEAR_Y = 62; // where the top comes off, px down the box: just under the top crimp strip
 const PACK_DY = 46; // the pack sits in the middle of the room under the heading, which is below the middle of the screen
@@ -181,15 +191,25 @@ if (import.meta.env.DEV) { // the check: nothing at the start, the right way for
   console.assert(Math.abs(at(45, 0)[0]) < 1e-9 && Math.abs(at(45, 0)[1]) < 1e-9 && at(45, 20)[0] > 0.2 && at(65, 0)[1] > 0.3 && Math.abs(at(100, 170, 80, -10)[0]) < 1e-9, 'leanFrom');
 }
 
-let packArt;
-function loadPack() {
-  packArt ||= new Promise((ok, fail) => {
+const packArt = {};
+function loadPack(kind) {
+  const art = PACKS[kind] || PACKS.gem;
+  packArt[art.src] ||= new Promise((ok, fail) => {
     const img = new Image();
     img.onload = () => {
-      const W = img.width; const H = img.height;
+      const W = PACK_W * 3; const H = PACK_H * 3; // the box, at 3x
       const c = document.createElement('canvas'); c.width = W; c.height = H;
-      const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(img, 0, 0);
+      const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      if (!art.box) ctx.drawImage(img, 0, 0, W, H);
+      else { // band by band, top to bottom: the art at one scale, the bare foil between squeezed by whatever makes the whole pack fit
+        const [x0, y0, x1, y1] = art.box; const X0 = PACK_L * 3; const wide = SPAN * 3; const Y0 = 60; const tall = H - 120;
+        const k = wide / (x1 - x0); const bare = art.plain.reduce((sum, [a, b]) => sum + (b - a), 0) * k;
+        const squeeze = (bare - ((y1 - y0) * k - tall)) / bare;
+        const cuts = [y0, ...art.plain.flat(), y1]; let y = Y0;
+        for (let i = 0; i < cuts.length - 1; i++) { const h = (cuts[i + 1] - cuts[i]) * k * (i % 2 ? squeeze : 1); ctx.drawImage(img, x0, cuts[i], x1 - x0, cuts[i + 1] - cuts[i], X0, y, wide, h + 1); y += h; }
+      }
       const d = ctx.getImageData(0, 0, W, H); const p = d.data;
+      if (!art.box) {
       // The image model drew its own lettering on the foil ("slice wrapped", "2026 · 8 cards"), in a face that is not slice's.
       // It is painted out here: the patch is refilled from the foil along all four of its edges (a Coons patch: each pixel is
       // the blend of the edge above, below, left and right of it), so no edge of the patch shows. The real wordmark is set
@@ -208,6 +228,7 @@ function loadPack() {
           const at = ((y0 + j) * W + x0 + i) * 4 + k; p[at] += (fillIn - p[at]) * soft;
         }
       }
+      }
       const seen = new Uint8Array(W * H); const stack = [];
       const push = (i) => { if (!seen[i] && p[i * 4] + p[i * 4 + 1] + p[i * 4 + 2] < 60) { seen[i] = 1; stack.push(i); } };
       for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); }
@@ -215,14 +236,14 @@ function loadPack() {
       while (stack.length) { const i = stack.pop(); const x = i % W; p[i * 4 + 3] = 0; if (x > 0) push(i - 1); if (x < W - 1) push(i + 1); if (i >= W) push(i - W); if (i < W * (H - 1)) push(i + W); }
       ctx.putImageData(d, 0, 0); c.toBlob((blob) => ok(URL.createObjectURL(blob)), 'image/png'); // encoded off the main thread
     };
-    img.onerror = () => fail(new Error(`recap art missing: ${PACK_ART}`));
-    img.src = PACK_ART;
+    img.onerror = () => fail(new Error(`recap art missing: ${art.src}`));
+    img.src = art.src;
   });
-  return packArt;
+  return packArt[art.src];
 }
 
 // Cut the pack out ahead of time, while the app is idle, so opening the recap never waits on it (the wait showed as a late pop).
-if (typeof window !== 'undefined') (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => { loadPack().catch(() => {}); });
+if (typeof window !== 'undefined') (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => { loadPack(loadSettings().pack).catch(() => {}); });
 
 // The card back. The image model wrote its own "slice" on it too, in the same face as on the pack. It is painted out with a
 // piece of the same foil from lower down the image, moved up by a whole number of the pattern's rows (the shift that best
@@ -435,7 +456,7 @@ function Sliver({ k, d, tear, skin, yL = TEAR_Y, yR = TEAR_Y, curl = CURL }) {
 // The top peels: the part already cut curls up behind your finger (Sliver), light comes out of the cut behind your
 // finger, and once it is off (off) it flies the way you were going and falls.
 // Left alone, the pack sways a little and its glare follows the sway.
-function Pack({ art, calm, tear, dir, off, cut, tilt }) {
+function Pack({ art, kind, count, calm, tear, dir, off, cut, tilt }) {
   const sway = useMotionValue(0);
   useEffect(() => {
     if (calm || off || dir) { animate(sway, 0, { duration: 0.2 }); return undefined; }
@@ -483,9 +504,11 @@ function Pack({ art, calm, tear, dir, off, cut, tilt }) {
       <motion.div animate={off && !calm ? { scaleX: [1, 1.035, 1.01], scaleY: [1, 0.985, 1] } : {}} transition={{ duration: 0.8 * SLOW, times: [0, 0.35, 1] }} style={{ ...fill, x: slideX, y: slideY, rotateY: turnY, rotateX: leanX }}>
         <div style={{ ...skin, clipPath: rest }} />
         {/* the print on the foil: slice's wordmark and Rubik (DLS Header/H3), not the image model's lettering */}
-        <motion.div style={{ position: 'absolute', left: 0, right: 0, top: 308, x: printX, y: printY, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-          <img src="/assets/splash_logo.svg" alt="slice" draggable={false} style={{ width: 80, height: 32 }} />
-          <span style={{ ...text(20, 24, 500, WHITE), letterSpacing: '0.4px' }}>wrapped 2026</span>
+        <motion.div style={{ position: 'absolute', left: 0, right: 0, top: kind.print, x: printX, y: printY, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+          <img src="/assets/splash_logo.svg" alt="slice" draggable={false} style={kind.count ? { width: 70, height: 28 } : { width: 80, height: 32 }} />
+          <span style={{ ...(kind.count ? text(16, 24, 500, WHITE) : text(20, 24, 500, WHITE)), letterSpacing: kind.count ? '0.32px' : '0.4px' }}>wrapped 2026</span>
+          {/* what a card pack says on its face: how many are inside */}
+          {kind.count && <span style={{ ...PRINT, position: 'static' }}>{count} cards</span>}
         </motion.div>
         <motion.div style={{ ...GLARE, ...PACK_GLARE, ...mask, clipPath: rest, backgroundPosition: glareAt }} />
         {!cut && <motion.div style={{ position: 'absolute', top: TEAR_Y - 2, height: 4, borderRadius: 2, left: cutX, width: cutW, opacity: off ? 0 : cutOn, background: WHITE, boxShadow: `0 0 14px 4px ${WHITE}, 0 0 40px 12px ${MAGENTA}` }} />} {/* the light in a straight cut; a finger's cut has the finger's own trail on it */}
@@ -588,7 +611,9 @@ export default function PackGame({ onClose }) {
   const gyro = useRef(false); // the phone is reporting its tilt: then the phone turns the card, and the idle turn stands down
   const follow = { stiffness: 480, damping: 35 }; // quicker than the old 220/18 and nearly without bounce: it keeps up with the phone and does not wobble after it
   const tilt = { x: useSpring(rawX, follow), y: useSpring(rawY, follow), live: gyro };
-  useEffect(() => { loadPack().then(setArt, () => setArt(PACK_ART)); }, []);
+  const [packKind, setPackKind] = useState(() => loadSettings().pack); // which pack art
+  const packNow = PACKS[packKind] || PACKS.gem;
+  useEffect(() => { let on = true; loadPack(packKind).then((url) => on && setArt(url), () => on && setArt(packNow.src)); return () => { on = false; }; }, [packKind]); // eslint-disable-line react-hooks/exhaustive-deps
   const [back, setBack] = useState(null); // the card back with the generated word painted out; cards wait for it, like the pack waits for its art
   useEffect(() => { loadBack().then(setBack, () => setBack(BACK_ART)); }, []);
   const [backKind, setBackKind] = useState(() => loadSettings().back); // which back the cards wear
@@ -605,7 +630,7 @@ export default function PackGame({ onClose }) {
   const [freeCut, setFreeCut] = useState(() => loadSettings().cut !== 'straight'); // does the pack tear along the finger's own path, or straight across under the crimp
   const cutNow = useRef(noCut()); const [cut, setCut] = useState(cutNow.current); // the finger's cut so far: handlers write cutNow, paint() shows it
   const paint = () => { const c = cutNow.current; setCut({ line: [...c.line], gone: [...c.gone], chips: c.chips }); };
-  useEffect(() => subscribeSettings((v) => { setCards(v.cards); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress !== 'off'); setBackKind(v.back); setLayout(v.layout); setWho(v.user); }), []);
+  useEffect(() => subscribeSettings((v) => { setCards(v.cards); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress !== 'off'); setBackKind(v.back); setLayout(v.layout); setWho(v.user); setPackKind(v.pack); }), []);
   const set = CARD_SETS[cards] || CARD_SETS.app;
   // fetch and decode this set's faces while the pack is still sealed, so no card waits on its image mid-flip
   useEffect(() => { hand.forEach((c) => { const im = new Image(); im.src = `${set.dir}/${c.id}.jpg`; im.decode?.().catch(() => {}); }); }, [set.dir, hand]);
@@ -859,7 +884,7 @@ export default function PackGame({ onClose }) {
         </div>
       )}
 
-      <AnimatePresence>{(sealed || phase === 'cut') && art && <Pack key="pack" art={art} calm={calm} tear={tear} dir={dir} off={!sealed} cut={freeCut ? cut : null} tilt={tilt} />}</AnimatePresence>
+      <AnimatePresence>{(sealed || phase === 'cut') && art && <Pack key="pack" art={art} kind={packNow} count={N} calm={calm} tear={tear} dir={dir} off={!sealed} cut={freeCut ? cut : null} tilt={tilt} />}</AnimatePresence>
       {phase === 'cut' && <Sparks y={freeCut ? cut.line.slice(K_L, K_R + 1).reduce((a, b) => a + b, 0) / (K_R - K_L + 1) : TEAR_Y} />}
 
       {/* the slash: a short blade behind the finger, magenta with a white core, widest at the finger and a point at its tail. No blur, no glow. */}
