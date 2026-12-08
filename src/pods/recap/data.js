@@ -96,7 +96,14 @@ const SETTINGS_KEY = 'slice.recap2026.settings';
 // shine: the card's foil: 'iris' (iridescent, the default: the colours change as it turns) or 'gloss' (a colour sweep with a band of light).
 // packArt: which pack the card pack shows. (It was called `pack`; renamed on 8 Dec so that a choice saved while the options were
 // being tried no longer hides the default, his "slice wrapped 2026" pack. His note on that chip: "make this default".)
-const DEFAULTS = { packArt: 'lockup', layout: 'corner', table: 'round', user: 'heavy', cardBack: 'simple', progress: 'dots', cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cardSet: 'cut', game: 'pack', style: 'day', pages: 'town', tags: true, count: 8 };
+// end: the card pack's last page: 'summary' (one card with the year's three numbers, the cards in a row under it) or 'grid' (every card, three to a row).
+// bookSummary: the passbook's summary of the year inside its back cover: 'off' (the default; after the last entry the book just closes) or 'on'.
+// His note, 8 Dec: "lets remove the summary page from the last, have it optional in the debug panel in the passbook".
+// bookCover: the passbook's cover: 'pearl' (the default: of the five tried on 8 Dec, public/recap/covers, he picked it: "this one looks good"), the other four, or 'swirl' (the first one).
+// bookGround: the screen behind the passbook: 'mix' (the default: grey behind the shut book, so a pale cover stands out, and the open page's own
+// wash behind the pages), 'grey' throughout, 'wash' throughout, or 'plain' (the app's background). His note, 8 Dec, on the pearl cover: "if we
+// keep this we might wanna go for a grey background, so it stays legible.. have other options available too in the debug panel".
+const DEFAULTS = { bookGround: 'mix', bookSummary: 'off', bookCover: 'pearl', end: 'summary', packArt: 'lockup', layout: 'corner', table: 'round', user: 'heavy', cardBack: 'simple', progress: 'dots', cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cardSet: 'cut', game: 'pack', style: 'day', pages: 'town', tags: true, count: 8 };
 
 export function loadSettings() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; } catch { return { ...DEFAULTS }; }

@@ -17,6 +17,7 @@ import { loadSettings, subscribeSettings } from './data.js';
 import { IPHONE, tick } from '../../utils/haptics.js';
 import { askMotion } from '../../utils/motion.js';
 import { USERS, deal } from './wrap.js';
+import SummaryCard, { rowOf } from './SummaryCard.jsx';
 
 // Three sets of card faces, picked in the debug panel (Card pack: art). Same eight ids in each.
 // dir: where the images are. tall: the images are 9:16 with the subject at card.at (the others are 3:4, centred).
@@ -63,7 +64,15 @@ const CARD_SETS = {
   // ground: the card's colour, each picture's own backdrop. nudge: a picture moved by hand, % of its width and height, and enlarged.
   cut: { dir: '/recap/cards-cut', cut: true,
     ground: { busy: '#6426c8', regular: '#183dc6', bestie: '#c42c5d', streak: '#3b28c8', interest: '#b4066d', catch: '#c85005', lucky: '#6c125f', vibe: '#9b53b5', milestone: '#a86602', quick: '#0a6a3b', slab: '#02606a', glowup: '#d1453c' }, // Every ground is at least 4.5:1 with white: three are a little deeper than their picture's backdrop for that (milestone, catch, glowup), and their objects were cut against the deeper colour. His note, 8 Dec: the text was hardest to read on the "Add to cart" card (the mood card)
-    look: { milestone: 'top', regular: 'left', quick: 'close', catch: 'top', streak: 'left', slab: 'close' }, // the flame (lucky) is too tall for 'left': its tip ran into the words
+    look: { regular: 'close', quick: 'close', catch: 'top', slab: 'close' },
+    // spot: a card's own place for its object, over its layout's: where the object's middle goes (% of the card) and its size.
+    // Every object runs off one edge of the card, as the coin does in his frame; none floats in the middle. His notes, 8 Dec: "The
+    // object placement.. is very weird in some cases, like the usual card", "also very weird in the hot streak one", "really wack in
+    // the Deal Hunter one", then "they can all be made slightly better, and it is good if they get cut off on one of the edges".
+    // (Those three were in the 'left' and 'top' layouts, where the object hung in the middle with space all round it.)
+    //  milestone: the trophy stands bottom-right, its handle off the right edge.  regular: the stairs stand on the foot, low and left, cut by the foot.
+    //  streak: the row of spheres climbs to the right, the biggest one off the right edge.  catch: the bolt comes down from the top-right corner, its top cut off.
+    spot: { busy: { at: [73, 67], zoom: 1.1 }, milestone: { at: [76, 70], zoom: 1.08 }, regular: { at: [36, 80], zoom: 1.3 }, streak: { at: [72, 62], zoom: 1.3 }, catch: { at: [76, 24], zoom: 1.25 }, lucky: { at: [74, 66], zoom: 1.08 } },
     nudge: {} },
 };
 // The first eight cards have art in every set. The four added on 8 Dec (milestone, quick, slab, glowup) have it in the named
@@ -156,14 +165,8 @@ const PACKS = {
   // px; it is drawn at its own shape, as tall as the packs. lid: where the lid meets the base, px down the box. A box is not
   // cut open: its lid lifts off (Pack, and the stage's drag).
   box: { src: '/recap/cards/box-lidded.jpg', fit: [160, 106, 798, 1175], lid: 139 },
-  // A book in place of the pack, to try. His words, 8 Dec: "we also want to try a book version... something like your 2026
-  // passbook". The cover was generated in Figma in the pack's own visual (wrapped file, node 144:1222), flat and front-on, so
-  // it can be turned. hinge: where the cover meets the stitched spine, px across the box. A book is not cut open either: its
-  // cover swings open on the spine (Pack, and the stage's drag), and under it is the first page.
-  book: { src: '/recap/cards/passbook.jpg', fit: [153, 81, 813, 1197], hinge: 69 },
 };
 const PACK_L = 61; const PACK_R = 269; const SPAN = PACK_R - PACK_L; // the pack's left and right edge inside the box
-const PAPER = '#F4EEE1'; const INK = '#1A0B33'; // the passbook's pages and what is printed on them: a prop's own colours, like the card art, not the app's theme
 const LID_GO = 96; const LID_ENOUGH = 48; const LID_MAX = 130; // the box's lid, px lifted: it opens itself at LID_GO, opens on letting go past LID_ENOUGH, and never follows the finger past LID_MAX
 const TEAR_Y = 62; // where the top comes off, px down the box: just under the top crimp strip
 const PACK_DY = -8; // the pack sits a touch above the middle of the screen, as in his Figma frame of the first page (wrapped file, node 112:1223; 8 Dec). It was 46, under a heading that is gone.
@@ -181,7 +184,7 @@ const clamp = (v, lim) => Math.max(-lim, Math.min(lim, v));
 
 // Where card i sits once the pack is open, measured from the centre of the screen.
 // step: the card in play. flipped: is it face up. step === N: the pack is done.
-const MESS = [[-3, 2, -4], [2, -4, 2.5], [4, 3, -2], [3, -3, 3.5], [-2, 4, -3], [-4, -2, 4], [2, 3, -2.5], [-3, -4, 3]]; // per card in the collection: x, y nudge (px) and lean (deg)
+const MESS = [[-3, 2, -4], [2, -4, 2.5], [4, 3, -2], [3, -3, 3.5], [-2, 4, -3], [-4, -2, 4], [2, 3, -2.5], [-3, -4, 3]]; // a loose pile's x, y nudge (px) and lean (deg) per card; now only the lean is used, for the stack just out of the pack
 const FLIP = { spin: 1, stiffness: 120 }; // the standard flip. No damping here: every flip is damped exactly enough to stop face up without swinging past (see Card)
 // In 'Different each time' each card also turns over its own way: some to the left, some to the right, some quick, some lazy.
 const FLIPS = [FLIP, { spin: -1, stiffness: 150 }, { spin: 1, stiffness: 95 }, { spin: -1, stiffness: 120 }, { spin: 1, stiffness: 160 }, { spin: -1, stiffness: 100 }, { spin: 1, stiffness: 135 }, { spin: -1, stiffness: 120 }];
@@ -217,16 +220,19 @@ const LAYOUT = {
 // can also have a scroll on some devices"). All in px from the screen's centre.
 // first: the first row's centre. end: the last row's foot.
 // words: the heading block's own height, measured (64 with the line under the heading on one row, 88 when it wraps to two).
-export const gridOf = (n, h, foot, wide, under, words = 88) => {
+// cols: 3, or 2 for the two-column version (debug panel, Card pack: last page, Two columns): bigger cards, 16 apart both ways,
+// each with its name on it large enough to read (Card's `title`). His note, 8 Dec: "In the grid summary case, let's try another
+// version, which is a two-column grid.. so that at least the name of the card is visible". Twelve cards are six rows, so it scrolls.
+export const gridOf = (n, h, foot, wide, under, words = 88, cols = 3) => {
   const pad = Math.max(32, foot - 18); const roof = -h / 2 + under + 16 + words + 24; // the heading block starts 16 under the app bar; the cards start 24 under its last line. (It was a fixed 134: room for a two-row block and 30 under it, so a one-row block had 54 under it. His note, 8 Dec: "there is too much space between the first card and the text above it")
-   const bottom = h / 2 - pad; const rows = Math.ceil(n / 3); // pad: the bottom margin, 32, more where the phone's safe area is deeper
-  const size = (wide - 64 - 64) / 3 / CARD_W; const tall = CARD_H * size; const fits = rows * tall + (rows - 1) * 20 <= bottom - roof; // 32 between cards across, the same as the margins (it was 12, then 20), and at least 20 down
-  const pitch = rows > 1 ? (fits ? Math.min((bottom - roof - tall) / (rows - 1), tall + 32) : tall + 28) : 0;
+   const bottom = h / 2 - pad; const rows = Math.ceil(n / cols); const gap = cols === 2 ? 16 : 32; // pad: the bottom margin, 32, more where the phone's safe area is deeper
+  const size = (wide - 64 - gap * (cols - 1)) / cols / CARD_W; const tall = CARD_H * size; const fits = rows * tall + (rows - 1) * 20 <= bottom - roof; // 32 between cards across, the same as the margins (it was 12, then 20), and at least 20 down
+  const pitch = rows > 1 ? (cols === 2 ? tall + gap : fits ? Math.min((bottom - roof - tall) / (rows - 1), tall + 32) : tall + 28) : 0;
   const first = roof + tall / 2; // always from the top. (Rows that fit with room to spare used to sit around the middle of that room, which on a tall phone left over 100px under the text.)
-  return { size, pitch, first, fits, pad, across: (wide - 64 - CARD_W * size) / 2, end: first + (rows - 1) * pitch + tall / 2 };
+  return { size, pitch, first, fits, pad, across: CARD_W * size + gap, end: first + (rows - 1) * pitch + tall / 2 };
 };
 export const fitOf = (h, foot, wide, under) => { const from = under + 32; const size = Math.min((wide - 48) / CARD_W, (h - foot - from - 110) / CARD_H); return { from, size, row: h / 2 - foot - 52 }; }; // row: the hand of cards rests on the bottom margin (a lying card is about 97 tall, so its foot is on the line the buttons used to stand on). It was halfway between the big card and that line. His note, 8 Dec: "the skewed cards should be lower"
-export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32, layout = 'corner', n = 8, wide = 402, under = 118, words = 88) {
+export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32, layout = 'corner', n = 8, wide = 402, under = 118, words = 88, cols = 3) {
   const L = LAYOUT[layout] || LAYOUT.corner;
   let up = L.up; let end = L.end; let deckY = L.deck ? L.deck[1] ?? h / 2 - foot - 70 : 0;
   if (L.fit) { // the card starts 32 under the app bar. Its size also gives way on a short screen, to leave 110px for the fan
@@ -236,14 +242,16 @@ export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary
   }
   if (step === n && focus === i) return L.fit ? { x: end[0], y: end[1], scale: end[2], rotate: 0, rotateY: 180, opacity: 1, zIndex: 40 } : { x: 0, y: -16, scale: 1.4, rotate: 0, rotateY: 180, opacity: 1, zIndex: 40 }; // picked out of the collection, alone: it and its two lines sit centred in the room under the app bar, so a little below the screen's own middle
   if (step === n) { // the collection (see gridOf)
-    const { size, pitch, first, across } = gridOf(n, h, foot, wide, under, words);
+    const { size, pitch, first, across } = gridOf(n, h, foot, wide, under, words, cols);
     // The last card flipped takes the first place (top row, first column) and the others follow it in order. It is the one card
     // on screen when the collection forms, in the middle; going up and left it clears the way for the others coming in from the
     // right, so nothing crosses it. (In the last place it sat under their paths.) His note, 7 Dec.
     const slot = (i + 1) % n;
-    const row = Math.floor(slot / 3); const inRow = Math.min(3, n - row * 3); const col = slot % 3;
-    const [dx, dy, lean] = MESS[slot % MESS.length]; // laid down by hand: still in order, never square
-    return { x: (col - (inRow - 1) / 2) * across + dx / 2, y: first + row * pitch + dy / 2, scale: size, rotate: lean / 2, rotateY: 180, opacity: focus == null ? 1 : 0, zIndex: i === top ? 39 : i };
+    const row = Math.floor(slot / cols); const inRow = Math.min(cols, n - row * cols); const col = slot % cols;
+    // A plain grid: every card straight and exactly on its place. (Until 8 Dec each was nudged a few px and leaned a couple of
+    // degrees, "slightly messy but in order", his note of 7 Dec. His note, 8 Dec: "Let's organize these properly in a grid, with
+    // no rotation. Let's not scatter them. Let's just keep them plain, simple, and clean in a grid.")
+    return { x: (col - (inRow - 1) / 2) * across, y: first + row * pitch, scale: size, rotate: 0, rotateY: 180, opacity: focus == null ? 1 : 0, zIndex: i === top ? 39 : i };
   }
   // The row under a fitted card: every card still to come, face down, the next one on the left and on top. A card that has been
   // turned leaves the screen like in the other layouts and they all come back at the end, so the row shrinks as you go: it is
@@ -540,7 +548,7 @@ function Hero({ card, words }) {
   );
 }
 
-function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPick, loose, onLean, flip = FLIP, foil, iris, words, still = null, pull = null }) {
+function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPick, loose, onLean, flip = FLIP, foil, iris, words, still = null, pull = null, title = 0 }) {
   const { zIndex, rotateY, opacity = 1, ...place } = pose;
   const inCard = !!words; const [tone, setTone] = useState(null); // the foot tint, for the 'Words in card' layout
   // The card's fade is put on its two faces, not on the card: the card keeps its 3D (preserve-3d) for the turn, and iPhone
@@ -565,7 +573,7 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
   const rotX = useTransform([tilt.x, on], ([lean, o]) => lean * o);
   // The cut-out set's object is a layer of its own, a little above the card: as the card leans, it slides the way the near side
   // of something 26px off the card would (0.45px a degree, about 10px at the most the card leans). Its shine goes with it (onObject).
-  const floatX = useTransform([tilt.y, on], ([lean, o]) => lean * o * 0.45); const floatY = useTransform(rotX, (b) => -b * 0.45); // from the lean alone, not the flip: off the whole turn it slid 40px as the card came over
+  const floatX = useTransform([tilt.y, on], ([lean, o]) => lean * o * 0.12); const floatY = useTransform(rotX, (b) => -b * 0.12); // from the lean alone, not the flip: off the whole turn it slid 40px as the card came over. 0.12px a degree: about 3px at the card's fullest lean (26 degrees). It was 0.45, near 12px. His note, 8 Dec: "The parallax effect on the objects is way too much. We need to reduce it and make it very subtle."
   const holoAt = useTransform([rotY, rotX], ([a, b]) => `${34 + (Math.abs(a) - 180) * 2.2}% ${42 + b * 3}%`);
   const holoUp = useTransform([rotY, rotX], ([a, b]) => Math.min(0.42, 0.14 + (Math.abs(Math.abs(a) - 180) + Math.abs(b)) * 0.014)); // brighter the more it is turned, never enough to wash the art out
   const sheenUp = useTransform(holoUp, (v) => Math.min(0.9, v * 2.2)); // faint with the card flat, clear once it is turned
@@ -587,10 +595,14 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
   // the finger and leans a little the way it is going; the card is scaled, so the distance is divided by its size.
   const still0 = useMotionValue(0); const slideX = useTransform(pull || still0, (v) => v / (place.scale || 1)); const slideLean = useTransform(pull || still0, (v) => v / 26);
   const face = faceOf(set, card); const lift = set.lift?.[card.id] || 0; const sink = set.sink?.[card.id] || 0; const nudge = set.nudge?.[card.id];
-  const look = set.cut ? CUT_LOOKS[set.look[card.id]] || CUT_LOOKS.corner : null; const pic = look ? cutBox(look, nudge) : null;
+  const look = set.cut ? { ...(CUT_LOOKS[set.look[card.id]] || CUT_LOOKS.corner), ...set.spot?.[card.id] } : null; const pic = look ? cutBox(look, nudge) : null;
   // The cut-out set's shine is on the object only: each shine layer is drawn in the picture's box and masked by the picture
   // itself. Over the whole card it swept light bands across the flat ground behind the words (his note, 8 Dec: "The shine seems
   // to be reducing the legibility of text on some cards").
+  // The rest of the card has the film too, at under a third of the object's strength and with no ribbon of light or glare: enough
+  // for the flat colour to shift a little as the card leans, not enough to put bands behind the words. It lies under the object's
+  // picture. His note, 8 Dec: "the rest of the card should also have a subtle holographic effect.. not as loud as" the object's.
+  const softIris = useTransform(irisUp, (v) => v * 0.3); const softHolo = useTransform(holoUp, (v) => v * 0.3);
   const onObject = pic ? { inset: 'auto', ...pic, x: floatX, y: floatY, WebkitMaskImage: `url(${face})`, maskImage: `url(${face})`, WebkitMaskSize: 'cover', maskSize: 'cover', WebkitMaskPosition: 'center', maskPosition: 'center', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat' } : null;
   useEffect(() => { if (!inCard || set.cut) return undefined; let on = true; footTone(face).then((t) => { if (on) setTone(t); }); return () => { on = false; }; }, [face, inCard]);
   const art = { ...fill, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `50% ${set.tall ? card.at : 50}%` };
@@ -610,6 +622,7 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
           {/* under a lifted image, for the gap it leaves at the bottom: the image's own last 2% (plain floor), stretched to fill it */}
           {lift > 0 && <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: `scaleY(${lift / 2})`, transformOrigin: '50% 100%' }} />}
           {/* the cut-out set: the picture goes where its layout puts the object (cutBox) */}
+          {set.cut && still == null && <motion.div style={iris ? { ...IRIS, opacity: softIris, backgroundPosition: irisAt } : { ...HOLO, opacity: softHolo, backgroundPosition: holoAt }} />}
           {set.cut ? <motion.img src={face} alt="" decoding="sync" draggable={false} style={{ position: 'absolute', ...pic, maxWidth: 'none' /* the app caps images at their container's width, and this one is wider than the card */, objectFit: 'cover', x: floatX, y: floatY }} />
             : <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: lift ? `translateY(-${lift}%)` : sink ? `scale(${1 + sink / 100})` : undefined, transformOrigin: sink ? '50% 0%' : undefined }} />}
           {set.personal && SLOTS[card.id] && card.logos.slice(0, SLOTS[card.id].length).map((l, k) => <InGlass key={l.name} {...l} at={SLOTS[card.id][k]} />)}
@@ -634,7 +647,11 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
               <p style={{ margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', color: WHITE }}>{words.sub}</p>
             </div>
           )}
-          {set.cut && <span style={{ position: 'absolute', ...(look.name === 'tl' ? { left: 25.2, top: 22 } : look.name === 'br' ? { right: 23.25, bottom: 15.8 } : { left: 23.25, bottom: 15.8 }), margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', color: WHITE }}>{card.name}</span>}
+          {/* the two-column grid: the card's name, 16/24 Medium on the screen (Header/H4; title is the card's scale there, so the size is
+              divided by it), 25 in from the card's edge like the words. It goes opposite the object: at the foot when the object hangs
+              from the top, at the top otherwise. The small name steps aside for it. */}
+          {set.cut && <span style={{ position: 'absolute', left: 25.2, right: 25.2, ...(look.words === 'foot' ? { bottom: 25 } : { top: 25 }), margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 16 / (title || 1), lineHeight: `${24 / (title || 1)}px`, letterSpacing: `${0.32 / (title || 1)}px`, color: WHITE, opacity: title ? 1 : 0, transition: 'opacity 0.3s ease' }}>{card.name}</span>}
+          {set.cut && <span style={{ position: 'absolute', opacity: title ? 0 : 1, transition: 'opacity 0.3s ease', ...(look.name === 'tl' ? { left: 25.2, top: 22 } : look.name === 'br' ? { right: 23.25, bottom: 15.8 } : { left: 23.25, bottom: 15.8 }), margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', color: WHITE }}>{card.name}</span>}
           {words && !set.cut && (
             <>
               <div style={{ position: 'absolute', left: 0, right: 0, top: '63.1%', bottom: 0, background: tone ? `linear-gradient(to bottom, rgba(${tone}, 0) 0%, rgb(${tone}) 39.3%)` : undefined, opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }} />
@@ -757,16 +774,9 @@ function Pack({ art, kind, count, calm, tear, dir, off, cut, tilt }) {
   const mask = { WebkitMaskImage: `url(${art})`, maskImage: `url(${art})`, WebkitMaskSize: '100% 100%', maskSize: '100% 100%' };
   const lidded = kind.lid != null; // a box: its lid lifts by `tear` px, nothing is cut
   const lidY = useTransform(tear, (t) => -Math.max(0, t)); const lidTip = useTransform(tear, (t) => -Math.min(3, Math.max(0, t) / 40));
-  const book = kind.hinge != null; // a passbook: its cover swings open on the spine by `tear` px of swipe, nothing is cut
-  // The cover's angle. It follows the finger, 0.9 of a degree a px, so it is edge-on when it opens by itself (LID_GO), and it lies
-  // open once `tear` has run on to the full span. On a spring: the last of the swing is not a snap, and the cover has some weight.
-  const turn = useSpring(useTransform(tear, (t) => -Math.min(176, Math.max(0, t) * 0.9)), { stiffness: 420, damping: 36 });
-  const front = useTransform(turn, (a) => (a > -90 ? 1 : 0)); const inside = useTransform(turn, (a) => (a > -90 ? 0 : 1)); // which face of the cover is towards you
-  const bookX = useTransform([slideX, turn], ([x, a]) => x - a / 4); // the book moves right as it opens, so the open cover is not mostly off the left of the screen
-  const bookR = book ? (PACK_W + (kind.fit[2] - kind.fit[0]) * (PACK_H - 72) / (kind.fit[3] - kind.fit[1])) / 2 : 0; // its right edge in the box; it is drawn 36 down and PACK_H - 72 tall (loadPack)
   const edge = cut ? cut.line : FLAT;
   const tornRest = `polygon(${edge.map((y, k) => `${k * SLIVER}px ${y}px`).join(', ')}, ${PACK_W}px ${PACK_H}px, 0 ${PACK_H}px)`; // everything under the cut
-  const rest = lidded ? `inset(${kind.lid}px 0 0 0)` : book ? `inset(0 ${PACK_W - kind.hinge}px 0 0)` : tornRest; // the body: everything under the cut, or under the lid, or the book's spine
+  const rest = lidded ? `inset(${kind.lid}px 0 0 0)` : tornRest; // the body: everything under the cut, or under the lid
   // the finger's cut: which flap a sliver is on, how far it is from that flap's hinge, which way it curls and how much
   const runs = cut ? cutRuns(cut.line, cut.gone) : [];
   const strip = (k) => {
@@ -781,7 +791,7 @@ function Pack({ art, kind, count, calm, tear, dir, off, cut, tilt }) {
     <motion.div initial={calm ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.28 }} exit={{ y: 640, transition: calm ? { duration: 0 } : PACK_OFF }} style={{ position: 'absolute', left: '50%', top: '50%', width: PACK_W, height: PACK_H, marginLeft: -PACK_W / 2, marginTop: -PACK_H / 2 + PACK_DY, zIndex: 5, perspective: 900, pointerEvents: 'none' }}>
       {/* the pack's shadow on the ground: a painted gradient, not a CSS filter (filters on moving things stutter and box in on iPhones) */}
       <motion.div style={{ position: 'absolute', left: '16%', right: '16%', bottom: 6, height: 40, x: shadowX, background: 'radial-gradient(closest-side, var(--pk-ground), transparent)' }} />
-      <motion.div animate={off && !calm ? { scaleX: [1, 1.035, 1.01], scaleY: [1, 0.985, 1] } : {}} transition={{ duration: 0.8 * SLOW, times: [0, 0.35, 1] }} style={{ ...fill, x: book ? bookX : slideX, y: slideY, rotateY: turnY, rotateX: leanX }}>
+      <motion.div animate={off && !calm ? { scaleX: [1, 1.035, 1.01], scaleY: [1, 0.985, 1] } : {}} transition={{ duration: 0.8 * SLOW, times: [0, 0.35, 1] }} style={{ ...fill, x: slideX, y: slideY, rotateY: turnY, rotateX: leanX }}>
         <div style={{ ...skin, clipPath: rest }} />
         {/* the print on the foil: slice's wordmark and Rubik (DLS Header/H3), not the image model's lettering */}
         {kind.print != null && (
@@ -793,35 +803,14 @@ function Pack({ art, kind, count, calm, tear, dir, off, cut, tilt }) {
         </motion.div>
         )}
         <motion.div style={{ ...fill, ...mask, clipPath: rest, mixBlendMode: 'screen', background: shine }} />
-        {!cut && !lidded && !book && <motion.div style={{ position: 'absolute', top: TEAR_Y - 2, height: 4, borderRadius: 2, left: cutX, width: cutW, opacity: off ? 0 : cutOn, background: WHITE, boxShadow: `0 0 14px 4px ${WHITE}, 0 0 40px 12px ${MAGENTA}` }} />} {/* the light in a straight cut; a finger's cut has the finger's own trail on it */}
-        {/* the passbook: its spine stays (it is the body, above); the cover swings open on it, and under the cover is the first page */}
-        {book && (
-          <>
-            {/* the back cover and the inside of the front one take the art's own outline, so neither shows past the closed cover's corners */}
-            <div style={{ ...fill, ...mask, clipPath: `inset(0 0 0 ${kind.hinge}px)`, background: INK }} />
-            <div style={{ position: 'absolute', boxSizing: 'border-box', left: kind.hinge, top: 39, width: bookR - kind.hinge - 3, height: PACK_H - 78, borderRadius: '0 10px 10px 0', background: PAPER, boxShadow: 'inset 12px 0 12px -8px rgba(26,11,51,0.3)', padding: '32px 16px 0 22px' }}>
-              <p style={text(16, 24, 500, INK)}>Your 2026 passbook</p>
-              <p style={{ ...text(12, 16, 400, 'rgba(26,11,51,0.6)'), letterSpacing: '0.24px', marginTop: 4 }}>{count} entries</p>
-              <div style={{ position: 'absolute', left: 22, right: 16, top: 100, bottom: 30, background: 'repeating-linear-gradient(180deg, transparent 0 23px, rgba(26,11,51,0.14) 23px 24px)' }} />
-            </div>
-            <div style={{ ...fill, perspective: 1100 }}>
-              <motion.div style={{ ...fill, rotateY: turn, transformOrigin: `${kind.hinge}px 50%` }}>
-                <motion.div style={{ ...fill, opacity: front }}>
-                  <div style={{ ...skin, clipPath: `inset(0 0 0 ${kind.hinge}px)` }} />
-                  <motion.div style={{ ...fill, ...mask, clipPath: `inset(0 0 0 ${kind.hinge}px)`, mixBlendMode: 'screen', background: shine }} />
-                </motion.div>
-                <motion.div style={{ ...fill, ...mask, clipPath: `inset(0 0 0 ${kind.hinge}px)`, background: PAPER, opacity: inside }} />
-              </motion.div>
-            </div>
-          </>
-        )}
+        {!cut && !lidded && <motion.div style={{ position: 'absolute', top: TEAR_Y - 2, height: 4, borderRadius: 2, left: cutX, width: cutW, opacity: off ? 0 : cutOn, background: WHITE, boxShadow: `0 0 14px 4px ${WHITE}, 0 0 40px 12px ${MAGENTA}` }} />} {/* the light in a straight cut; a finger's cut has the finger's own trail on it */}
         {/* the box's lid: it follows the finger up, tipping a touch, and once the box is open it goes on up and away */}
         {lidded && (
           <motion.div initial={false} animate={off ? { y: -520, rotate: -9, opacity: [1, 1, 0] } : { y: 0, rotate: 0, opacity: 1 }} transition={off ? { duration: 0.8 * SLOW, ease: 'easeIn', opacity: { duration: 0.8 * SLOW, times: [0, 0.7, 1] } } : { duration: 0 }} style={fill}>
             <motion.div style={{ ...skin, clipPath: `inset(0 0 ${PACK_H - kind.lid}px 0)`, y: lidY, rotate: lidTip, transformOrigin: `50% ${kind.lid}px` }} />
           </motion.div>
         )}
-        {!lidded && !book && <motion.div initial={false} animate={off ? { x: [0, d * 60, d * 150], y: [0, -40, 560], rotate: [0, d * 14, d * 50], opacity: [1, 1, 0] } : { x: 0, y: 0, rotate: 0, opacity: 1 }} transition={off ? { duration: 1.1 * SLOW, times: [0, 0.22, 1], ease: ['easeOut', 'easeIn'] } : { duration: 0 }} style={fill}>
+        {!lidded && <motion.div initial={false} animate={off ? { x: [0, d * 60, d * 150], y: [0, -40, 560], rotate: [0, d * 14, d * 50], opacity: [1, 1, 0] } : { x: 0, y: 0, rotate: 0, opacity: 1 }} transition={off ? { duration: 1.1 * SLOW, times: [0, 0.22, 1], ease: ['easeOut', 'easeIn'] } : { duration: 0 }} style={fill}>
           {Array.from({ length: SLIVERS }, (_, k) => {
             if (!cut) return <Sliver key={`${d}${k}`} k={k} d={d} tear={tear} skin={skin} />;
             const [behind, s, curl] = strip(k);
@@ -897,8 +886,8 @@ function Touch({ kind, at }) {
           <motion.div animate={{ scale: [0.8, 0.8, 2.4], opacity: [0, 0.7, 0] }} transition={{ duration: 1.5, times: [0, 0.2, 1], repeat: Infinity, ease: 'easeOut' }} style={{ ...dot, border: '2px solid rgba(255,255,255,0.9)' }} />
           <motion.div animate={{ scale: [1, 0.76, 1, 1] }} transition={{ duration: 1.5, times: [0, 0.2, 0.45, 1], repeat: Infinity }} style={tip} />
         </>
-      ) : kind === 'lift' || kind === 'open' ? ( /* open: the same finger going right to left across the passbook's cover */
-        <motion.div animate={{ ...(kind === 'lift' ? { y: [34, -46] } : { x: [56, -64] }), opacity: [0, 1, 1, 0] }} transition={{ duration: 1, times: [0, 0.15, 0.8, 1], repeat: Infinity, repeatDelay: 0.8, ease: 'easeInOut' }}>
+      ) : kind === 'lift' ? (
+        <motion.div animate={{ y: [34, -46], opacity: [0, 1, 1, 0] }} transition={{ duration: 1, times: [0, 0.15, 0.8, 1], repeat: Infinity, repeatDelay: 0.8, ease: 'easeInOut' }}>
           {/* the same finger as the slash, going up: it takes hold of the lid and lifts */}
           <img src="/assets/gen_hand.svg" alt="" draggable={false} style={{ position: 'absolute', left: -24, top: -7, width: 56, height: 56, maxWidth: 'none', filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.35))' }} />
         </motion.div>
@@ -942,7 +931,7 @@ export default function PackGame({ onClose }) {
   const [wide, setWide] = useState(402); // and its width: the 'Words in card' card is fitted to it
   const head = useRef(null); const [under, setUnder] = useState(118); // the app bar, and where it ends: that card starts 32 under it
   const bar = useRef(null); const [foot, setFoot] = useState(50); // the bottom bar, and how far it sits off the bottom of the screen: 50 (16 above the iPhone's safe area)
-  useEffect(() => { const el = stage.current; const ro = new ResizeObserver(() => { setHigh(el.offsetHeight); setWide(el.offsetWidth); setUnder(head.current?.offsetHeight || 118); setFoot(parseFloat(getComputedStyle(bar.current).bottom) || 50); }); ro.observe(el); return () => ro.disconnect(); }, []);
+  useEffect(() => { const el = stage.current; const ro = new ResizeObserver(() => { setHigh(el.offsetHeight); setWide(el.offsetWidth); setUnder(head.current?.offsetHeight || 118); setFoot((bar.current && parseFloat(getComputedStyle(bar.current).bottom)) || 50); /* the bar is not there on every screen */ }); ro.observe(el); return () => ro.disconnect(); }, []);
   const press = useRef(null);
   // The slash: the last moment of the finger's path over the sealed pack, [x, y, when] in the stage's px. It is a short tail that
   // thins to a point and is gone TAIL ms behind the finger, moving or not (his note: "It should keep disappearing as I move").
@@ -956,7 +945,7 @@ export default function PackGame({ onClose }) {
   const follow = { stiffness: 480, damping: 35 }; // quicker than the old 220/18 and nearly without bounce: it keeps up with the phone and does not wobble after it
   const tilt = { x: useSpring(rawX, follow), y: useSpring(rawY, follow), live: gyro };
   const [packKind, setPackKind] = useState(() => loadSettings().packArt); // which pack art
-  const packNow = PACKS[packKind] || PACKS.lockup; const lidded = packNow.lid != null; const book = packNow.hinge != null; const hinged = lidded || book; // a box or a passbook: opened by lifting its lid or swinging its cover, not by a cut
+  const packNow = PACKS[packKind] || PACKS.lockup; const lidded = packNow.lid != null; // a box: opened by lifting its lid, not by a cut
   useEffect(() => { let on = true; loadPack(packKind).then((url) => on && setArt(url), () => on && setArt(packNow.src)); return () => { on = false; }; }, [packKind]); // eslint-disable-line react-hooks/exhaustive-deps
   const [back, setBack] = useState(null); // the card back with the generated word painted out; cards wait for it, like the pack waits for its art
   const [backKind, setBackKind] = useState(() => loadSettings().cardBack); // which back the cards wear (the key was `back`; renamed so the simple back shows over an older saved choice)
@@ -976,6 +965,9 @@ export default function PackGame({ onClose }) {
   const cutNow = useRef(noCut()); const [cut, setCut] = useState(cutNow.current); // the finger's cut so far: handlers write cutNow, paint() shows it
   const paint = () => { const c = cutNow.current; setCut({ line: [...c.line], gone: [...c.gone], chips: c.chips }); };
   useEffect(() => subscribeSettings((v) => { setCards(v.cardSet); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress !== 'off'); setBackKind(v.cardBack); setLayout(v.layout); setTable(v.table); setWho(v.user); setPackKind(v.packArt); }), []);
+  const [endPage, setEndPage] = useState(() => loadSettings().end); useEffect(() => subscribeSettings((v) => setEndPage(v.end)), []);
+  const cols = endPage === 'two' ? 2 : 3; // the grid: three across, or two with each card's name on it
+  const summary = endPage !== 'grid' && endPage !== 'two'; // the last page: one summary card over a row of the cards (SummaryCard.jsx), or the grid of every card (debug panel, Card pack: last page)
   const set = CARD_SETS[cards] || CARD_SETS.named;
   // fetch and decode this set's faces while the pack is still sealed, so no card waits on its image mid-flip
   useEffect(() => { hand.forEach((c) => { const im = new Image(); im.src = faceOf(set, c); im.decode?.().catch(() => {}); }); }, [set, hand]);
@@ -1013,7 +1005,7 @@ export default function PackGame({ onClose }) {
   // the last page's heading block is measured as it goes in (before the first paint), so the cards start a fixed 24 under it however its lines wrap
   const wrapUp = useRef(null); const [words, setWords] = useState(88);
   useLayoutEffect(() => { if (wrapUp.current) setWords(wrapUp.current.offsetHeight); }, [done, picked, wide, N]);
-  const grid = gridOf(N, high, foot, wide, under, words);
+  const grid = gridOf(N, high, foot, wide, under, words, cols);
   // The last page can be taller than a short phone, and then it scrolls (the cards' layer, `deck`). The app's own rules for that:
   // the app bar stays put, clear at the top of the page; once anything has gone under it (scrollTop over 1) it takes the page's
   // colour, with the status bar above it, and the DLS 'Below' shadow. The scroll stops at the page's ends without pulling the
@@ -1141,21 +1133,38 @@ export default function PackGame({ onClose }) {
   // ponytail: a guess from how Safari tracks a switch drag, not felt on a phone. If it is silent, the slash still works.
   const rattle = useRef(null); const flip = useRef(false);
   const shake = (x) => { const el = rattle.current; if (!el) return; flip.current = !flip.current; el.style.transform = x == null ? '' : `translateX(${x - el.offsetWidth * (flip.current ? 0.75 : 0.25)}px)`; };
+  // A tap on the sealed pack slashes it for you: a finger is drawn across the top, left to right and a little downhill, through
+  // the same code a real slash goes through, so the trail shows, the top is cut along it, curls and comes off. (A tap used to
+  // run the straight tear's number, which the finger's-cut pack does not draw, so the pack opened with nothing torn. His note,
+  // 8 Dec: "When I tap on the card pack, it should automatically swipe, and it should not just randomly open. The top part
+  // should tear open like it does when I slash it.") auto: that slash is running; the real finger waits for it.
+  const auto = useRef(false);
+  const slash = () => {
+    if (calm || lidded || !freeCut) { tearByKey(); return; } // those have their own opening: none, the lid, the straight tear
+    if (auto.current) return;
+    const el = stage.current; const top = el.offsetHeight / 2 - PACK_H / 2 + PACK_DY; const x0 = el.offsetWidth / 2 - PACK_W / 2 + PACK_L - 28; const x1 = x0 + SPAN + 56;
+    auto.current = true; setDir(1); zip.current = 0;
+    press.current = { from: [x0, top + TEAR_Y - 6], moved: true, at: inPack([x0, top + TEAR_Y - 6]) };
+    const end = () => { if (!auto.current) return; auto.current = false; setTrail([]); if (press.current) { press.current = null; if (!settle(1, true)) tearByKey(); } }; // the slash left the pack and opened it (detach clears press); if it somehow did not, it still opens
+    animate(0, 1, { duration: 0.45 * SLOW, ease: [0.4, 0, 0.6, 1], onUpdate: (t) => { if (!auto.current || !press.current) return; const q = [x0 + (x1 - x0) * t, top + TEAR_Y - 6 + 16 * t]; setTrail((tr) => [...recent(tr), [...q, performance.now()]]); slice(q, 1); }, onComplete: end });
+  };
   const down = (e) => {
+    if (auto.current) return;
     if (!sealed && !open) return;
     // not on iPhone: capture hands the lift, and so the click, to the stage, and the switch under the finger (Feel) would never toggle. A touch stays with what it landed on anyway.
     if (!IPHONE) try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* no such pointer: the drag still works while it stays over the stage */ }
-    const at = local(e); press.current = { from: at, moved: false, at: inPack(at) }; zip.current = 0; shake(null); setTrail(sealed && !hinged ? [[...at, performance.now()]] : []);
+    const at = local(e); press.current = { from: at, moved: false, at: inPack(at) }; zip.current = 0; shake(null); setTrail(sealed && !lidded ? [[...at, performance.now()]] : []);
   };
   const drag = (e) => {
+    if (auto.current) return;
     if (!press.current) { // a mouse over the sealed pack leans it a little towards the pointer, so on a desktop its shine has something to react to
       if (sealed && e.pointerType === 'mouse' && !gyro.current) { const el = stage.current; const q = local(e); rawY.set(clamp((q[0] / el.offsetWidth - 0.5) * 30, 12)); rawX.set(clamp(-(q[1] / el.offsetHeight - 0.5) * 16, 6)); }
       return;
     }
     const p = local(e); const { from } = press.current; const dx = p[0] - from[0];
     if (Math.hypot(dx, p[1] - from[1]) > 8) press.current.moved = true;
-    if (sealed && hinged) { // the box: the lid follows the finger up, and at LID_GO it comes off by itself. The passbook: the same, with a swipe to the left and its cover
-      const lifted = Math.max(0, book ? from[0] - p[0] : from[1] - p[1]);
+    if (sealed && lidded) { // the box: the lid follows the finger up, and at LID_GO it comes off by itself
+      const lifted = Math.max(0, from[1] - p[1]);
       if (lifted > 0 && !dir) setDir(1);
       tear.set(Math.min(LID_MAX, lifted));
       if (lifted - zip.current >= 14) { zip.current = lifted; tick(BUZZ.zip + Math.round(Math.min(1, lifted / LID_GO) * 10)); }
@@ -1179,11 +1188,12 @@ export default function PackGame({ onClose }) {
     if (open && !done) { press.current.last = p; pull.set(dx); } // the card in play comes along with the finger (see `up`: far enough and it is swiped away)
   };
   const up = () => {
+    if (auto.current) return;
     askTilt(); shake(null);
     if (!press.current) return;
     const press0 = press.current; const { moved, from } = press0; press.current = null;
-    if (sealed && !moved) { tearByKey(); return; }
-    if (sealed && hinged) { // let go: far enough and the lid comes off, else it settles back on
+    if (sealed && !moved) { slash(); return; }
+    if (sealed && lidded) { // let go: far enough and the lid comes off, else it settles back on
       rawX.set(0); rawY.set(0);
       if (tear.get() >= LID_ENOUGH) detach(1);
       else { tick(BUZZ.shut); setNudge(true); animate(tear, 0, { type: 'spring', stiffness: 400, damping: 28 }).then(() => setDir(0)); }
@@ -1236,7 +1246,7 @@ export default function PackGame({ onClose }) {
   useEffect(() => { if (import.meta.env.DEV) window.__pack = { phase, step, flipped }; }, [phase, step, flipped]);
 
   const tearByKey = () => { setDir(1); animate(tear, SPAN * 0.9, { duration: calm ? 0 : 0.4, ease: 'easeIn' }).then(() => detach(1)); };
-  const onKey = (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); if (sealed) tearByKey(); else if (open) next(); };
+  const onKey = (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); if (sealed) slash(); else if (open) next(); };
 
   return (
     <div ref={stage} className={onColour ? 'pk pk-on' : 'pk'} style={{ ...NO_SELECT, position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: 'var(--page-bg)', fontFamily: FONT }}>
@@ -1277,13 +1287,14 @@ export default function PackGame({ onClose }) {
       {(!sealed || (lidded && dir !== 0)) && ( /* the box: the cards are already in it while its lid is being lifted, so their tops show under the lid */
         <div ref={deck} className="pk-deck" onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 1)} style={{ ...fill, perspective: 1100, pointerEvents: 'none', ...(done ? { overflowX: 'hidden', overflowY: focus == null ? 'auto' : 'hidden', overscrollBehavior: 'contain', pointerEvents: 'auto' } : null) }}>
           {/* on the last page: something as low as the page should scroll, so the last row can come up to the bottom margin */}
-          {done && <div style={{ position: 'absolute', left: 0, width: 1, height: 1, top: `calc(50% + ${grid.end + grid.pad - 1}px)` }} />}
+          {done && !summary && <div style={{ position: 'absolute', left: 0, width: 1, height: 1, top: `calc(50% + ${grid.end + grid.pad - 1}px)` }} />}
           {/* the last page's heading, top-left, 16 under the app bar: his Figma frame of this page (node 112:1691; 8 Dec: "lets add a heading
               on the last page", after it had been taken out earlier that day). It is on the cards' layer, so where the page scrolls it
               goes up with the cards. It fades in as the cards start to gather (0.1s in, done by 0.55s), and the same on the way back from a
               card. It used to wait half a second for them: "last pages heading and subtext appear a little late, i feel". */}
           <AnimatePresence>
-            {done && !picked && (
+            {done && !picked && summary && <SummaryCard key="summary" hand={hand} art={CARD_SETS.cut} box={cutBox} high={high} foot={foot} wide={wide} under={under} calm={calm} />}
+            {done && !picked && !summary && (
               <motion.div key="wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={{ duration: 0.45 * SLOW, ease: 'easeOut', delay: calm ? 0 : 0.1 * SLOW }} style={{ position: 'absolute', left: 24, right: 24, top: under + 16, pointerEvents: 'none' }}>
                 {/* measured here, not on the motion.div: a ref on AnimatePresence's own child makes React 18 warn */}
                 <div ref={wrapUp}><h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{N} cards, all yours. Tap one for a closer look.</p></div>
@@ -1291,7 +1302,7 @@ export default function PackGame({ onClose }) {
             )}
           </AnimatePresence>
           {hand.map((card, i) => {
-            const at = open ? poseOf(i, step, flipped, high, focus, lastFocus, vary, foot, layout, N, wide, under, words) : emerge(i, N);
+            const at = !open ? emerge(i, N) : summary && done && focus !== i ? rowOf(i, N, high, foot, wide, focus, lastFocus) : poseOf(i, step, flipped, high, focus, lastFocus, vary, foot, layout, N, wide, under, words, cols); // under the summary card the cards lie in a row; a picked card is placed as on the grid
             const pose = done && focus === i ? { ...at, y: at.y + lift } : open && !done && i < step && sides.current[i] < 0 ? { ...at, x: -at.x, rotate: -(at.rotate || 0) } : at; // picked on a scrolled page: the middle of what is on screen, not of the page
             // Forming the collection: the cards fly in together, visible the whole way, each a beat after the last. (A version that
             // kept them hidden until they had spread out, to avoid any crossing, made them pop in near their places and read as a glitch.
@@ -1309,13 +1320,13 @@ export default function PackGame({ onClose }) {
             const fan = (k) => ({ duration: 0.45 * SLOW, ease: [0.2, 0.8, 0.3, 1], delay: (dealt + (k - 1) * 0.012) * SLOW }); // the pile opening into the fan, once it has landed
             const row = layout === 'inside' && open && !done && !fresh && i !== step; // 'Words in card': the cards of the row, and the one leaving, move on one smooth curve, not a spring (his note: cards "should come and go at the bottom elegantly")
             const move = calm ? { duration: 0 } : !open ? { duration: 0.2 } : fresh ? { duration: 0.8 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : open && !done && i < step ? { duration: EXIT * SLOW, ease: [0.5, 0, 0.9, 0.6], opacity: { delay: 0.03 * SLOW } } : across ? { duration: (backing ? BACK_IN : 0.7) * SLOW, ease: [0.45, 0, 0.3, 1], delay: hold * SLOW, opacity: { duration: 0.25 * SLOW, delay: hold * SLOW }, skewX: { duration: 0.2 * SLOW, delay: hold * SLOW }, scaleY: { duration: 0.2 * SLOW, delay: hold * SLOW } } : row && dealt ? { duration: dealt * SLOW, ease: [0.45, 0, 0.3, 1], x: fan(i), rotate: fan(i), skewX: fan(i), scaleY: fan(i) } : row ? { duration: (backing ? 0.35 : 0.6) * SLOW, ease: [0.45, 0, 0.3, 1], delay: (i > step ? (i - step - 1) * 0.02 : 0) * SLOW, opacity: { duration: 0.3 * SLOW, delay: 0.1 * SLOW } } : done ? { duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } }; // the last page: one short glide each, 25ms apart, no spring (twelve springs at once were the slow part)
-            return <Card key={card.id} card={card} set={set} back={backArtNow} pose={pose} move={move} tilt={tilt} pull={open && !done && i === step ? pull : null} still={live ? null : i} active={(open && !done && (i === step || fresh)) || focus === i} wait={across ? 180 + hold * 1000 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} words={layout === 'inside' ? { lead: set.personal ? card.foot[0] : statFirst ? card.stat : card.say, sub: set.personal ? card.foot[1] : statFirst ? card.say : card.stat, on: (open && !done && i === step && flipped) || focus === i } : null} foil={done ? focus === i : i === step || i === step + 1} />;
+            return <Card key={card.id} card={card} set={set} back={backArtNow} pose={pose} move={move} tilt={tilt} pull={open && !done && i === step ? pull : null} still={live ? null : i} active={(open && !done && (i === step || fresh)) || focus === i} wait={across ? 180 + hold * 1000 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} words={layout === 'inside' ? { lead: set.personal ? card.foot[0] : statFirst ? card.stat : card.say, sub: set.personal ? card.foot[1] : statFirst ? card.say : card.stat, on: (open && !done && i === step && flipped) || focus === i } : null} foil={done ? focus === i : i === step || i === step + 1} title={done && cols === 2 && !summary && focus !== i ? grid.size : 0} />;
           })}
         </div>
       )}
 
-      <AnimatePresence>{(sealed || phase === 'cut') && art && <Pack key="pack" art={art} kind={packNow} count={N} calm={calm} tear={tear} dir={dir} off={!sealed} cut={freeCut && !hinged ? cut : null} tilt={tilt} />}</AnimatePresence>
-      {phase === 'cut' && !book && <Sparks y={lidded ? packNow.lid : freeCut ? cut.line.slice(K_L, K_R + 1).reduce((a, b) => a + b, 0) / (K_R - K_L + 1) : TEAR_Y} />}
+      <AnimatePresence>{(sealed || phase === 'cut') && art && <Pack key="pack" art={art} kind={packNow} count={N} calm={calm} tear={tear} dir={dir} off={!sealed} cut={freeCut && !lidded ? cut : null} tilt={tilt} />}</AnimatePresence>
+      {phase === 'cut' && <Sparks y={lidded ? packNow.lid : freeCut ? cut.line.slice(K_L, K_R + 1).reduce((a, b) => a + b, 0) / (K_R - K_L + 1) : TEAR_Y} />}
 
       {/* the slash: a short blade behind the finger, magenta with a white core, widest at the finger and a point at its tail. No blur, no glow. */}
       {trail.length > 1 && sealed && (
@@ -1327,14 +1338,14 @@ export default function PackGame({ onClose }) {
       )}
 
       {/* the whole stage takes the gesture: a slide to tear the top off, then taps to flip and a drag to lean the card */}
-      {!done && <div role="button" data-haptic="off" tabIndex={0} aria-label={sealed ? (book ? 'Swipe the cover of the passbook to open it' : lidded ? 'Lift the lid of the box to open it' : 'Slash across the top of the pack to open it') : hint} onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => { if (!press.current && sealed) { rawX.set(0); rawY.set(0); } }} onClick={clicked} onKeyDown={onKey} style={{ ...NO_SELECT, ...fill, zIndex: 8, cursor: sealed ? 'grab' : 'pointer', touchAction: 'none' }}><Feel box={rattle} /></div>}
+      {!done && <div role="button" data-haptic="off" tabIndex={0} aria-label={sealed ? (lidded ? 'Lift the lid of the box to open it' : 'Slash across the top of the pack to open it') : hint} onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => { if (!press.current && sealed) { rawX.set(0); rawY.set(0); } }} onClick={clicked} onKeyDown={onKey} style={{ ...NO_SELECT, ...fill, zIndex: 8, cursor: sealed ? 'grab' : 'pointer', touchAction: 'none' }}><Feel box={rattle} /></div>}
 
       {/* what to do next, shown rather than said: a fingertip slashes the pack's top, or taps. With reduced motion it is a line of text (below). */}
       <AnimatePresence>
-        {!calm && nudge && sealed && !dir && (book ? <Touch key="open" kind="open" at={[30, PACK_DY]} /> : lidded ? <Touch key="lift" kind="lift" at={[0, -PACK_H / 2 + PACK_DY + packNow.lid - 30]} /> : <Touch key="slash" kind="slash" at={[0, -PACK_H / 2 + PACK_DY + TEAR_Y]} />)}
+        {!calm && nudge && sealed && !dir && (lidded ? <Touch key="lift" kind="lift" at={[0, -PACK_H / 2 + PACK_DY + packNow.lid - 30]} /> : <Touch key="slash" kind="slash" at={[0, -PACK_H / 2 + PACK_DY + TEAR_Y]} />)}
         {/* the first screen has no heading. If nothing happens for a moment, one line under the pack says what to do, with the finger
             (his notes, 8 Dec: "heading subtext can be removed.. the subtext can appear below the card if user is not swiping") */}
-        {nudge && sealed && !dir && <motion.p key="how" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={GENTLE} style={{ ...text(14, 20, 400, 'var(--text-tertiary)'), letterSpacing: '0.28px', position: 'absolute', left: 24, right: 24, bottom: 'max(60px, calc(env(safe-area-inset-bottom, 0px) + 26px))', margin: 0, textAlign: 'center', pointerEvents: 'none' }}>{book ? 'Swipe the cover or tap the passbook to open' : lidded ? 'Lift the lid or tap the box to open' : 'Slash or tap the pack to open'}</motion.p>} {/* Body Small, tertiary, 60 off the bottom: his frame. Its words there are "Slash to tap the pack to open", read as "or". */}
+        {nudge && sealed && !dir && <motion.p key="how" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={GENTLE} style={{ ...text(14, 20, 400, 'var(--text-tertiary)'), letterSpacing: '0.28px', position: 'absolute', left: 24, right: 24, bottom: 'max(60px, calc(env(safe-area-inset-bottom, 0px) + 26px))', margin: 0, textAlign: 'center', pointerEvents: 'none' }}>{lidded ? 'Lift the lid or tap the box to open' : 'Slash or tap the pack to open'}</motion.p>} {/* Body Small, tertiary, 60 off the bottom: his frame. Its words there are "Slash to tap the pack to open", read as "or". */}
         {!calm && nudge && open && !done && <Touch key={fresh ? 'flip' : 'next'} kind="tap" at={fresh ? [0, 72] : [upAt.x, upAt.y]} />} {/* the tap hint sits on the middle of the card in play, not out on the small deck */}
       </AnimatePresence>
 
@@ -1350,7 +1361,7 @@ export default function PackGame({ onClose }) {
 
       {/* the app's spec: 16 above the iPhone's safe area (34), so 50 off the bottom; where there is no inset (the desktop preview) it is 50 as well, so the preview looks like the phone. His note, 8 Dec: "CTA is too close to the bottom.. match app spec.. ios safe area + 16". */}
       <div ref={bar} style={{ position: 'absolute', left: 24, right: 24, bottom: 'max(50px, calc(env(safe-area-inset-bottom, 0px) + 16px))', zIndex: 9, display: 'flex', flexDirection: 'column', alignItems: !open || fresh ? 'center' : 'flex-start', gap: 16, pointerEvents: done ? 'auto' : 'none' }}>
-        {calm && nudge && (sealed || (open && !done)) && <motion.p key={sealed ? 'slide' : hint} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="pk-pill" style={{ ...text(12, 16, 500), letterSpacing: '0.24px', height: 36, padding: '0 16px', borderRadius: 18, display: 'flex', alignItems: 'center' }}>{sealed ? (book ? 'Swipe the cover to open' : lidded ? 'Lift the lid to open' : 'Slash across the top to open') : hint}</motion.p>}
+        {calm && nudge && (sealed || (open && !done)) && <motion.p key={sealed ? 'slide' : hint} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="pk-pill" style={{ ...text(12, 16, 500), letterSpacing: '0.24px', height: 36, padding: '0 16px', borderRadius: 18, display: 'flex', alignItems: 'center' }}>{sealed ? (lidded ? 'Lift the lid to open' : 'Slash across the top to open') : hint}</motion.p>}
       </div>
 
 {/* the standard app bar, see-through: close, and share where there is something to share. With a card picked out of the
@@ -1374,4 +1385,4 @@ export default function PackGame({ onClose }) {
 }
 
 // For the passbook game (PassbookGame.jsx): its pages are the cut-out cards laid as pages, under the same film.
-export { CARD_SETS, CUT_LOOKS, CloseGlyph, IRIS, IRIS_LIGHT, cutBox };
+export { CARD_SETS, CUT_LOOKS, CloseGlyph, IRIS, IRIS_LIGHT, WASH, cutBox, wash };
