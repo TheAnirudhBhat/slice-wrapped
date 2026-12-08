@@ -54,6 +54,7 @@ const STAGE = false;
 const WASH = {
   busy: ['#FFB3C7', '#C9B8FF'], regular: ['#D4C2FF', '#FFC9DC'], bestie: ['#FF9E7A', '#B48CFF'], streak: ['#7CC4FF', '#FF8DD6'],
   interest: ['#9AA6FF', '#FFB08F'], catch: ['#FF8DB6', '#FFC46B'], lucky: ['#FFA07A', '#B07CFF'], vibe: ['#8FD0FF', '#FFC2A1'],
+  milestone: ['#FFB08F', '#F3D36B'], quick: ['#7FD9D0', '#C8E68C'], slab: ['#8FD0FF', '#9BE3C4'], glowup: ['#FF9EC0', '#FFB98A'], // the four cards added on 8 Dec: gold, green, teal, coral
 };
 const wash = ([a, b]) => `linear-gradient(155deg, ${a}52 0%, ${b}42 100%)`; // about a third and a quarter strength: clearly a ground, still pale enough for dark text
 const MESH = {
