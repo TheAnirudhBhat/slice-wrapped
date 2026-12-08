@@ -41,20 +41,23 @@ const CARD_SETS = {
   // visual and dynamic text", "the text we use and the visual should gel together".
   // sink: these four pictures have their object a little above the middle, right where the headline goes. Each is enlarged by
   // that many percent from its top edge, which moves the object down and out from under the lettering.
-  // The three brand cards have pictures of their own here (public/recap/cards-personal): the same style, with the object an
-  // empty glass holder, and the brand's logo is set inside it (SLOTS, Card). So the brand is the picture's main object, not
-  // a badge added on top ("for the brand ones, we can figure out a way to incorporate it into the main central visual rather
-  // than having it additionally").
-  personal: { dir: '/recap/cards-app', personal: true, lift: { busy: 8, bestie: 9, streak: 9, interest: 3, regular: 17, quick: 17, catch: 17 }, sink: { milestone: 24, slab: 26, glowup: 26, vibe: 18, lucky: 8 } }, // the objects sit lower than in the in-app set: the header has the top third // the three brand pictures are raised 17%: their header sits under the picture (LOOK: 'low')
+  // Its pictures are a set of their own, "studio glass" (public/recap/cards-studio, generated in Figma, 8 Dec): one object of
+  // clear glass and brushed chrome on a deep colour, lit like a product photo, a different colour on every card, the top 40%
+  // left empty for the header. He chose it over the frosted in-app art for this set ("the current visual style and this font
+  // is not working well together.. it should feel cool, modern, and elegant, maintain different colours").
+  // The three brand cards' object is an empty glass holder, and the brand's logo is set inside it (SLOTS, Card): the brand is
+  // the picture's main object, not a badge added on top. Those three are raised 24%, since their header sits under the
+  // picture (LOOK: 'low').
+  personal: { dir: '/recap/cards-studio', personal: true, lift: { regular: 24, quick: 24, catch: 24 } },
 };
 // The first eight cards have art in every set. The four added on 8 Dec (milestone, quick, slab, glowup) have it in the named
 // and the in-app sets only, so in the other two they show the in-app picture. ponytail: draw them for a set if it ships.
 const FIRST = new Set(['busy', 'regular', 'bestie', 'streak', 'interest', 'catch', 'lucky', 'vibe']);
-// Where a brand's logo goes in the 'Personal headline' set's three brand pictures: each holder's centre x, centre y and width,
+// Where a brand's logo goes in the 'Personal headline' set's three brand pictures (studio glass): each holder's centre x, centre y and width,
 // in card px (246 x 344; the pictures are 3:4, so 6px is cut from each side). Measured off the pictures with a 5% grid.
 // The first holder is the main one; the spark card has two small ones for two more brands.
-const SLOTS = { regular: [[123, 120, 113]], quick: [[123, 124, 103]], catch: [[123, 107, 90], [186, 44, 45], [60, 160, 43]] }; // y is 58 less than in the picture: these three are raised 17% of the card (see the set's lift)
-const faceOf = (set, card) => (set.personal && SLOTS[card.id] ? `/recap/cards-personal/${card.id}.jpg` : set.named ? `${set.dir}/${card.art}.jpg` : `${FIRST.has(card.id) ? set.dir : CARD_SETS.app.dir}/${card.id}.jpg`);
+const SLOTS = { regular: [[123, 114, 111]], quick: [[125, 126, 103]], catch: [[122, 115, 89], [53, 141, 49], [193, 141, 49]] }; // y is 82 less than in the picture: these three are raised 24% of the card (see the set's lift)
+const faceOf = (set, card) => (set.personal ? `${set.dir}/${card.id}.jpg` : set.named ? `${set.dir}/${card.art}.jpg` : `${FIRST.has(card.id) ? set.dir : CARD_SETS.app.dir}/${card.id}.jpg`);
 
 // The screen behind a face-up card: a mesh of four soft blobs over a deep base. The colours are slice's own
 // (Valentino, violet, blue, coral) and are chosen against the card, so the card stands out on it instead of
