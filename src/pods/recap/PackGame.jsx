@@ -8,7 +8,7 @@
 // Art: public/recap/cards. The pack and the card back are generated; the eight card faces are
 // slice's own recent images from the wrapped Figma file's Assets page (abstract metaphors,
 // no mascot). An earlier S guy set is kept in cards/sguy.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
 import { MAGENTA } from './art.js';
 import { WHITE } from '../../tokens.js';
@@ -16,6 +16,7 @@ import AppBar from '../../components/AppBar.jsx';
 import { loadSettings, subscribeSettings } from './data.js';
 import { IPHONE, tick } from '../../utils/haptics.js';
 import { askMotion } from '../../utils/motion.js';
+import { USERS, deal } from './wrap.js';
 
 // Three sets of card faces, picked in the debug panel (Card pack: art). Same eight ids in each.
 // dir: where the images are. tall: the images are 9:16 with the subject at card.at (the others are 3:4, centred).
@@ -56,46 +57,9 @@ const MESH = {
 };
 const mesh = ([a, b, c, d, base]) => `radial-gradient(75% 45% at 8% 10%, ${a}cc 0%, transparent 70%), radial-gradient(60% 40% at 96% 26%, ${b}b3 0%, transparent 70%), radial-gradient(75% 50% at 18% 96%, ${c}99 0%, transparent 70%), radial-gradient(70% 50% at 100% 88%, ${d} 0%, transparent 75%), ${base}`;
 
-// One person's year. Every value is made up, and matches STOPS in data.js so the town, the
-// quiz and the pack tell the same year. In the real thing this is the user's data.
-const YEAR = {
-  busy: { payments: '1,284', days: 318 },
-  regular: { brand: 'Third Wave', count: 214 },
-  bestie: { name: 'Rahul', count: 86 },
-  streak: { days: 41, from: '9 Sep', to: '19 Oct' },
-  interest: { amount: '₹6,940', rides: 17 },
-  catch: { sparks: 14, cashback: '₹1,120', best: 'Myntra' },
-  lucky: { monies: 500, day: '14 March' },
-  vibe: { mood: 'Out of office', line: 'Out of office. Emotionally too.' }, // the line belongs to the mood
-};
-// The set. A card is a kind of insight, not a brand or a number, so the same eight cards
-// work for anyone: the art says the kind (a crown for your top brand, whichever brand it
-// is), and the words beside it carry the person's own brand, name and number.
-// award: what the card was given for, read under "You earned this one for" when it is picked out of the collection.
-// say: a short line that teases the habit. data: the stat under it, smaller. (One long line at one size was too much to read.)
-// name: the card's own name, in its small print.
-// at: which part of the tall image the card shows, % from the top. glow: the light behind the card.
-// move / power: the card's skill move, printed bottom-left like on a trading card: a name for the habit and the number behind it.
-const CARDS = [
-  // a cluster of gems: many small bright pieces
-  { id: 'busy', name: 'Busy thumb', move: "Thumb of steel", power: (y) => y.payments, at: 50, kind: 'how much you paid', say: () => 'Your thumb has filed a complaint.', data: (y) => `${y.payments} payments on ${y.days} days`, award: (y) => `${y.payments} payments on ${y.days} days`, glow: '#C13BE0' },
-  // a bonsai: something you tended all year
-  { id: 'regular', name: 'The regular', move: "Regular's nod", power: (y) => y.count, at: 30, kind: 'your top brand', say: (y) => `${y.brand} thinks you two are dating.`, data: (y) => `${y.count} visits. Top 1% of their fans`, award: (y) => `${y.count} visits to ${y.brand}`, glow: '#D9418F' },
-  // a twisting vine: two strands grown round each other
-  { id: 'bestie', name: 'Plus one', move: "Tag team", power: (y) => y.count, at: 30, kind: 'your top person', say: (y) => `${y.name} is basically on your payroll.`, data: (y) => `${y.count} payments to ${y.name}`, award: (y) => `${y.count} payments to ${y.name}`, glow: '#E0569B' },
-  // buds opening in a row: each day opens a little more
-  { id: 'streak', name: 'On a roll', move: "Unbroken", power: (y) => y.days, at: 26, kind: 'your streak', say: (y) => `${y.days} days straight. Absolutely unhinged.`, data: (y) => `Longest streak: ${y.from} to ${y.to}`, award: (y) => `a ${y.days}-day streak`, glow: '#7A3BFF' },
-  // a stack of stones: it piles up without you
-  { id: 'interest', name: 'Sleeping money', move: "Earn while asleep", power: (y) => y.amount, at: 30, kind: 'interest earned', say: () => 'Your money has a job. You nap.', data: (y) => `${y.amount} in interest this year`, award: (y) => `${y.amount} in interest`, glow: '#3D5BFF' },
-  // a chrome lotus with droplets: caught mid-drip
-  { id: 'catch', name: 'Quick hands', move: "Snap catch", power: (y) => y.sparks, at: 50, kind: 'sparks and cashback', say: () => 'Full price has you blocked.', data: (y) => `${y.sparks} sparks caught, ${y.cashback} back`, award: (y) => `${y.sparks} sparks caught`, glow: '#B03BFF' },
-  // one beam of light in a forest: it lands on you
-  { id: 'lucky', name: 'Lucky day', move: "Jackpot", power: (y) => y.monies, at: 50, kind: 'monies won', say: (y) => `${y.day} chose you. No notes.`, data: (y) => `${y.monies} monies won in one go`, award: (y) => `${y.monies} monies won in one go`, glow: '#D30AD7' },
-  // a path leading off into the trees: you wandered off
-  { id: 'vibe', name: 'The mood', move: "Auto-reply", power: () => 'OOO', at: 36, kind: 'your mood', say: (y) => y.line, data: (y) => `Your mood for 2026: ${y.mood}`, award: (y) => `a year spent ${y.mood.toLowerCase()}`, glow: '#6A7BFF' },
-];
-const N = CARDS.length;
-const MID = (N - 1) / 2;
+// The cards are not written here. wrap.js holds the templates and the user records; deal(user) gives one user's pack, which
+// can be 3 cards or 8. A card is a kind of insight, not a brand or a number: the art says the kind, and the words carry
+// the person's own brand, name and number. Nothing below may assume a count.
 const CARD_W = 246; const CARD_H = 328; // 3:4, the art's shape
 const PACK_W = 330; const PACK_H = 440; // the pack image's box; the pack itself is the middle of it
 const PACK_ART = '/recap/cards/pack-mid.jpg'; // glossy foil with the S guy on the cover, slimmer and straighter than the first (pack.jpg); pack-booster.jpg is the flat framed one
@@ -125,33 +89,44 @@ const FLIPS = [FLIP, { spin: -1, stiffness: 150 }, { spin: 1, stiffness: 95 }, {
 // off the right edge and over part of the small deck; what changes is how far in, how low and which way they lean.
 const LANDINGS = [[41, 128, 1.4, 6], [26, 146, 1.36, -5], [54, 116, 1.42, 9], [18, 134, 1.38, -3], [48, 152, 1.36, 4], [30, 118, 1.44, -7], [58, 140, 1.4, 8]];
 
+// The card screens' layouts (debug panel, Card pack: layout). up: the face-up card [x, y, size, lean]. deck: the small deck
+// [x, y]; a null y means just above the bottom of the screen. end: the last card, which has no deck beside it [x, y, size].
+const LAYOUT = {
+  corner: { up: [41, 128, 1.4, 6], deck: [-150, 290], end: [0, 96, 1.4] }, // words top-left; the card bottom-right and off the edge
+  below: { up: [41, -40, 1.4, 6], deck: [-150, 160], end: [0, -40, 1.4] }, // the same card higher up, the words under it
+  centre: { up: [0, 100, 1.3, 0], deck: [-150, 290], end: [0, 100, 1.3] }, // the card in the middle, the words centred over it
+  inside: { up: [0, 30, 1.5, 0], deck: [-140, null], end: [0, 30, 1.5] }, // one big card that carries its own words
+};
+
 // h: the screen's height, px. The collection is laid out inside the room it leaves.
 // focus: on the collection, the card brought to the middle (the others step back).
 // top: the card last picked. It keeps the highest place while it travels back, so it never passes under another card.
 // vary: each open card lands a little differently from the last (debug panel: Card pack: open card).
-export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32) {
-  if (step === N && focus === i) return { x: 0, y: -16, scale: 1.4, rotate: 0, rotateY: 180, opacity: 1, zIndex: 40 }; // picked out of the collection, alone: it and its two lines sit centred in the room under the app bar, so a little below the screen's own middle
-  if (step === N) { // the collection: three rows (3, 3, 2), centred in the room between the heading and the buttons
+// layout: one of LAYOUT. n: how many cards this user's pack has.
+export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32, layout = 'corner', n = 8) {
+  const L = LAYOUT[layout] || LAYOUT.corner;
+  if (step === n && focus === i) return { x: 0, y: -16, scale: 1.4, rotate: 0, rotateY: 180, opacity: 1, zIndex: 40 }; // picked out of the collection, alone: it and its two lines sit centred in the room under the app bar, so a little below the screen's own middle
+  if (step === n) { // the collection: rows of three, centred in the room between the heading and the buttons
     const roof = -h / 2 + 230; const bottom = h / 2 - (foot + BUTTONS + 32); // from 24 under the heading block (it ends 206 down) to 32 above the two buttons, wherever the phone's inset has put them
-    const pitch = Math.min(142, (bottom - roof) / 3); const size = Math.min(0.36, (pitch - 22) / CARD_H); // a row's height, and the card size that leaves 22px between rows
+    const rows = Math.ceil(n / 3); const pitch = Math.min(142, (bottom - roof) / Math.max(rows, 2)); const size = Math.min(0.36, (pitch - 22) / CARD_H); // a row's height, and the card size that leaves 22px between rows
     // The last card flipped takes the first place (top row, first column) and the others follow it in order. It is the one card
     // on screen when the collection forms, in the middle; going up and left it clears the way for the seven coming in from the
     // right, so nothing crosses it. (In the last place it sat under their paths.) His note, 7 Dec.
-    const slot = (i + 1) % N;
-    const row = Math.floor(slot / 3); const inRow = Math.min(3, N - row * 3); const col = slot % 3;
-    const [dx, dy, lean] = MESS[slot]; // laid down by hand: still in order, never square
-    return { x: (col - (inRow - 1) / 2) * (CARD_W * size + 23) + dx / 2, y: (roof + bottom) / 2 + (row - 1) * pitch + dy / 2, scale: size, rotate: lean / 2, rotateY: 180, opacity: focus == null ? 1 : 0, zIndex: i === top ? 39 : i };
+    const slot = (i + 1) % n;
+    const row = Math.floor(slot / 3); const inRow = Math.min(3, n - row * 3); const col = slot % 3;
+    const [dx, dy, lean] = MESS[slot % MESS.length]; // laid down by hand: still in order, never square
+    return { x: (col - (inRow - 1) / 2) * (CARD_W * size + 23) + dx / 2, y: (roof + bottom) / 2 + (row - (rows - 1) / 2) * pitch + dy / 2, scale: size, rotate: lean / 2, rotateY: 180, opacity: focus == null ? 1 : 0, zIndex: i === top ? 39 : i };
   }
-  if (i < step) return { x: 480, y: 128, scale: 1.4, rotate: 20, rotateY: 180, opacity: 0, zIndex: 0 }; // seen: off to the right
-  if (i === step && flipped && step === N - 1) return { x: 0, y: 96, scale: 1.4, rotate: 0, rotateY: 180, opacity: 1, zIndex: 20 }; // the last card: no deck is left beside it, so it sits whole in the middle of the room under the words
-  if (i === step && flipped && vary) { const [x, y, scale, rotate] = LANDINGS[step % LANDINGS.length]; return { x, y, scale, rotate, rotateY: 180, opacity: 1, zIndex: 20 }; }
-  if (i === step && flipped) return { x: 41, y: 128, scale: 1.4, rotate: 6, rotateY: 180, opacity: 1, zIndex: 20 }; // face up: bottom-right and big, a little off the right edge, its left edge over part of the small deck (not all of it)
+  if (i < step) return { x: 480, y: L.up[1], scale: L.up[2], rotate: 20, rotateY: 180, opacity: 0, zIndex: 0 }; // seen: off to the right
+  if (i === step && flipped && step === n - 1) return { x: L.end[0], y: L.end[1], scale: L.end[2], rotate: 0, rotateY: 180, opacity: 1, zIndex: 20 }; // the last card: no deck is left beside it, so it sits whole and straight
+  if (i === step && flipped && vary && L.up[3]) { const [x, y, scale, rotate] = LANDINGS[step % LANDINGS.length]; return { x: x - 41 + L.up[0], y: y - 128 + L.up[1], scale: scale - 1.4 + L.up[2], rotate, rotateY: 180, opacity: 1, zIndex: 20 }; } // the landings are written for the corner layout; other leaning layouts shift them. A straight layout does not vary.
+  if (i === step && flipped) return { x: L.up[0], y: L.up[1], scale: L.up[2], rotate: L.up[3], rotateY: 180, opacity: 1, zIndex: 20 }; // face up. In the corner layout: bottom-right and big, a little off the right edge, its left edge over part of the small deck (not all of it)
   const k = i - step; // place in the deck, 0 on top
-  if (step === 0 && !flipped) return { x: k * 1.5, y: DECK_DY - k * 1.5, scale: 1, rotate: k ? MESS[k][2] * 0.6 : 0, rotateY: 0, opacity: 1, zIndex: N - k }; // just out of the pack: they come forward to a full-size stack in the middle, the top card straight and the rest a little loose
+  if (step === 0 && !flipped) return { x: k * 1.5, y: DECK_DY - k * 1.5, scale: 1, rotate: k ? MESS[k % MESS.length][2] * 0.6 : 0, rotateY: 0, opacity: 1, zIndex: n - k }; // just out of the pack: they come forward to a full-size stack in the middle, the top card straight and the rest a little loose
   // The rest of the deck while you flip: small, bottom-left. His call, 7 Dec ("the rest of the cards on the bottom left were a much
   // better placement. This in the center is very weird"), after seeing the full-size stack kept behind the face-up card. The cost is a
   // longer trip for each next card as it turns; if that swoop reads badly, tune the flip (start the turn later), not this position.
-  return { x: -150 + k * 1.2, y: 290 - k * 1.2, scale: 0.36, rotate: -4, rotateY: 0, opacity: 1, zIndex: N - k };
+  return { x: L.deck[0] + k * 1.2, y: (L.deck[1] ?? h / 2 - foot - 70) - k * 1.2, scale: 0.36, rotate: -4, rotateY: 0, opacity: 1, zIndex: n - k };
 }
 // Leaving the pack. The cards never travel up the screen: they peek out of the mouth, the
 // pack drops away below them, and they come forward where they are (phase 'open'). While in
@@ -159,7 +134,7 @@ export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary
 // end a hair higher, so the stack has edges.
 const FIT = 0.68; // a card's size while it is in the pack: narrower than the pack's waist, so nothing shows past its sides
 const IN_PACK = { x: 0, y: PACK_DY - 38, scale: FIT, rotate: 0, opacity: 1 }; // top edge just under the cut
-const emerge = (i) => ({ x: 0, y: PACK_DY - 130 - i * 1.5, scale: FIT, rotate: 0, rotateY: 0, opacity: 1, zIndex: N - i }); // risen out of the mouth: about two fifths of the card showing
+const emerge = (i, n) => ({ x: 0, y: PACK_DY - 130 - i * 1.5, scale: FIT, rotate: 0, rotateY: 0, opacity: 1, zIndex: n - i }); // risen out of the mouth: about two fifths of the card showing
 const SLOW = (import.meta.env.DEV && Number(new URLSearchParams(window.location.search).get('slow'))) || 1; // ?slow=6 plays the opening six times slower, to review it
 const MOVE = { type: 'spring', stiffness: 170 / SLOW ** 2, damping: 20 / SLOW }; // a little overshoot, so cards land rather than stop
 const PULL = () => ({ y: { duration: 0.85 * SLOW, ease: [0.45, 0, 0.2, 1], delay: 0.15 * SLOW }, default: { duration: 0.2 } }); // the stack glides up as one, easing in and out
@@ -321,7 +296,7 @@ const PRINT = { position: 'absolute', margin: 0, fontFamily: FONT, fontWeight: 4
 // it tilts it that way (onLean) so the foil catches the light; it settles back when let go.
 // flip: how this card turns over. spin 1 or -1 (which way round), and the spring it turns on.
 // foil: draw this card's holo and glare. Blend layers cost a lot on a phone, so only the cards that can be seen turning get them.
-function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPick, loose, onLean, flip = FLIP, foil, iris }) {
+function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPick, loose, onLean, flip = FLIP, foil, iris, words }) {
   const { zIndex, rotateY, opacity = 1, ...place } = pose;
   // The card's fade is put on its two faces, not on the card: the card keeps its 3D (preserve-3d) for the turn, and iPhone
   // Safari does not apply opacity to a preserve-3d element's turned children. (On the phone the other cards stayed at full
@@ -362,7 +337,7 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
   const art = { ...fill, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `50% ${set.tall ? card.at : 50}%` };
   const side = { ...fill, borderRadius: 16, overflow: 'hidden', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
   return (
-    <motion.div data-haptic="off" initial={IN_PACK} animate={place} transition={move} onTap={onPick} onPan={loose ? (e, info) => onLean(info.offset.x, info.offset.y) : undefined} onPanEnd={loose ? () => onLean(0, 0) : undefined} role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} aria-label={onPick ? card.move || card.name : undefined} onKeyDown={onPick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } } : undefined} style={{ position: 'absolute', left: '50%', top: '50%', width: CARD_W, height: CARD_H, marginLeft: -CARD_W / 2, marginTop: -CARD_H / 2, zIndex, transformStyle: 'preserve-3d', pointerEvents: onPick || loose ? 'auto' : undefined, cursor: loose ? 'grab' : onPick ? 'pointer' : undefined, touchAction: loose ? 'none' : undefined, outline: 'none' }}>
+    <motion.div data-haptic="off" initial={IN_PACK} animate={place} transition={move} onTap={onPick} onPan={loose ? (e, info) => onLean(info.offset.x, info.offset.y) : undefined} onPanEnd={loose ? () => onLean(0, 0) : undefined} role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} aria-label={onPick ? card.name : undefined} onKeyDown={onPick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } } : undefined} style={{ position: 'absolute', left: '50%', top: '50%', width: CARD_W, height: CARD_H, marginLeft: -CARD_W / 2, marginTop: -CARD_H / 2, zIndex, transformStyle: 'preserve-3d', pointerEvents: onPick || loose ? 'auto' : undefined, cursor: loose ? 'grab' : onPick ? 'pointer' : undefined, touchAction: loose ? 'none' : undefined, outline: 'none' }}>
       <motion.div style={{ ...fill, rotateY: rotY, rotateX: rotX, transformStyle: 'preserve-3d', willChange: 'transform' }}>
         <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, background: MAGENTA, boxShadow: 'var(--pk-shadow)' }}>
           <img src={back} alt="" draggable={false} style={{ ...fill, width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -377,11 +352,20 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
           {foil && <motion.div key={iris ? 'film' : 'holo'} style={iris ? { ...IRIS, opacity: irisUp, backgroundPosition: irisAt } : { ...HOLO, opacity: holoUp, backgroundPosition: holoAt }} />}
           {foil && <motion.div key={iris ? 'light' : 'sheen'} style={iris ? { ...IRIS_LIGHT, backgroundPosition: irisBack } : { ...SHEEN, opacity: sheenUp, backgroundPosition: holoAt }} />}
           {foil && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glareFace }} />}
+          {/* the 'Words in card' layout: the line and its stat are printed on the card, over a soft dark foot so they read on any
+              art. Sized to land on DLS sizes once the card is shown at 1.5: Header/H2 24/32 and 14/20. Shown only while the card
+              is the big one; on the small cards of the collection they fade out. */}
+          {words && (
+            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '56px 16px 36px', background: 'linear-gradient(to top, rgba(10,4,24,0.8) 0%, rgba(10,4,24,0.55) 55%, rgba(10,4,24,0) 100%)', opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }}>
+              <p style={{ margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 16, lineHeight: '21.33px', letterSpacing: '0.32px', color: WHITE }}>{words.lead}</p>
+              <p style={{ margin: '4px 0 0', fontFamily: FONT, fontWeight: 400, fontSize: 9.33, lineHeight: '13.33px', letterSpacing: '0.19px', color: 'rgba(255,255,255,0.82)' }}>{words.sub}</p>
+            </div>
+          )}
           <div style={{ ...fill, borderRadius: 16, boxShadow: 'inset 0 0 0 5px rgba(255,255,255,0.28), inset 0 0 0 6px rgba(0,0,0,0.25)' }} />
           {/* the small print along the bottom: the year on the left, slice on the right. Nothing top-right: that corner runs off the screen. */}
           <span style={{ ...PRINT, bottom: 16, left: 16 }}>2026</span>
           {/* the card's name, top-left: the one thing it says, plainly. No box, no number. (His note, 7 Dec: "the name of the card should be on the top left, and 2026 can go on the bottom left".) */}
-          <span style={{ position: 'absolute', left: 16, top: 12, margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px', color: WHITE, textShadow: '0 1px 3px rgba(0,0,0,0.45)' }}>{card.move || card.name}</span>
+          <span style={{ position: 'absolute', left: 16, top: 12, margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px', color: WHITE, textShadow: '0 1px 3px rgba(0,0,0,0.45)' }}>{card.name}</span>
           <span style={{ ...PRINT, bottom: 16, right: 16, textTransform: 'none' }}>slice</span>
         </motion.div>
       </motion.div>
@@ -464,11 +448,13 @@ function Pack({ art, calm, tear, dir, off, cut, tilt }) {
   // a spring that follows the hand without bouncing. (Full lean on the cards' quick spring was "very sensitive"; a third of
   // it on a slow spring could not be seen at all: "the pack should also tilt with gyro".) While the phone is reporting its
   // tilt the pack's own sway drops to a third, so the two are not fighting.
-  const soft = { stiffness: 80, damping: 15 };
-  const leanY = useSpring(useTransform(tilt.y, (v) => v * 0.7), soft); const leanX = useSpring(useTransform(tilt.x, (v) => v * 0.7), soft);
+  // No second spring here: tilt is already on one, and a spring following a spring ran about a quarter of a second behind the
+  // hand (his note, 7 Dec: "it's not smooth. I feel like it's lagging a bit"). Forward and back is doubled for the pack, up to
+  // 16 degrees: at 0.7 a 20 degree tip of the phone was under 4 degrees on screen ("Right/left is still visible, but top/bottom is not").
+  const leanY = useTransform(tilt.y, (v) => v * 0.7); const leanX = useTransform(tilt.x, (v) => Math.max(-16, Math.min(16, v * 2)));
   // More than a turn (his note: "the tilt on the pack with gyro can be a little more elaborate"): the pack slides a little the
   // way it leans, its shadow goes the other way, and the print rides a touch further than the foil under it, so it has depth.
-  const slideX = useTransform(leanY, (v) => v * 0.5); const slideY = useTransform(leanX, (v) => -v * 0.5);
+  const slideX = useTransform(leanY, (v) => v * 0.5); const slideY = useTransform(leanX, (v) => -v * 0.6);
   const shadowX = useTransform(leanY, (v) => -v * 1.2);
   const printX = useTransform(leanY, (v) => v * 0.35); const printY = useTransform(leanX, (v) => -v * 0.35);
   const turnY = useTransform([sway, leanY], ([a, b]) => a + b);
@@ -600,11 +586,15 @@ export default function PackGame({ onClose }) {
   const tear = useMotionValue(0);
   const rawX = useMotionValue(0); const rawY = useMotionValue(0);
   const gyro = useRef(false); // the phone is reporting its tilt: then the phone turns the card, and the idle turn stands down
-  const tilt = { x: useSpring(rawX, { stiffness: 220, damping: 18 }), y: useSpring(rawY, { stiffness: 220, damping: 18 }), live: gyro };
+  const follow = { stiffness: 480, damping: 35 }; // quicker than the old 220/18 and nearly without bounce: it keeps up with the phone and does not wobble after it
+  const tilt = { x: useSpring(rawX, follow), y: useSpring(rawY, follow), live: gyro };
   useEffect(() => { loadPack().then(setArt, () => setArt(PACK_ART)); }, []);
   const [back, setBack] = useState(null); // the card back with the generated word painted out; cards wait for it, like the pack waits for its art
   useEffect(() => { loadBack().then(setBack, () => setBack(BACK_ART)); }, []);
   const [backKind, setBackKind] = useState(() => loadSettings().back); // which back the cards wear
+  const [layout, setLayout] = useState(() => loadSettings().layout); // where the card and its words sit: one of LAYOUT
+  const [who, setWho] = useState(() => loadSettings().user); // whose year it is: one of USERS
+  const hand = useMemo(() => deal(USERS[who] || USERS.heavy), [who]); const N = hand.length; // this user's pack: 3 to 8 cards
   const backArtNow = BACKS[backKind] || back || BACK_ART;
   useEffect(() => { new Image().src = backArtNow; }, [backArtNow]); // fetched before the cards come out
   const [cards, setCards] = useState(() => loadSettings().cards); // which set of card faces
@@ -615,10 +605,10 @@ export default function PackGame({ onClose }) {
   const [freeCut, setFreeCut] = useState(() => loadSettings().cut !== 'straight'); // does the pack tear along the finger's own path, or straight across under the crimp
   const cutNow = useRef(noCut()); const [cut, setCut] = useState(cutNow.current); // the finger's cut so far: handlers write cutNow, paint() shows it
   const paint = () => { const c = cutNow.current; setCut({ line: [...c.line], gone: [...c.gone], chips: c.chips }); };
-  useEffect(() => subscribeSettings((v) => { setCards(v.cards); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress !== 'off'); setBackKind(v.back); }), []);
+  useEffect(() => subscribeSettings((v) => { setCards(v.cards); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress !== 'off'); setBackKind(v.back); setLayout(v.layout); setWho(v.user); }), []);
   const set = CARD_SETS[cards] || CARD_SETS.app;
   // fetch and decode this set's faces while the pack is still sealed, so no card waits on its image mid-flip
-  useEffect(() => { CARDS.forEach((c) => { const im = new Image(); im.src = `${set.dir}/${c.id}.jpg`; im.decode?.().catch(() => {}); }); }, [set.dir]);
+  useEffect(() => { hand.forEach((c) => { const im = new Image(); im.src = `${set.dir}/${c.id}.jpg`; im.decode?.().catch(() => {}); }); }, [set.dir, hand]);
   // The screen follows the app's theme (white in light, near-black in dark). While a card is face
   // up in a set with stage colours, the whole screen takes that colour: then text and icons go
   // white (class pk-on) and the app is asked for light status-bar icons (App.jsx listens).
@@ -631,8 +621,9 @@ export default function PackGame({ onClose }) {
   const sealed = phase === 'sealed'; const open = phase === 'open';
   const done = open && step === N; const last = step === N - 1;
   const fresh = open && step === 0 && !flipped; // the cards have just come out
-  const shown = open && !done && flipped ? CARDS[step] : null; // the card whose line is on screen
-  const picked = done && focus != null ? CARDS[focus] : null; // the card picked out of the collection: then it is the only thing on screen
+  const shown = open && !done && flipped ? hand[step] || null : null; // the card whose line is on screen
+  const upAt = poseOf(step, step, true, high, null, null, false, foot, layout, N); // where the face-up card sits in this layout: the tap hint goes there
+  const picked = done && focus != null ? hand[focus] || null : null; // the card picked out of the collection: then it is the only thing on screen
   const pick = (i) => { tick(BUZZ.pick); setLastFocus(i); setFocus(i); };
   const idle = useRef(false); // a card is picked and no thumb is on it: it turns by itself
   const held = useRef(false); // a thumb is on the picked card
@@ -685,13 +676,15 @@ export default function PackGame({ onClose }) {
   const share = async () => {
     tick();
     const one = shown || picked; // a single card is up: share that card
-    const line = one ? `${one.say(YEAR[one.id])} ${one.data(YEAR[one.id])}. My 2026 on slice.` : `My 2026 on slice: ${YEAR.busy.payments} payments, a ${YEAR.streak.days}-day streak and ${YEAR.interest.amount} in interest.`;
+    const line = one ? `${one.say} ${one.data}. My 2026 on slice.` : `My 2026 on slice: ${hand.slice(0, 3).map((c) => c.award).join(', ')}.`;
     try {
       if (navigator.share) await navigator.share({ text: line });
       else { await navigator.clipboard.writeText(line); setCopied(true); setTimeout(() => setCopied(false), 1600); }
     } catch { /* the share sheet was closed */ }
   };
   const again = () => { tear.set(0); setDir(0); cutNow.current = noCut(); paint(); setPhase('sealed'); setStep(0); setFlipped(false); setFocus(null); setLastFocus(null); };
+  const whoWas = useRef(who); // another user's pack: start again from the sealed pack
+  useEffect(() => { if (whoWas.current !== who) { whoWas.current = who; again(); } }, [who]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cutDone = Math.min(SPAN * 0.85, 190); const cutEnough = Math.min(SPAN * 0.5, 110); // the straight cut: it finishes itself at 85%, and letting go past half finishes it too
   // The finger's cut. settle: what has come away, comes away (a piece falls; a cut from side to side opens the pack).
@@ -780,8 +773,10 @@ export default function PackGame({ onClose }) {
       if (Math.abs(pulled) >= cutEnough) detach(Math.sign(pulled)); // far enough: it finishes tearing
       else { if (Math.abs(pulled) > 8) tick(BUZZ.shut); setNudge(true); animate(tear, 0, { type: 'spring', stiffness: 400, damping: 28 }).then(() => setDir(0)); } // not far enough: it closes again, and the hint comes up
     } else if (open && !done && !moved) {
-      // the left side of the screen, above the small deck, goes back a card, the way stories do; anywhere else goes on
-      const back = (step > 0 || flipped) && from[0] < stage.current.offsetWidth * 0.3 && from[1] < stage.current.offsetHeight / 2 + 220;
+      // the left side of the screen goes back a card, the way stories do; anywhere else, and the small deck itself, goes on
+      const dk = poseOf(step + 1, step, true, high, null, null, false, foot, layout, N); // where the small deck is
+      const onDeck = !last && Math.abs(from[0] - stage.current.offsetWidth / 2 - dk.x) < 60 && Math.abs(from[1] - stage.current.offsetHeight / 2 - dk.y) < 75;
+      const back = (step > 0 || flipped) && from[0] < stage.current.offsetWidth * 0.3 && !onDeck;
       act(back ? prev : next);
     }
   };
@@ -832,10 +827,11 @@ export default function PackGame({ onClose }) {
           for a card that crosses over from the deck) and is fully there just after the card lands (about 0.55s and 0.7s). */}
       <AnimatePresence>
         <motion.div key={sealed ? 'sealed' : shown ? shown.id : picked ? 'picked' : done ? 'done' : 'deck'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={{ ...GENTLE, delay: calm ? 0 : (shown ? (step > 0 ? 0.3 : 0.12) : done && lastFocus == null ? 0.3 : 0) * SLOW }}
-          style={{ position: 'absolute', pointerEvents: 'none', top: 'calc(var(--status-reserve, 54px) + 80px)', left: 24, right: 24 }}>
-          {sealed && <><h1 style={H2}>Your 2026 is in here</h1><p style={BODY}>{N} cards, all about you. Slash the top to open.</p></>}
+          style={{ position: 'absolute', pointerEvents: 'none', left: 24, right: 24, textAlign: layout === 'centre' ? 'center' : undefined, ...(layout === 'below' && shown ? { bottom: 'max(32px, calc(env(safe-area-inset-bottom, 0px) + 8px))' } : { top: 'calc(var(--status-reserve, 54px) + 80px)' }) }}>
+          {/* the first screen says what to do, not what this is (his note, 8 Dec: "more oriented with what I have to do on this page.. we don't have to be heavy on the upfront slice wrapped") */}
+          {sealed && <><h1 style={H2}>Slash the pack to open it</h1><p style={BODY}>{N} cards from your 2026 are inside.</p></>}
           {/* two versions (debug panel, Card pack: text): the quirk leads with the stat under it, or the stat leads and the quirk sits under it */}
-          {shown && <><h1 style={H1}>{(statFirst ? shown.data : shown.say)(YEAR[shown.id])}</h1><p style={BODY}>{(statFirst ? shown.say : shown.data)(YEAR[shown.id])}</p></>}
+          {shown && layout !== 'inside' && <><h1 style={H1}>{statFirst ? shown.data : shown.say}</h1><p style={BODY}>{statFirst ? shown.say : shown.data}</p></>}
           {done && !picked && <><h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{N} cards, all yours. Tap one for a closer look.</p></>}
         </motion.div>
       </AnimatePresence>
@@ -843,8 +839,8 @@ export default function PackGame({ onClose }) {
       {/* the cards: they are pulled up out of the open pack, then fan out */}
       {!sealed && (
         <div style={{ ...fill, perspective: 1100, pointerEvents: 'none' }}>
-          {CARDS.map((card, i) => {
-            const pose = open ? poseOf(i, step, flipped, high, focus, lastFocus, vary, foot) : emerge(i);
+          {hand.map((card, i) => {
+            const pose = open ? poseOf(i, step, flipped, high, focus, lastFocus, vary, foot, layout, N) : emerge(i, N);
             // Forming the collection: the cards fly in together, visible the whole way, each a beat after the last. (A version that
             // kept them hidden until they had spread out, to avoid any crossing, made them pop in near their places and read as a glitch.
             // A little crossing on the way is fine.) Out of the pack the whole stack comes forward as one: no card leads.
@@ -858,7 +854,7 @@ export default function PackGame({ onClose }) {
             // the turn sits inside it rather than before or after it.
             const across = open && i === step && flipped && step > 0;
             const move = calm ? { duration: 0 } : !open ? PULL(i) : fresh ? { duration: 0.95 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : across ? { duration: 0.7 * SLOW, ease: [0.45, 0, 0.3, 1], opacity: { duration: 0.25 * SLOW, delay: 0 } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } };
-            return <Card key={card.id} card={card} set={set} back={backArtNow} pose={pose} move={move} tilt={tilt} active={(open && !done && i >= step) || focus === i} wait={across ? 180 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} foil={done ? focus === i : i === step || i === step + 1} />;
+            return <Card key={card.id} card={card} set={set} back={backArtNow} pose={pose} move={move} tilt={tilt} active={(open && !done && i >= step) || focus === i} wait={across ? 180 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} words={layout === 'inside' ? { lead: statFirst ? card.data : card.say, sub: statFirst ? card.say : card.data, on: (open && !done && i === step && flipped) || focus === i } : null} foil={done ? focus === i : i === step || i === step + 1} />;
           })}
         </div>
       )}
@@ -881,7 +877,7 @@ export default function PackGame({ onClose }) {
       {/* what to do next, shown rather than said: a fingertip slashes the pack's top, or taps. With reduced motion it is a line of text (below). */}
       <AnimatePresence>
         {!calm && nudge && sealed && !dir && <Touch key="slash" kind="slash" at={[0, -PACK_H / 2 + PACK_DY + TEAR_Y]} />}
-        {!calm && nudge && open && !done && <Touch key={fresh ? 'flip' : 'next'} kind="tap" at={fresh ? [0, 72] : last ? [0, 96] : [41, 128]} />} {/* the tap hint sits on the middle of the card in play, not out on the small deck */}
+        {!calm && nudge && open && !done && <Touch key={fresh ? 'flip' : 'next'} kind="tap" at={fresh ? [0, 72] : [upAt.x, upAt.y]} />} {/* the tap hint sits on the middle of the card in play, not out on the small deck */}
       </AnimatePresence>
 
       {/* under a picked card, with room to breathe: two small lines saying what it was earned for */}
@@ -889,7 +885,7 @@ export default function PackGame({ onClose }) {
         {picked && (
           <motion.div key={picked.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={{ ...GENTLE, delay: calm ? 0 : 0.25 * SLOW }} style={{ position: 'absolute', left: 24, right: 24, top: 'calc(50% + 270px)', textAlign: 'center', pointerEvents: 'none' }}>
             <p style={{ ...text(14, 20, 400, 'var(--text-secondary)'), letterSpacing: '0.28px' }}>You earned this one for</p>
-            <p style={{ ...text(16, 24, 500, 'var(--text-primary)'), letterSpacing: '0.32px', marginTop: 2 }}>{picked.award(YEAR[picked.id])}</p>
+            <p style={{ ...text(16, 24, 500, 'var(--text-primary)'), letterSpacing: '0.32px', marginTop: 2 }}>{picked.award}</p>
           </motion.div>
         )}
       </AnimatePresence>

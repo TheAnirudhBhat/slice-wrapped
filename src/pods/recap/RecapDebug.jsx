@@ -8,6 +8,8 @@ import { loadSettings, saveSettings, subscribeSettings } from './data.js';
 // an option with no games listed always shows.
 const OPTIONS = [
   ['Recap: game', 'game', [['pack', 'Card pack'], ['town', 'Town'], ['quiz', 'Quiz']]],
+  ['Card pack: user', 'user', [['heavy', 'Power user'], ['regular', 'Regular'], ['light', 'Light']], ['pack']],
+  ['Card pack: layout', 'layout', [['corner', 'Words on top'], ['below', 'Words below'], ['centre', 'Centred'], ['inside', 'Words in card']], ['pack']],
   ['Card pack: text', 'lead', [['quirk', 'Quirk first'], ['stat', 'Stat first']], ['pack']],
   ['Card pack: cut', 'cut', [['finger', 'Follows your finger'], ['straight', 'Straight']], ['pack']],
   ['Card pack: pagination', 'progress', [['dots', 'On'], ['off', 'Off']], ['pack']],
