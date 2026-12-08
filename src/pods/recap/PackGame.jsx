@@ -65,13 +65,19 @@ const PACK_W = 330; const PACK_H = 440; // the pack image's box; the pack itself
 // The pack's art (debug panel, Card pack: pack). Every one is drawn into the same place, so nothing else changes with the art:
 // the pack fills x 61 to 269 and y 20 to 420 of the box. box: the pack's edges in the image, px. plain: stretches of bare
 // foil, px down the image, that are squeezed so a tall slim pack comes out the shape of a card booster without squashing
-// the art printed on it. print: where the wordmark block starts, px down the box. small: a smaller print, where the bare foil is short.
+// the art printed on it. print: where the wordmark block starts, px down the box (none: the art carries its own lettering).
+// small: a smaller print, where the bare foil is short. paint: the image model's lettering has to be painted out first.
 // gem and fan were generated in Figma on 8 Dec with no lettering, after feedback that the first pack "looks like a chocolate
 // pack": flat foil, straight sealed bands and cards on the front, not a pillowy wrapper with a mascot.
 const PACKS = {
   // the first one, and the default: a glossy holo pouch with the S guy on it. Used as it is, its lettering painted out. His
   // verdict on the two below, 8 Dec: "the old pack was better.. this new ones seems pretty bland".
-  sguy: { src: '/recap/cards/pack-mid.jpg', print: 308 },
+  sguy: { src: '/recap/cards/pack-mid.jpg', print: 308, paint: true },
+  // His own pack art, from the wrapped Figma file, 8 Dec. Both carry their own lettering and are used exactly as they are:
+  // nothing painted out, no print set over them. lockup (node 109:3494, "use this for the card pack") is the default: violet
+  // foil with a big slice wrapped 2026 lockup and no mascot. wrapped (node 109:3493) has the S guy over a smaller lockup.
+  lockup: { src: '/recap/cards/pack-wrapped-2026.jpg' },
+  wrapped: { src: '/recap/cards/pack-wrapped.jpg' },
   gem: { src: '/recap/cards/pack-gem.jpg', box: [240, 83, 719, 1195], plain: [[150, 225], [775, 1090]], print: 306, small: true },
   fan: { src: '/recap/cards/pack-fan.jpg', box: [226, 39, 733, 1240], plain: [[135, 300], [800, 1125]], print: 303, small: true },
 };
@@ -111,16 +117,26 @@ const LAYOUT = {
   // words", "all cards come in the center.. maybe very slightly tilted".
   below: { up: [0, -30, 1.25, 2], deck: [-150, 130], end: [0, -30, 1.25], still: true },
   centre: { up: [0, 100, 1.3, 0], deck: [-150, 290], end: [0, 100, 1.3] }, // the card in the middle, the words centred over it
-  inside: { up: [0, 30, 1.5, 0], deck: [-140, null], end: [0, 30, 1.5] }, // one big card that carries its own words
+  // Words in card, after his Figma frame (8 Dec, wrapped file node 109:4004): one big card that carries its own words. fit: the
+  // card is the screen's width less 24px each side and starts 32px under the app bar; the rest of the deck is a small fan
+  // row of the cards still to come (tray, in poseOf), in the middle of the room under it. Worked out in poseOf, because it depends on the screen.
+  inside: { fit: true, still: true },
 };
+
 
 // h: the screen's height, px. The collection is laid out inside the room it leaves.
 // focus: on the collection, the card brought to the middle (the others step back).
 // top: the card last picked. It keeps the highest place while it travels back, so it never passes under another card.
 // vary: each open card lands a little differently from the last (debug panel: Card pack: open card).
-// layout: one of LAYOUT. n: how many cards this user's pack has.
-export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32, layout = 'corner', n = 8) {
+// layout: one of LAYOUT. n: how many cards this user's pack has. wide: the screen's width, px. under: where the app bar ends, px down the screen.
+export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32, layout = 'corner', n = 8, wide = 402, under = 118) {
   const L = LAYOUT[layout] || LAYOUT.corner;
+  let up = L.up; let end = L.end; let deckY = L.deck ? L.deck[1] ?? h / 2 - foot - 70 : 0;
+  if (L.fit) { // the card starts 32 under the app bar. Its size also gives way on a short screen, to leave 110px for the fan
+    const from = under + 32; const size = Math.min((wide - 48) / CARD_W, (h - foot - from - 110) / CARD_H); const y = from + (CARD_H * size) / 2 - h / 2;
+    up = [0, y, size, 0]; deckY = (from + CARD_H * size + h - foot) / 2 - h / 2;
+    end = [0, (under + h - foot) / 2 - h / 2, size]; // the last card has no row under it, so it sits in the middle of the room under the app bar (his note, 8 Dec: "the last card can be centered.. as there is no deck at the bottom")
+  }
   if (step === n && focus === i) return { x: 0, y: -16, scale: 1.4, rotate: 0, rotateY: 180, opacity: 1, zIndex: 40 }; // picked out of the collection, alone: it and its two lines sit centred in the room under the app bar, so a little below the screen's own middle
   if (step === n) { // the collection: rows of three, centred in the room between the heading and the buttons
     const roof = -h / 2 + 230; const bottom = h / 2 - (foot + BUTTONS + 32); // from 24 under the heading block (it ends 206 down) to 32 above the two buttons, wherever the phone's inset has put them
@@ -133,16 +149,31 @@ export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary
     const [dx, dy, lean] = MESS[slot % MESS.length]; // laid down by hand: still in order, never square
     return { x: (col - (inRow - 1) / 2) * (CARD_W * size + 23) + dx / 2, y: (roof + bottom) / 2 + (row - (rows - 1) / 2) * pitch + dy / 2, scale: size, rotate: lean / 2, rotateY: 180, opacity: focus == null ? 1 : 0, zIndex: i === top ? 39 : i };
   }
-  if (i < step) return { x: 480, y: L.up[1], scale: L.up[2], rotate: 20, rotateY: 180, opacity: 0, zIndex: 0 }; // seen: off to the right
-  if (i === step && flipped && step === n - 1) return { x: L.end[0], y: L.end[1], scale: L.end[2], rotate: 0, rotateY: 180, opacity: 1, zIndex: 20 }; // the last card: no deck is left beside it, so it sits whole and straight
-  if (i === step && flipped && vary && L.up[3] && !L.still) { const [x, y, scale, rotate] = LANDINGS[step % LANDINGS.length]; return { x: x - 41 + L.up[0], y: y - 128 + L.up[1], scale: scale - 1.4 + L.up[2], rotate, rotateY: 180, opacity: 1, zIndex: 20 }; } // the landings are written for the corner layout; other leaning layouts shift them. A straight layout does not vary.
-  if (i === step && flipped) return { x: L.up[0], y: L.up[1], scale: L.up[2], rotate: L.still && step % 2 ? -L.up[3] : L.up[3], rotateY: 180, opacity: 1, zIndex: 20 }; // face up. In the corner layout: bottom-right and big, a little off the right edge, its left edge over part of the small deck (not all of it)
+  // The row under a fitted card: every card still to come, face down, the next one on the left and on top. A card that has been
+  // turned leaves the screen like in the other layouts and they all come back at the end, so the row shrinks as you go: it is
+  // also the pagination. The cards are squashed and skewed a little against their lean, so they read as cards lying down,
+  // seen from above. His notes on the build, 8 Dec: "we should be showcasing all the cards at the bottom", "the cards at the
+  // bottom is the pagination", then "let's not put back the cards in the bottom after opening.. remove them from the screen
+  // and get them all back at the end".
+  const tray = () => {
+    const left = n - step - 1; const gap = Math.min(30, (wide - 48 - CARD_W * 0.36) / Math.max(1, left - 1)); const at = i - step - 1 - (left - 1) / 2; // its place: 0 is the middle
+    return { x: at * gap, y: deckY + Math.abs(at) * 1.2, scale: 0.36, scaleY: 0.66, skewX: -at * 3.9, rotate: at * 3, rotateY: 0, opacity: 1, zIndex: n - i };
+  };
+  if (i < step) return { x: 480, y: up[1], scale: up[2], rotate: 20, rotateY: 180, opacity: 0, zIndex: 0 }; // seen: off to the right
+  if (i === step && flipped && step === n - 1) return { x: end[0], y: end[1], scale: end[2], rotate: 0, rotateY: 180, opacity: 1, zIndex: 20 }; // the last card: no deck is left beside it, so it sits whole and straight
+  if (i === step && flipped && vary && up[3] && !L.still) { const [x, y, scale, rotate] = LANDINGS[step % LANDINGS.length]; return { x: x - 41 + up[0], y: y - 128 + up[1], scale: scale - 1.4 + up[2], rotate, rotateY: 180, opacity: 1, zIndex: 20 }; } // the landings are written for the corner layout; other leaning layouts shift them. A straight layout does not vary.
+  if (i === step && flipped) return { x: up[0], y: up[1], scale: up[2], rotate: L.still && step % 2 ? -up[3] : up[3], rotateY: 180, opacity: 1, zIndex: 20 }; // face up. In the corner layout: bottom-right and big, a little off the right edge, its left edge over part of the small deck (not all of it)
   const k = i - step; // place in the deck, 0 on top
-  if (step === 0 && !flipped) return { x: k * 1.5, y: DECK_DY - k * 1.5, scale: 1, rotate: k ? MESS[k % MESS.length][2] * 0.6 : 0, rotateY: 0, opacity: 1, zIndex: n - k }; // just out of the pack: they come forward to a full-size stack in the middle, the top card straight and the rest a little loose
+  if (step === 0 && !flipped && !L.fit) return { x: k * 1.5, y: DECK_DY - k * 1.5, scale: 1, rotate: k ? MESS[k % MESS.length][2] * 0.6 : 0, rotateY: 0, opacity: 1, zIndex: n - k }; // just out of the pack: they come forward to a full-size stack in the middle, the top card straight and the rest a little loose
   // The rest of the deck while you flip: small, bottom-left. His call, 7 Dec ("the rest of the cards on the bottom left were a much
   // better placement. This in the center is very weird"), after seeing the full-size stack kept behind the face-up card. The cost is a
   // longer trip for each next card as it turns; if that swoop reads badly, tune the flip (start the turn later), not this position.
-  return { x: L.deck[0] + k * 1.2, y: (L.deck[1] ?? h / 2 - foot - 70) - k * 1.2, scale: 0.36, rotate: -4, rotateY: 0, opacity: 1, zIndex: n - k };
+  // A fitted layout has no full-size stack. Out of the pack the top card comes forward to its place, still face down, and the
+  // rest slide out from under it into the row; the first tap then turns the top card where it is, with nothing moving
+  // under it. (They used to stay a stack until that tap, so the whole set shrank, skewed and went down while the top card
+  // turned over it. His note, 8 Dec: "the way the cards skew and go down is not clean.. the card is flipping over it".)
+  if (L.fit) return k ? tray() : { x: up[0], y: up[1], scale: up[2], rotate: 0, rotateY: 0, opacity: 1, zIndex: 20 };
+  return { x: L.deck[0] + k * 1.2, y: deckY - k * 1.2, scale: 0.36, rotate: -4, rotateY: 0, opacity: 1, zIndex: n - k };
 }
 // Leaving the pack. The cards never travel up the screen: they peek out of the mouth, the
 // pack drops away below them, and they come forward where they are (phase 'open'). While in
@@ -199,7 +230,7 @@ if (import.meta.env.DEV) { // the check: nothing at the start, the right way for
 
 const packArt = {};
 function loadPack(kind) {
-  const art = PACKS[kind] || PACKS.sguy;
+  const art = PACKS[kind] || PACKS.lockup;
   packArt[art.src] ||= new Promise((ok, fail) => {
     const img = new Image();
     img.onload = () => {
@@ -215,7 +246,7 @@ function loadPack(kind) {
         for (let i = 0; i < cuts.length - 1; i++) { const h = (cuts[i + 1] - cuts[i]) * k * (i % 2 ? squeeze : 1); ctx.drawImage(img, x0, cuts[i], x1 - x0, cuts[i + 1] - cuts[i], X0, y, wide, h + 1); y += h; }
       }
       const d = ctx.getImageData(0, 0, W, H); const p = d.data;
-      if (!art.box) {
+      if (art.paint) {
       // The image model drew its own lettering on the foil ("slice wrapped", "2026 · 8 cards"), in a face that is not slice's.
       // It is painted out here: the patch is refilled from the foil along all four of its edges (a Coons patch: each pixel is
       // the blend of the edge above, below, left and right of it), so no edge of the patch shows. The real wordmark is set
@@ -323,8 +354,32 @@ const PRINT = { position: 'absolute', margin: 0, fontFamily: FONT, fontWeight: 4
 // it tilts it that way (onLean) so the foil catches the light; it settles back when let go.
 // flip: how this card turns over. spin 1 or -1 (which way round), and the spring it turns on.
 // foil: draw this card's holo and glare. Blend layers cost a lot on a phone, so only the cards that can be seen turning get them.
+// The colour at the foot of a card's art, as "r, g, b". The 'Words in card' layout tints the card's foot with it, so the words
+// sit on the art's own colour (in his frame the coin card's foot is its own pink, #D2549B). Read once per image from a tiny
+// copy of it; bright art is held down so white type still reads.
+// ponytail: for the tall image set this is the foot of the whole image, not of the part the card shows.
+const tones = {};
+function footTone(src) {
+  tones[src] ||= new Promise((ok) => {
+    const im = new Image();
+    im.onload = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = 8; c.height = 8; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 8, 8);
+        const d = x.getImageData(0, 6, 8, 2).data; let rgb = [0, 0, 0];
+        for (let i = 0; i < d.length; i += 4) rgb = [rgb[0] + d[i], rgb[1] + d[i + 1], rgb[2] + d[i + 2]];
+        rgb = rgb.map((v) => v / (d.length / 4)); const light = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+        if (light > 0.55) rgb = rgb.map((v) => (v * 0.55) / light);
+        ok(rgb.map(Math.round).join(', '));
+      } catch { ok('26, 10, 51'); }
+    };
+    im.onerror = () => ok('26, 10, 51'); im.src = src;
+  });
+  return tones[src];
+}
+
 function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPick, loose, onLean, flip = FLIP, foil, iris, words, quip }) {
   const { zIndex, rotateY, opacity = 1, ...place } = pose;
+  const inCard = !!words; const [tone, setTone] = useState(null); // the foot tint, for the 'Words in card' layout
   // The card's fade is put on its two faces, not on the card: the card keeps its 3D (preserve-3d) for the turn, and iPhone
   // Safari does not apply opacity to a preserve-3d element's turned children. (On the phone the other cards stayed at full
   // strength behind a picked card, the bottom row showing under it.)
@@ -361,10 +416,11 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
   const backAt = useTransform([rotY, rotX], ([a, b]) => `${within(50 + a * 2.2)}% ${within(50 + b * 3)}%`);
   const backUp = useTransform([rotY, rotX], ([a, b]) => Math.min(0.5, 0.2 + (Math.abs(a) + Math.abs(b)) * 0.014));
   const face = `${set.dir}/${card.id}.jpg`; const lift = set.lift?.[card.id] || 0;
+  useEffect(() => { if (!inCard) return undefined; let on = true; footTone(face).then((t) => { if (on) setTone(t); }); return () => { on = false; }; }, [face, inCard]);
   const art = { ...fill, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `50% ${set.tall ? card.at : 50}%` };
   const side = { ...fill, borderRadius: 16, overflow: 'hidden', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
   return (
-    <motion.div data-haptic="off" initial={IN_PACK} animate={place} transition={move} onTap={onPick} onPan={loose ? (e, info) => onLean(info.offset.x, info.offset.y) : undefined} onPanEnd={loose ? () => onLean(0, 0) : undefined} role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} aria-label={onPick ? card.name : undefined} onKeyDown={onPick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } } : undefined} style={{ position: 'absolute', left: '50%', top: '50%', width: CARD_W, height: CARD_H, marginLeft: -CARD_W / 2, marginTop: -CARD_H / 2, zIndex, transformStyle: 'preserve-3d', pointerEvents: onPick || loose ? 'auto' : undefined, cursor: loose ? 'grab' : onPick ? 'pointer' : undefined, touchAction: loose ? 'none' : undefined, outline: 'none' }}>
+    <motion.div data-haptic="off" initial={IN_PACK} animate={{ scaleY: 1, skewX: 0, ...place }} transition={move} onTap={onPick} onPan={loose ? (e, info) => onLean(info.offset.x, info.offset.y) : undefined} onPanEnd={loose ? () => onLean(0, 0) : undefined} role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} aria-label={onPick ? card.name : undefined} onKeyDown={onPick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } } : undefined} style={{ position: 'absolute', left: '50%', top: '50%', width: CARD_W, height: CARD_H, marginLeft: -CARD_W / 2, marginTop: -CARD_H / 2, zIndex, transformStyle: 'preserve-3d', pointerEvents: onPick || loose ? 'auto' : undefined, cursor: loose ? 'grab' : onPick ? 'pointer' : undefined, touchAction: loose ? 'none' : undefined, outline: 'none' }}>
       <motion.div style={{ ...fill, rotateY: rotY, rotateX: rotX, transformStyle: 'preserve-3d', willChange: 'transform' }}>
         <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, background: MAGENTA, boxShadow: 'var(--pk-shadow)' }}>
           <img src={back} alt="" draggable={false} style={{ ...fill, width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -379,27 +435,25 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
           {foil && <motion.div key={iris ? 'film' : 'holo'} style={iris ? { ...IRIS, opacity: irisUp, backgroundPosition: irisAt } : { ...HOLO, opacity: holoUp, backgroundPosition: holoAt }} />}
           {foil && <motion.div key={iris ? 'light' : 'sheen'} style={iris ? { ...IRIS_LIGHT, backgroundPosition: irisBack } : { ...SHEEN, opacity: sheenUp, backgroundPosition: holoAt }} />}
           {foil && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glareFace }} />}
-          {/* the 'Words in card' layout: the line and its stat are printed on the card, over a soft dark foot so they read on any
-              art. Sized to land on DLS sizes once the card is shown at 1.5: Header/H2 24/32 and 14/20. Shown only while the card
-              is the big one; on the small cards of the collection they fade out. */}
-          {/* the 'Words below' layout: the quirky line is small print at the card's foot (14/20 once the card is shown at 1.25) */}
-          {quip && (
-            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '40px 16px 34px', background: 'linear-gradient(to top, rgba(10,4,24,0.72) 0%, rgba(10,4,24,0.4) 60%, rgba(10,4,24,0) 100%)', opacity: quip.on ? 1 : 0, transition: 'opacity 0.4s ease' }}>
-              <p style={{ margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.2, lineHeight: '16px', letterSpacing: '0.22px', color: 'rgba(255,255,255,0.92)' }}>{quip.text}</p>
-            </div>
-          )}
+          {/* the 'Words in card' layout, after his Figma frame: the foot of the card is a tint of the art's own colour, fading in from
+              63% down, and on it the line (Medium) and one small line (the stat). No other print at the foot. The sizes are his, kept
+              as shares of the card's width so they scale with it: on a 360 screen the line is 18.4/22.1, the small line 12.9/18.4
+              and the name 22.1/29.5, each 24px in from the card's border. Shown only while the card is the big one. */}
           {words && (
-            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '56px 16px 36px', background: 'linear-gradient(to top, rgba(10,4,24,0.8) 0%, rgba(10,4,24,0.55) 55%, rgba(10,4,24,0) 100%)', opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }}>
-              <p style={{ margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 16, lineHeight: '21.33px', letterSpacing: '0.32px', color: WHITE }}>{words.lead}</p>
-              <p style={{ margin: '4px 0 0', fontFamily: FONT, fontWeight: 400, fontSize: 9.33, lineHeight: '13.33px', letterSpacing: '0.19px', color: 'rgba(255,255,255,0.82)' }}>{words.sub}</p>
-            </div>
+            <>
+              <div style={{ position: 'absolute', left: 0, right: 0, top: '63.1%', bottom: 0, background: tone ? `linear-gradient(to bottom, rgba(${tone}, 0) 0%, rgb(${tone}) 39.3%)` : undefined, opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }} />
+              <div style={{ position: 'absolute', left: 23.25, right: 23.25, bottom: 23.25, display: 'flex', flexDirection: 'column', gap: 5.82, opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }}>
+                <p style={{ margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 14.54, lineHeight: '17.45px', letterSpacing: '0.29px', color: WHITE }}>{words.lead}</p>
+                <p style={{ margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 10.18, lineHeight: '14.54px', letterSpacing: '0.2px', color: 'rgba(255,255,255,0.7)' }}>{words.sub}</p>
+              </div>
+            </>
           )}
           <div style={{ ...fill, borderRadius: 16, boxShadow: 'inset 0 0 0 5px rgba(255,255,255,0.28), inset 0 0 0 6px rgba(0,0,0,0.25)' }} />
           {/* the small print at the card's foot is the person's own second fact ("Top 1% of their fans"), not "2026" and "slice"
               (his note, 8 Dec: "we don't need 2026 and slice on the bottom right.. that can be more user data") */}
-          {card.more && <span style={{ ...PRINT, bottom: 16, left: 16, right: 16 }}>{card.more}</span>}
+          {card.more && !words && <span style={{ ...PRINT, bottom: 16, left: 16, right: 16 }}>{card.more}</span>}
           {/* the card's name, top-left: the one thing it says, plainly. No box, no number. (His note, 7 Dec: "the name of the card should be on the top left, and 2026 can go on the bottom left".) */}
-          <span style={{ position: 'absolute', left: 16, top: 12, margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px', color: WHITE, textShadow: '0 1px 3px rgba(0,0,0,0.45)' }}>{card.name}</span>
+          <span style={{ position: 'absolute', margin: 0, fontFamily: FONT, fontWeight: 500, color: WHITE, textShadow: '0 1px 3px rgba(0,0,0,0.45)', ...(words ? { left: 23.25, top: 23.25, fontSize: 17.45, lineHeight: '23.27px', letterSpacing: '0.35px' } : { left: 16, top: 12, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px' }) }}>{card.name}</span>
         </motion.div>
       </motion.div>
       {onPick && <Feel />}
@@ -516,12 +570,14 @@ function Pack({ art, kind, count, calm, tear, dir, off, cut, tilt }) {
       <motion.div animate={off && !calm ? { scaleX: [1, 1.035, 1.01], scaleY: [1, 0.985, 1] } : {}} transition={{ duration: 0.8 * SLOW, times: [0, 0.35, 1] }} style={{ ...fill, x: slideX, y: slideY, rotateY: turnY, rotateX: leanX }}>
         <div style={{ ...skin, clipPath: rest }} />
         {/* the print on the foil: slice's wordmark and Rubik (DLS Header/H3), not the image model's lettering */}
+        {kind.print != null && (
         <motion.div style={{ position: 'absolute', left: 0, right: 0, top: kind.print, x: printX, y: printY, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
           <img src="/assets/splash_logo.svg" alt="slice" draggable={false} style={kind.small ? { width: 70, height: 28 } : { width: 80, height: 32 }} />
           <span style={{ ...(kind.small ? text(16, 24, 500, WHITE) : text(20, 24, 500, WHITE)), letterSpacing: kind.small ? '0.32px' : '0.4px' }}>wrapped 2026</span>
           {/* what a card pack says on its face: how many are inside */}
           <span style={{ ...PRINT, position: 'static' }}>{count} cards</span>
         </motion.div>
+        )}
         <motion.div style={{ ...GLARE, ...PACK_GLARE, ...mask, clipPath: rest, backgroundPosition: glareAt }} />
         {!cut && <motion.div style={{ position: 'absolute', top: TEAR_Y - 2, height: 4, borderRadius: 2, left: cutX, width: cutW, opacity: off ? 0 : cutOn, background: WHITE, boxShadow: `0 0 14px 4px ${WHITE}, 0 0 40px 12px ${MAGENTA}` }} />} {/* the light in a straight cut; a finger's cut has the finger's own trail on it */}
         <motion.div initial={false} animate={off ? { x: [0, d * 60, d * 150], y: [0, -40, 560], rotate: [0, d * 14, d * 50], opacity: [1, 1, 0] } : { x: 0, y: 0, rotate: 0, opacity: 1 }} transition={off ? { duration: 1.1 * SLOW, times: [0, 0.22, 1], ease: ['easeOut', 'easeIn'] } : { duration: 0 }} style={fill}>
@@ -609,8 +665,10 @@ export default function PackGame({ onClose }) {
   const [lastFocus, setLastFocus] = useState(null); // the card last picked: kept on top while it returns
   const [focus, setFocus] = useState(null); // on the collection: the card that has been tapped and brought to the middle, if any
   const [high, setHigh] = useState(874); // the stage's height: the collection is fitted to it
+  const [wide, setWide] = useState(402); // and its width: the 'Words in card' card is fitted to it
+  const head = useRef(null); const [under, setUnder] = useState(118); // the app bar, and where it ends: that card starts 32 under it
   const bar = useRef(null); const [foot, setFoot] = useState(32); // the bottom bar, and how far it sits off the bottom of the screen: 32, or more on a phone with a home indicator
-  useEffect(() => { const el = stage.current; const ro = new ResizeObserver(() => { setHigh(el.offsetHeight); setFoot(parseFloat(getComputedStyle(bar.current).bottom) || 32); }); ro.observe(el); return () => ro.disconnect(); }, []);
+  useEffect(() => { const el = stage.current; const ro = new ResizeObserver(() => { setHigh(el.offsetHeight); setWide(el.offsetWidth); setUnder(head.current?.offsetHeight || 118); setFoot(parseFloat(getComputedStyle(bar.current).bottom) || 32); }); ro.observe(el); return () => ro.disconnect(); }, []);
   const press = useRef(null);
   // The slash: the last moment of the finger's path over the sealed pack, [x, y, when] in the stage's px. It is a short tail that
   // thins to a point and is gone TAIL ms behind the finger, moving or not (his note: "It should keep disappearing as I move").
@@ -624,7 +682,7 @@ export default function PackGame({ onClose }) {
   const follow = { stiffness: 480, damping: 35 }; // quicker than the old 220/18 and nearly without bounce: it keeps up with the phone and does not wobble after it
   const tilt = { x: useSpring(rawX, follow), y: useSpring(rawY, follow), live: gyro };
   const [packKind, setPackKind] = useState(() => loadSettings().pack); // which pack art
-  const packNow = PACKS[packKind] || PACKS.sguy;
+  const packNow = PACKS[packKind] || PACKS.lockup;
   useEffect(() => { let on = true; loadPack(packKind).then((url) => on && setArt(url), () => on && setArt(packNow.src)); return () => { on = false; }; }, [packKind]); // eslint-disable-line react-hooks/exhaustive-deps
   const [back, setBack] = useState(null); // the card back with the generated word painted out; cards wait for it, like the pack waits for its art
   useEffect(() => { loadBack().then(setBack, () => setBack(BACK_ART)); }, []);
@@ -659,7 +717,7 @@ export default function PackGame({ onClose }) {
   const done = open && step === N; const last = step === N - 1;
   const fresh = open && step === 0 && !flipped; // the cards have just come out
   const shown = open && !done && flipped ? hand[step] || null : null; // the card whose line is on screen
-  const upAt = poseOf(step, step, true, high, null, null, false, foot, layout, N); // where the face-up card sits in this layout: the tap hint goes there
+  const upAt = poseOf(step, step, true, high, null, null, false, foot, layout, N, wide, under); // where the face-up card sits in this layout: the tap hint goes there
   const picked = done && focus != null ? hand[focus] || null : null; // the card picked out of the collection: then it is the only thing on screen
   const pick = (i) => { tick(BUZZ.pick); setLastFocus(i); setFocus(i); };
   const idle = useRef(false); // a card is picked and no thumb is on it: it turns by itself
@@ -811,8 +869,8 @@ export default function PackGame({ onClose }) {
       else { if (Math.abs(pulled) > 8) tick(BUZZ.shut); setNudge(true); animate(tear, 0, { type: 'spring', stiffness: 400, damping: 28 }).then(() => setDir(0)); } // not far enough: it closes again, and the hint comes up
     } else if (open && !done && !moved) {
       // the left side of the screen goes back a card, the way stories do; anywhere else, and the small deck itself, goes on
-      const dk = poseOf(step + 1, step, true, high, null, null, false, foot, layout, N); // where the small deck is
-      const onDeck = !last && Math.abs(from[0] - stage.current.offsetWidth / 2 - dk.x) < 60 && Math.abs(from[1] - stage.current.offsetHeight / 2 - dk.y) < 75;
+      const dk = poseOf(step + 1, step, true, high, null, null, false, foot, layout, N, wide, under); // where the small deck is
+      const onDeck = !last && Math.abs(from[1] - stage.current.offsetHeight / 2 - dk.y) < (layout === 'inside' ? 50 : 75) && (layout === 'inside' || Math.abs(from[0] - stage.current.offsetWidth / 2 - dk.x) < 60); // in 'Words in card' the deck is a row right across
       const back = (step > 0 || flipped) && from[0] < stage.current.offsetWidth * 0.3 && !onDeck;
       act(back ? prev : next);
     }
@@ -864,9 +922,10 @@ export default function PackGame({ onClose }) {
           for a card that crosses over from the deck) and is fully there just after the card lands (about 0.55s and 0.7s). */}
       <AnimatePresence>
         <motion.div key={sealed ? 'sealed' : shown ? shown.id : picked ? 'picked' : done ? 'done' : 'deck'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={{ ...GENTLE, delay: calm ? 0 : (shown ? (step > 0 ? 0.3 : 0.12) : done && lastFocus == null ? 0.3 : 0) * SLOW }}
-          style={{ position: 'absolute', pointerEvents: 'none', left: 24, right: 24, ...(layout === 'below' && shown ? { textAlign: 'center', top: 'calc(50% + 207px)' } : { textAlign: layout === 'centre' ? 'center' : undefined, top: 'calc(var(--status-reserve, 54px) + 80px)' }) }}> {/* in Words below, the stat hangs 26px under the card (the card ends 175 below the middle, 181 at its low corner), so one line and two lines both sit close to it; that leaves about 110px to the bottom edge (it was "too close to the bottom edge" at 32) */}
+          style={{ position: 'absolute', pointerEvents: 'none', left: 24, right: 24, ...(layout === 'below' && shown ? { textAlign: 'center', top: 'calc(50% + 207px)' } : { textAlign: layout === 'centre' || (layout === 'inside' && sealed) ? 'center' : undefined, top: `calc(var(--status-reserve, 54px) + ${layout === 'inside' && sealed ? 88 : 80}px)` }) }}> {/* in Words below, the stat hangs 26px under the card (the card ends 175 below the middle, 181 at its low corner), so one line and two lines both sit close to it; that leaves about 110px to the bottom edge (it was "too close to the bottom edge" at 32) */}
           {/* the first screen says what to do, not what this is (his note, 8 Dec: "more oriented with what I have to do on this page.. we don't have to be heavy on the upfront slice wrapped") */}
-          {sealed && <><h1 style={H2}>Slash the pack to open it</h1><p style={BODY}>{N} cards from your 2026 are inside.</p></>}
+          {/* In 'Words in card' the first screen's words are centred, 24 under the app bar, as in his Figma frame (node 112:1223); the line under the heading has no full stop there, so it has none anywhere. */}
+          {sealed && <><h1 style={H2}>Slash the pack to open it</h1><p style={BODY}>{N} cards from your 2026 are inside</p></>}
           {/* two versions (debug panel, Card pack: text): the quirk leads with the stat under it, or the stat leads and the quirk sits under it */}
           {shown && layout === 'below' && <h1 style={H1}>{shown.stat}</h1>}
           {shown && layout !== 'inside' && layout !== 'below' && <><h1 style={H1}>{statFirst ? shown.stat : shown.say}</h1><p style={BODY}>{statFirst ? shown.say : shown.stat}</p></>}
@@ -878,7 +937,7 @@ export default function PackGame({ onClose }) {
       {!sealed && (
         <div style={{ ...fill, perspective: 1100, pointerEvents: 'none' }}>
           {hand.map((card, i) => {
-            const pose = open ? poseOf(i, step, flipped, high, focus, lastFocus, vary, foot, layout, N) : emerge(i, N);
+            const pose = open ? poseOf(i, step, flipped, high, focus, lastFocus, vary, foot, layout, N, wide, under) : emerge(i, N);
             // Forming the collection: the cards fly in together, visible the whole way, each a beat after the last. (A version that
             // kept them hidden until they had spread out, to avoid any crossing, made them pop in near their places and read as a glitch.
             // A little crossing on the way is fine.) Out of the pack the whole stack comes forward as one: no card leads.
@@ -891,7 +950,8 @@ export default function PackGame({ onClose }) {
             // edge-on near the halfway point); it lands face up as the move ends (0.7s). The move starts and stops gently, so
             // the turn sits inside it rather than before or after it.
             const across = open && i === step && flipped && step > 0;
-            const move = calm ? { duration: 0 } : !open ? PULL(i) : fresh ? { duration: 0.95 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : across ? { duration: 0.7 * SLOW, ease: [0.45, 0, 0.3, 1], opacity: { duration: 0.25 * SLOW, delay: 0 } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } };
+            const row = layout === 'inside' && open && !done && !fresh && i !== step; // 'Words in card': the cards of the row, and the one leaving, move on one smooth curve, not a spring (his note: cards "should come and go at the bottom elegantly")
+            const move = calm ? { duration: 0 } : !open ? PULL(i) : fresh ? { duration: 0.95 * SLOW, ease: [0.25, 0.9, 0.3, 1], delay: (layout === 'inside' && i ? 0.1 + i * 0.025 : 0) * SLOW } : across ? { duration: 0.7 * SLOW, ease: [0.45, 0, 0.3, 1], opacity: { duration: 0.25 * SLOW, delay: 0 } } : row ? { duration: 0.6 * SLOW, ease: [0.45, 0, 0.3, 1], delay: (i > step ? (i - step - 1) * 0.02 : 0) * SLOW, opacity: { duration: 0.3 * SLOW, delay: 0.1 * SLOW } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } };
             return <Card key={card.id} card={card} set={set} back={backArtNow} pose={pose} move={move} tilt={tilt} active={(open && !done && i >= step) || focus === i} wait={across ? 180 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} quip={layout === 'below' ? { text: card.say, on: (open && !done && i === step && flipped) || focus === i } : null} words={layout === 'inside' ? { lead: statFirst ? card.stat : card.say, sub: statFirst ? card.say : card.stat, on: (open && !done && i === step && flipped) || focus === i } : null} foil={done ? focus === i : i === step || i === step + 1} />;
           })}
         </div>
@@ -915,7 +975,7 @@ export default function PackGame({ onClose }) {
       {/* what to do next, shown rather than said: a fingertip slashes the pack's top, or taps. With reduced motion it is a line of text (below). */}
       <AnimatePresence>
         {!calm && nudge && sealed && !dir && <Touch key="slash" kind="slash" at={[0, -PACK_H / 2 + PACK_DY + TEAR_Y]} />}
-        {!calm && nudge && open && !done && <Touch key={fresh ? 'flip' : 'next'} kind="tap" at={fresh ? [0, 72] : [upAt.x, upAt.y]} />} {/* the tap hint sits on the middle of the card in play, not out on the small deck */}
+        {!calm && nudge && open && !done && <Touch key={fresh ? 'flip' : 'next'} kind="tap" at={fresh && layout !== 'inside' ? [0, 72] : [upAt.x, upAt.y]} />} {/* the tap hint sits on the middle of the card in play, not out on the small deck */}
       </AnimatePresence>
 
       {/* under a picked card, with room to breathe: two small lines saying what it was earned for */}
@@ -943,12 +1003,12 @@ export default function PackGame({ onClose }) {
 {/* the standard app bar, see-through: close, and share where there is something to share. With a card picked out of the
     collection it is the way back: the default back chevron returns to the collection, share shares that card. His note, 7 Dec:
     "Maintain the back and the share, but we should not have the go-back CTA." */}
-      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 9 }}>
+      <div ref={head} style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 9 }}>
         <div style={{ height: 'var(--status-reserve, 54px)' }} />
         <AppBar variant="standard" title={null} leading={picked ? undefined : <CloseGlyph />} onBack={picked ? () => { tick(BUZZ.home); setFocus(null); } : onClose} actions={done || shown ? [<ShareAction key="share" onShare={share} copied={copied} />] : []} />
         <AnimatePresence>
           {/* only once a card is face up: not over the sealed pack or the face-down stack (his note: "should start after all the cards have flipped ... not before") */}
-          {shown && progress && (
+          {shown && progress && layout !== 'inside' && ( // in 'Words in card' the row of cards under the card is the pagination
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={GENTLE} style={{ position: 'absolute', left: 68, right: 68, top: 'calc(var(--status-reserve, 54px) + 8px)', height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
               <Progress at={step + 1} total={N} />
             </motion.div>
