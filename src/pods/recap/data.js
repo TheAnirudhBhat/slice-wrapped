@@ -96,7 +96,7 @@ const SETTINGS_KEY = 'slice.recap2026.settings';
 // shine: the card's foil: 'iris' (iridescent, the default: the colours change as it turns) or 'gloss' (a colour sweep with a band of light).
 // packArt: which pack the card pack shows. (It was called `pack`; renamed on 8 Dec so that a choice saved while the options were
 // being tried no longer hides the default, his "slice wrapped 2026" pack. His note on that chip: "make this default".)
-const DEFAULTS = { packArt: 'lockup', layout: 'corner', table: 'round', user: 'heavy', cardBack: 'simple', progress: 'dots', cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cardArt: 'named', game: 'pack', style: 'day', pages: 'town', tags: true, count: 8 };
+const DEFAULTS = { packArt: 'lockup', layout: 'corner', table: 'round', user: 'heavy', cardBack: 'simple', progress: 'dots', cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cardSet: 'cut', game: 'pack', style: 'day', pages: 'town', tags: true, count: 8 };
 
 export function loadSettings() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; } catch { return { ...DEFAULTS }; }

@@ -9,6 +9,7 @@ import { T, INK, MAGENTA, loadArt, loadStickers, renderGround } from './art.js';
 import { PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, V_100, WHITE } from '../../tokens.js';
 import { buildTown, buildIsoTown } from './maps.js';
 import PackGame from './PackGame.jsx';
+import PassbookGame from './PassbookGame.jsx';
 import QuizGame from './QuizGame.jsx';
 import { STOPS, SECRETS, NOTES, SHARE, MOOD, EARNED, VERDICT, QUIZ_PICK, loadRecap, saveRecap, resetRecap, loadSettings, subscribeSettings } from './data.js';
 
@@ -774,5 +775,6 @@ export default function RecapGame({ onClose }) {
   const [opts, setOpts] = useState(loadSettings);
   useEffect(() => subscribeSettings(setOpts), []);
   if (opts.game === 'pack') return <Later><PackGame key="pack" onClose={onClose} /></Later>;
+  if (opts.game === 'book') return <Later><PassbookGame key="book" onClose={onClose} opts={opts} /></Later>;
   return opts.game === 'quiz' ? <QuizGame key="quiz" onClose={onClose} opts={opts} /> : <TownGame key="town" onClose={onClose} opts={opts} />;
 }
