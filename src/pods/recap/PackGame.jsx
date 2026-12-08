@@ -41,12 +41,20 @@ const CARD_SETS = {
   // visual and dynamic text", "the text we use and the visual should gel together".
   // sink: these four pictures have their object a little above the middle, right where the headline goes. Each is enlarged by
   // that many percent from its top edge, which moves the object down and out from under the lettering.
-  personal: { dir: '/recap/cards-app', personal: true, sink: { milestone: 10, quick: 14, slab: 12, glowup: 12 } },
+  // The three brand cards have pictures of their own here (public/recap/cards-personal): the same style, with the object an
+  // empty glass holder, and the brand's logo is set inside it (SLOTS, Card). So the brand is the picture's main object, not
+  // a badge added on top ("for the brand ones, we can figure out a way to incorporate it into the main central visual rather
+  // than having it additionally").
+  personal: { dir: '/recap/cards-app', personal: true, lift: { busy: 16, bestie: 18, streak: 11, interest: 5 }, sink: { milestone: 10, slab: 12, glowup: 12 } },
 };
 // The first eight cards have art in every set. The four added on 8 Dec (milestone, quick, slab, glowup) have it in the named
 // and the in-app sets only, so in the other two they show the in-app picture. ponytail: draw them for a set if it ships.
 const FIRST = new Set(['busy', 'regular', 'bestie', 'streak', 'interest', 'catch', 'lucky', 'vibe']);
-const faceOf = (set, card) => (set.named ? `${set.dir}/${card.art}.jpg` : `${FIRST.has(card.id) ? set.dir : CARD_SETS.app.dir}/${card.id}.jpg`);
+// Where a brand's logo goes in the 'Personal headline' set's three brand pictures: each holder's centre x, centre y and width,
+// in card px (246 x 344; the pictures are 3:4, so 6px is cut from each side). Measured off the pictures with a 5% grid.
+// The first holder is the main one; the spark card has two small ones for two more brands.
+const SLOTS = { regular: [[123, 178, 113]], quick: [[123, 182, 103]], catch: [[123, 165, 90], [186, 102, 45], [60, 218, 43]] };
+const faceOf = (set, card) => (set.personal && SLOTS[card.id] ? `/recap/cards-personal/${card.id}.jpg` : set.named ? `${set.dir}/${card.art}.jpg` : `${FIRST.has(card.id) ? set.dir : CARD_SETS.app.dir}/${card.id}.jpg`);
 
 // The screen behind a face-up card: a mesh of four soft blobs over a deep base. The colours are slice's own
 // (Valentino, violet, blue, coral) and are chosen against the card, so the card stands out on it instead of
@@ -432,17 +440,21 @@ function footTone(src) {
 // Lilita One, Fredoka), it is the nearest in weight, width and slant, it has the rupee sign, and it is already in the
 // app's own Rubik package. White, with an edge and a thick side in a dark shade of the card's colour and a soft shadow,
 // leaning up to the right over the top of the art, like the drawn titles. One or two lines, each as big as fits; a single
-// long line (a long brand name) breaks in two. Over it, where a brand is the point, the brand's logo in a glass ring:
-// any round logo image, or the brand's initial where there is none.
+// long line (a long brand name) breaks in two. Where a brand is the point, its logo is in the picture itself (InGlass).
 // Rubik Black is outside the two DLS weights on purpose: this is a title drawn as artwork, not interface text.
 // ponytail: one face and one treatment for every card. Per-card treatments (a curve, a stamp, a ticket) are the next step.
 const HERO_FONT = 'italic 900 100px Rubik';
 let pen;
 const span = (t) => { pen ||= document.createElement('canvas').getContext('2d'); pen.font = HERO_FONT; return pen.measureText(t).width / 100; }; // a line's width at 1px
-const Logo = ({ name, logo, size, lap }) => (
-  <div style={{ width: size, height: size, marginLeft: lap, borderRadius: '50%', flexShrink: 0, padding: size * 0.07, background: 'rgba(255,255,255,0.3)', boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,0.75), 0 4px 10px rgba(0,0,0,0.22)' }}>
-    {logo ? <img src={logo} alt={name} draggable={false} style={{ width: '100%', height: '100%', maxWidth: 'none', borderRadius: '50%', display: 'block' }} />
-      : <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: 'rgba(255,255,255,0.92)', color: '#1A0B33', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, fontWeight: 500, fontSize: size * 0.42 }}>{name.slice(0, 1)}</div>}
+// A brand inside a glass holder of the picture: the logo as a round token, 62% of the holder's width, and over it the
+// glass's own light (a highlight top-left, a pale rim), so it reads as sitting in the holder, behind the glass. Any round
+// logo image; a brand with none shows its initial on a white token.
+const InGlass = ({ name, logo, at: [x, y, d] }) => (
+  <div style={{ position: 'absolute', left: x - d / 2, top: y - d / 2, width: d, height: d, borderRadius: '50%' }}>
+    <div style={{ position: 'absolute', inset: '19%', borderRadius: '50%', overflow: 'hidden', boxShadow: '0 3px 8px rgba(0,0,0,0.22)', background: 'rgba(255,255,255,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, fontWeight: 500, fontSize: d * 0.26, color: '#1A0B33' }}>
+      {logo ? <img src={logo} alt={name} draggable={false} style={{ width: '100%', height: '100%', maxWidth: 'none', display: 'block' }} /> : name.slice(0, 1)}
+    </div>
+    <div style={{ ...fill, borderRadius: '50%', background: 'radial-gradient(58% 46% at 32% 24%, rgba(255,255,255,0.5), rgba(255,255,255,0) 70%), radial-gradient(closest-side, rgba(255,255,255,0) 80%, rgba(255,255,255,0.22) 100%)' }} />
   </div>
 );
 function Hero({ card, ink = '#5B2BD9' }) {
@@ -455,10 +467,8 @@ function Hero({ card, ink = '#5B2BD9' }) {
     return text.map((t, k) => ({ text: t, size: Math.min(k && !lead ? 27 : 48, (k && !lead ? 150 : 196) / span(t)) }));
   }, [card.hero, ready]); // ready: the sizes are taken again once the face has loaded
   const edge = `color-mix(in srgb, ${ink} 70%, #14062E)`; const side = `color-mix(in srgb, ${ink} 42%, #14062E)`;
-  const many = card.logos.length > 1;
   return (
-    <div style={{ position: 'absolute', left: 0, right: 0, top: card.logos.length ? 14 : 24, display: 'flex', flexDirection: 'column', alignItems: 'center', rotate: '-6deg', opacity: ready ? 1 : 0, filter: 'drop-shadow(0 6px 9px rgba(0,0,0,0.22))', pointerEvents: 'none' }}>
-      {card.logos.length > 0 && <div style={{ display: 'flex', marginBottom: 4 }}>{card.logos.slice(0, 4).map((l, k) => <Logo key={l.name} {...l} size={many ? 36 : 46} lap={k ? -8 : 0} />)}</div>}
+    <div style={{ position: 'absolute', left: 0, right: 0, top: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', rotate: '-6deg', opacity: ready ? 1 : 0, filter: 'drop-shadow(0 6px 9px rgba(0,0,0,0.22))', pointerEvents: 'none' }}>
       {lines.map((l, k) => {
         const w = span(l.text) * l.size + l.size * 0.5; const h = l.size * 1.1;
         return (
@@ -512,7 +522,7 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
   // the back's own colour sweep: placed and brightened by how far the card leans from lying face down (0 degrees, either way)
   const backAt = useTransform([rotY, rotX], ([a, b]) => `${within(50 + a * 2.2)}% ${within(50 + b * 3)}%`);
   const backUp = useTransform([rotY, rotX], ([a, b]) => Math.min(0.5, 0.2 + (Math.abs(a) + Math.abs(b)) * 0.014));
-  const face = faceOf(set, card); const lift = (set.personal ? CARD_SETS.app.lift : set.lift)?.[card.id] || 0; const sink = set.sink?.[card.id] || 0;
+  const face = faceOf(set, card); const lift = set.lift?.[card.id] || 0; const sink = set.sink?.[card.id] || 0;
   useEffect(() => { if (!inCard) return undefined; let on = true; footTone(face).then((t) => { if (on) setTone(t); }); return () => { on = false; }; }, [face, inCard]);
   const art = { ...fill, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `50% ${set.tall ? card.at : 50}%` };
   const side = { ...fill, borderRadius: 16, overflow: 'hidden', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
@@ -531,6 +541,7 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
           {/* under a lifted image, for the gap it leaves at the bottom: the image's own last 2% (plain floor), stretched to fill it */}
           {lift > 0 && <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: `scaleY(${lift / 2})`, transformOrigin: '50% 100%' }} />}
           <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: lift ? `translateY(-${lift}%)` : sink ? `scale(${1 + sink / 100})` : undefined, transformOrigin: sink ? '50% 0%' : undefined }} />
+          {set.personal && SLOTS[card.id] && card.logos.slice(0, SLOTS[card.id].length).map((l, k) => <InGlass key={l.name} {...l} at={SLOTS[card.id][k]} />)}
           {set.personal && <Hero card={card} ink={CARD_SETS.app.stage[card.id]} />}
           {still != null && <div style={{ ...QUIET, backgroundPosition: `${20 + ((still * 37) % 60)}% 0, 0 0` }} />}
           {still == null && <motion.div key={iris ? 'film' : 'holo'} style={iris ? { ...IRIS, opacity: irisUp, backgroundPosition: irisAt } : { ...HOLO, opacity: holoUp, backgroundPosition: holoAt }} />}
