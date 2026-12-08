@@ -8,7 +8,7 @@
 // Art: public/recap/cards. The pack and the card back are generated; the eight card faces are
 // slice's own recent images from the wrapped Figma file's Assets page (abstract metaphors,
 // no mascot). An earlier S guy set is kept in cards/sguy.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
 import { MAGENTA } from './art.js';
 import { WHITE } from '../../tokens.js';
@@ -45,7 +45,7 @@ const CARD_SETS = {
   // empty glass holder, and the brand's logo is set inside it (SLOTS, Card). So the brand is the picture's main object, not
   // a badge added on top ("for the brand ones, we can figure out a way to incorporate it into the main central visual rather
   // than having it additionally").
-  personal: { dir: '/recap/cards-app', personal: true, lift: { busy: 16, bestie: 18, streak: 11, interest: 5 }, sink: { milestone: 10, slab: 12, glowup: 12 } },
+  personal: { dir: '/recap/cards-app', personal: true, lift: { busy: 8, bestie: 9, streak: 9, interest: 3, regular: 17, quick: 17, catch: 17 }, sink: { milestone: 24, slab: 26, glowup: 26, vibe: 18, lucky: 8 } }, // the objects sit lower than in the in-app set: the header has the top third // the three brand pictures are raised 17%: their header sits under the picture (LOOK: 'low')
 };
 // The first eight cards have art in every set. The four added on 8 Dec (milestone, quick, slab, glowup) have it in the named
 // and the in-app sets only, so in the other two they show the in-app picture. ponytail: draw them for a set if it ships.
@@ -53,7 +53,7 @@ const FIRST = new Set(['busy', 'regular', 'bestie', 'streak', 'interest', 'catch
 // Where a brand's logo goes in the 'Personal headline' set's three brand pictures: each holder's centre x, centre y and width,
 // in card px (246 x 344; the pictures are 3:4, so 6px is cut from each side). Measured off the pictures with a 5% grid.
 // The first holder is the main one; the spark card has two small ones for two more brands.
-const SLOTS = { regular: [[123, 178, 113]], quick: [[123, 182, 103]], catch: [[123, 165, 90], [186, 102, 45], [60, 218, 43]] };
+const SLOTS = { regular: [[123, 120, 113]], quick: [[123, 124, 103]], catch: [[123, 107, 90], [186, 44, 45], [60, 160, 43]] }; // y is 58 less than in the picture: these three are raised 17% of the card (see the set's lift)
 const faceOf = (set, card) => (set.personal && SLOTS[card.id] ? `/recap/cards-personal/${card.id}.jpg` : set.named ? `${set.dir}/${card.art}.jpg` : `${FIRST.has(card.id) ? set.dir : CARD_SETS.app.dir}/${card.id}.jpg`);
 
 // The screen behind a face-up card: a mesh of four soft blobs over a deep base. The colours are slice's own
@@ -162,16 +162,17 @@ const LAYOUT = {
 // apart) around its middle. If they do not (a shorter phone, or a bigger pack), they start at the top, 28 apart, and the page scrolls (his note, 8 Dec: "this page
 // can also have a scroll on some devices"). All in px from the screen's centre.
 // first: the first row's centre. end: the last row's foot.
-export const gridOf = (n, h, foot, wide, under) => {
-  const pad = Math.max(32, foot - 18); const roof = -h / 2 + under + 134; // 134: the heading block (16 under the app bar, up to 88 tall) and 30 under it, as in his Figma frame of this page (node 112:1691)
+// words: the heading block's own height, measured (64 with the line under the heading on one row, 88 when it wraps to two).
+export const gridOf = (n, h, foot, wide, under, words = 88) => {
+  const pad = Math.max(32, foot - 18); const roof = -h / 2 + under + 16 + words + 24; // the heading block starts 16 under the app bar; the cards start 24 under its last line. (It was a fixed 134: room for a two-row block and 30 under it, so a one-row block had 54 under it. His note, 8 Dec: "there is too much space between the first card and the text above it")
    const bottom = h / 2 - pad; const rows = Math.ceil(n / 3); // pad: the bottom margin, 32, more where the phone's safe area is deeper
   const size = (wide - 64 - 64) / 3 / CARD_W; const tall = CARD_H * size; const fits = rows * tall + (rows - 1) * 20 <= bottom - roof; // 32 between cards across, the same as the margins (it was 12, then 20), and at least 20 down
   const pitch = rows > 1 ? (fits ? Math.min((bottom - roof - tall) / (rows - 1), tall + 32) : tall + 28) : 0;
-  const first = fits ? (roof + bottom) / 2 - ((rows - 1) / 2) * pitch : roof + tall / 2;
+  const first = roof + tall / 2; // always from the top. (Rows that fit with room to spare used to sit around the middle of that room, which on a tall phone left over 100px under the text.)
   return { size, pitch, first, fits, pad, across: (wide - 64 - CARD_W * size) / 2, end: first + (rows - 1) * pitch + tall / 2 };
 };
 export const fitOf = (h, foot, wide, under) => { const from = under + 32; const size = Math.min((wide - 48) / CARD_W, (h - foot - from - 110) / CARD_H); return { from, size, row: h / 2 - foot - 52 }; }; // row: the hand of cards rests on the bottom margin (a lying card is about 97 tall, so its foot is on the line the buttons used to stand on). It was halfway between the big card and that line. His note, 8 Dec: "the skewed cards should be lower"
-export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32, layout = 'corner', n = 8, wide = 402, under = 118) {
+export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32, layout = 'corner', n = 8, wide = 402, under = 118, words = 88) {
   const L = LAYOUT[layout] || LAYOUT.corner;
   let up = L.up; let end = L.end; let deckY = L.deck ? L.deck[1] ?? h / 2 - foot - 70 : 0;
   if (L.fit) { // the card starts 32 under the app bar. Its size also gives way on a short screen, to leave 110px for the fan
@@ -181,7 +182,7 @@ export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary
   }
   if (step === n && focus === i) return L.fit ? { x: end[0], y: end[1], scale: end[2], rotate: 0, rotateY: 180, opacity: 1, zIndex: 40 } : { x: 0, y: -16, scale: 1.4, rotate: 0, rotateY: 180, opacity: 1, zIndex: 40 }; // picked out of the collection, alone: it and its two lines sit centred in the room under the app bar, so a little below the screen's own middle
   if (step === n) { // the collection (see gridOf)
-    const { size, pitch, first, across } = gridOf(n, h, foot, wide, under);
+    const { size, pitch, first, across } = gridOf(n, h, foot, wide, under, words);
     // The last card flipped takes the first place (top row, first column) and the others follow it in order. It is the one card
     // on screen when the collection forms, in the middle; going up and left it clears the way for the others coming in from the
     // right, so nothing crosses it. (In the last place it sat under their paths.) His note, 7 Dec.
@@ -224,6 +225,7 @@ export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary
 const FIT = 0.68; // a card's size while it is in the pack: narrower than the pack's waist, so nothing shows past its sides
 const IN_PACK = { x: 0, y: DECK_DY, scale: FIT, rotate: 0, opacity: 1 }; // where the open stack will be, so nothing has to move
 const emerge = (i, n) => ({ x: 0, y: DECK_DY - i * 1.5, scale: FIT, rotate: 0, rotateY: 0, opacity: 1, zIndex: n - i }); // the same place; each card a hair higher than the one over it, so the stack has edges
+const BACK_IN = 0.45; // seconds the card before takes to come back in, when you go back a card
 const EXIT = 0.28; // seconds a face-up card takes to leave when the next is asked for
 const SLOW = (import.meta.env.DEV && Number(new URLSearchParams(window.location.search).get('slow'))) || 1; // ?slow=6 plays the opening six times slower, to review it
 const MOVE = { type: 'spring', stiffness: 170 / SLOW ** 2, damping: 20 / SLOW }; // a little overshoot, so cards land rather than stop
@@ -435,17 +437,6 @@ function footTone(src) {
 // moment it was tapped away. His note, 8 Dec: "the holographic effect goes away when i tap on the card.. that effect should even
 // stay on the last screen".) foil now only says which cards are kept as moving layers.
 // ponytail: twelve cards with three blended layers each; if a phone stutters on the last screen, drop the glare there first.
-// The 'Personal headline' set's lettering: the card's own headline, live, so it can be any number, name or brand. It is set
-// in Rubik Black Italic: of the faces tried beside the lettering drawn into the named art (Nunito Black Italic, Baloo 2,
-// Lilita One, Fredoka), it is the nearest in weight, width and slant, it has the rupee sign, and it is already in the
-// app's own Rubik package. White, with an edge and a thick side in a dark shade of the card's colour and a soft shadow,
-// leaning up to the right over the top of the art, like the drawn titles. One or two lines, each as big as fits; a single
-// long line (a long brand name) breaks in two. Where a brand is the point, its logo is in the picture itself (InGlass).
-// Rubik Black is outside the two DLS weights on purpose: this is a title drawn as artwork, not interface text.
-// ponytail: one face and one treatment for every card. Per-card treatments (a curve, a stamp, a ticket) are the next step.
-const HERO_FONT = 'italic 900 100px Rubik';
-let pen;
-const span = (t) => { pen ||= document.createElement('canvas').getContext('2d'); pen.font = HERO_FONT; return pen.measureText(t).width / 100; }; // a line's width at 1px
 // A brand inside a glass holder of the picture: the logo as a round token, 62% of the holder's width, and over it the
 // glass's own light (a highlight top-left, a pale rim), so it reads as sitting in the holder, behind the glass. Any round
 // logo image; a brand with none shows its initial on a white token.
@@ -457,27 +448,35 @@ const InGlass = ({ name, logo, at: [x, y, d] }) => (
     <div style={{ ...fill, borderRadius: '50%', background: 'radial-gradient(58% 46% at 32% 24%, rgba(255,255,255,0.5), rgba(255,255,255,0) 70%), radial-gradient(closest-side, rgba(255,255,255,0) 80%, rgba(255,255,255,0.22) 100%)' }} />
   </div>
 );
-function Hero({ card, ink = '#5B2BD9' }) {
-  const [ready, setReady] = useState(() => document.fonts.check(HERO_FONT));
-  useEffect(() => { if (!ready) document.fonts.load(HERO_FONT).then(() => setReady(true), () => setReady(true)); }, [ready]);
-  const lines = useMemo(() => {
-    let text = card.hero; const w = text[0].split(' ');
-    if (text.length === 1 && w.length > 1 && 196 / span(text[0]) < 30) { let best = null; for (let k = 1; k < w.length; k++) { const two = [w.slice(0, k).join(' '), w.slice(k).join(' ')]; if (!best || Math.abs(two[0].length - two[1].length) < Math.abs(best[0].length - best[1].length)) best = two; } text = best; }
-    const lead = card.hero.length === 1; // one thing said over two lines: both lines the same size
-    return text.map((t, k) => ({ text: t, size: Math.min(k && !lead ? 27 : 48, (k && !lead ? 150 : 196) / span(t)) }));
-  }, [card.hero, ready]); // ready: the sizes are taken again once the face has loaded
-  const edge = `color-mix(in srgb, ${ink} 70%, #14062E)`; const side = `color-mix(in srgb, ${ink} 42%, #14062E)`;
+// The 'Personal headline' set's header: a quirky line about this person, live text, so it can carry any name, number or
+// brand. His brief, 8 Dec: "the top copy can be more quirky.. Rahul is your partner in crime.. QRs are scared of you the way
+// you be scanning"; "the stat should not necessarily be the top thing"; "the visual font style can be different with each
+// card"; "it should feel cool, modern, and elegant"; "maybe we should have just 3-4 layouts of cards where the header is
+// slightly differently placed, so that all the cards dont look exactly the same".
+// FACES: four type treatments. big is the first part of the line (often the person's own thing), rest the small line under
+// it. sizes: [up to this many characters, this size], so a name sets large and a sentence smaller. small/least: the rest's
+// size as a share of the big one, and its floor.
+//   serif: Instrument Serif, the big part italic. grot: Bricolage Grotesque ExtraBold. soft: Fraunces italic.
+//   wide: Unbounded Bold (Rubik lends it the rupee sign).
+// These faces are outside Rubik on purpose and only here: a card's header is its artwork, not interface text; the lines at
+// the card's foot stay Rubik.
+// LOOK: each card's face, and where its header sits: 'left' (top-left), 'centre' (top, centred), 'low' (under the picture,
+// over the foot: the three brand cards, where the logo is the picture and the header says what the brand is to them).
+const FACES = {
+  serif: { big: { fontFamily: "'Instrument Serif', serif", fontStyle: 'italic', fontWeight: 400, letterSpacing: '-0.02em', lineHeight: 0.92 }, rest: { fontFamily: "'Instrument Serif', serif", fontWeight: 400, lineHeight: 1.04 }, sizes: [[6, 54], [12, 42], [20, 32], [99, 27]], small: 0.5, least: 20 },
+  grot: { big: { fontFamily: "'Bricolage Grotesque', Rubik, sans-serif", fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 0.94 }, rest: { fontFamily: "'Bricolage Grotesque', Rubik, sans-serif", fontWeight: 500, lineHeight: 1.2 }, sizes: [[8, 46], [14, 38], [22, 32], [99, 27]], small: 0.36, least: 12.5 },
+  soft: { big: { fontFamily: 'Fraunces, serif', fontStyle: 'italic', fontWeight: 500, letterSpacing: '-0.02em', lineHeight: 1.02 }, rest: { fontFamily: 'Fraunces, serif', fontWeight: 500, lineHeight: 1.15 }, sizes: [[12, 36], [22, 28], [99, 24]], small: 0.5, least: 14 },
+  wide: { big: { fontFamily: 'Unbounded, Rubik, sans-serif', fontWeight: 700, letterSpacing: '-0.04em', lineHeight: 0.98 }, rest: { fontFamily: 'Unbounded, Rubik, sans-serif', fontWeight: 400, lineHeight: 1.3 }, sizes: [[6, 40], [9, 33], [14, 25], [99, 20]], small: 0.34, least: 12 },
+};
+const LOOK = { busy: ['grot', 'centre'], milestone: ['wide', 'left'], regular: ['soft', 'low'], quick: ['soft', 'low'], bestie: ['serif', 'left'], streak: ['grot', 'left'], interest: ['wide', 'left'], catch: ['grot', 'low'], lucky: ['serif', 'centre'], slab: ['wide', 'centre'], glowup: ['grot', 'left'], vibe: ['serif', 'centre'] };
+function Hero({ card, words }) {
+  const [face, lay] = LOOK[card.id] || ['grot', 'left']; const f = FACES[face]; const [big, rest] = card.hero;
+  const size = f.sizes.find(([n]) => big.length <= n)[1] * (lay === 'low' ? 0.86 : 1); // a header under the picture has less room
+  const place = lay === 'low' ? { bottom: words ? 98 : 44, textAlign: 'center' } : { top: 22, textAlign: lay === 'centre' ? 'center' : 'left' };
   return (
-    <div style={{ position: 'absolute', left: 0, right: 0, top: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', rotate: '-6deg', opacity: ready ? 1 : 0, filter: 'drop-shadow(0 6px 9px rgba(0,0,0,0.22))', pointerEvents: 'none' }}>
-      {lines.map((l, k) => {
-        const w = span(l.text) * l.size + l.size * 0.5; const h = l.size * 1.1;
-        return (
-          <svg key={l.text} width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ display: 'block', overflow: 'visible', marginTop: k ? -l.size * 0.16 : 0, fontFamily: 'Rubik', fontWeight: 900, fontStyle: 'italic', fontSize: l.size }} aria-hidden="true">
-            <text x={w / 2 + l.size * 0.03} y={h * 0.8 + l.size * 0.09} textAnchor="middle" strokeLinejoin="round" strokeWidth={l.size * 0.2} style={{ fill: side, stroke: side }}>{l.text}</text>
-            <text x={w / 2} y={h * 0.8} textAnchor="middle" strokeLinejoin="round" strokeWidth={l.size * 0.15} fill="#FFFFFF" style={{ stroke: edge, paintOrder: 'stroke' }}>{l.text}</text>
-          </svg>
-        );
-      })}
+    <div style={{ position: 'absolute', left: 22, right: 22, ...place, color: WHITE, textShadow: '0 1px 2px rgba(0,0,0,0.16), 0 2px 16px rgba(0,0,0,0.24)', textWrap: 'balance', pointerEvents: 'none' }}>
+      <div style={{ ...f.big, fontSize: size }}>{big}</div>
+      {rest && <div style={{ ...f.rest, fontSize: Math.max(f.least, size * f.small), marginTop: size * 0.14, opacity: 0.9 }}>{rest}</div>}
     </div>
   );
 }
@@ -542,7 +541,7 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
           {lift > 0 && <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: `scaleY(${lift / 2})`, transformOrigin: '50% 100%' }} />}
           <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: lift ? `translateY(-${lift}%)` : sink ? `scale(${1 + sink / 100})` : undefined, transformOrigin: sink ? '50% 0%' : undefined }} />
           {set.personal && SLOTS[card.id] && card.logos.slice(0, SLOTS[card.id].length).map((l, k) => <InGlass key={l.name} {...l} at={SLOTS[card.id][k]} />)}
-          {set.personal && <Hero card={card} ink={CARD_SETS.app.stage[card.id]} />}
+          {set.personal && <Hero card={card} words={!!words} />}
           {still != null && <div style={{ ...QUIET, backgroundPosition: `${20 + ((still * 37) % 60)}% 0, 0 0` }} />}
           {still == null && <motion.div key={iris ? 'film' : 'holo'} style={iris ? { ...IRIS, opacity: irisUp, backgroundPosition: irisAt } : { ...HOLO, opacity: holoUp, backgroundPosition: holoAt }} />}
           {still == null && <motion.div key={iris ? 'light' : 'sheen'} style={iris ? { ...IRIS_LIGHT, backgroundPosition: irisBack } : { ...SHEEN, opacity: sheenUp, backgroundPosition: holoAt }} />}
@@ -879,13 +878,19 @@ export default function PackGame({ onClose }) {
   // the deck; going back, the card returning to the row takes longer, so the one coming back in waits longer. hold is that
   // wait, in seconds; none on the very first flip, where nothing is leaving. His note, 8 Dec: "the card should fully go away
   // before the next card comes.. there is some overlap happening".
-  const hold = wasFresh.current ? 0 : step < wasStep.current ? 0.45 : EXIT;
+  // Going back is quicker than going on (his note, 8 Dec: "the back transition needs to be faster"): the card returning to the row
+  // takes 0.35s (it was 0.6), the one coming back in waits EXIT (it was 0.45) and takes BACK_IN (it was 0.7). About 0.75s in all; it was 1.15.
+  const backing = !wasFresh.current && step < wasStep.current;
+  const hold = wasFresh.current ? 0 : EXIT;
   const dealt = layout === 'inside' && !fresh && wasFresh.current ? 0.45 : 0; // seconds the pile takes to land, before it fans
   const shown = open && !done && flipped ? hand[step] || null : null; // the card whose line is on screen
   const upAt = poseOf(step, step, true, high, null, null, false, foot, layout, N, wide, under); // where the face-up card sits in this layout: the tap hint goes there
   const fit = fitOf(high, foot, wide, under); const tableFar = Math.max(fit.row - 43, fit.from + CARD_H * fit.size - high / 2 + 54); // the table's top is 30 above this: under the row's far edge, and never nearer than 24px to the big card's foot
   const picked = done && focus != null ? hand[focus] || null : null; // the card picked out of the collection: then it is the only thing on screen
-  const grid = gridOf(N, high, foot, wide, under);
+  // the last page's heading block is measured as it goes in (before the first paint), so the cards start a fixed 24 under it however its lines wrap
+  const wrapUp = useRef(null); const [words, setWords] = useState(88);
+  useLayoutEffect(() => { if (wrapUp.current) setWords(wrapUp.current.offsetHeight); }, [done, picked, wide, N]);
+  const grid = gridOf(N, high, foot, wide, under, words);
   // The last page can be taller than a short phone, and then it scrolls (the cards' layer, `deck`). The app's own rules for that:
   // the app bar stays put, clear at the top of the page; once anything has gone under it (scrollTop over 1) it takes the page's
   // colour, with the status bar above it, and the DLS 'Below' shadow. The scroll stops at the page's ends without pulling the
@@ -932,10 +937,16 @@ export default function PackGame({ onClose }) {
   // tap: that is the tap on the recap pill that opens this screen (L0_valentinoHome). It is asked again here on every finger
   // lifted until it is given, in case the screen was opened some other way.
   const askTilt = askMotion;
-  const next = () => { tick(!flipped ? BUZZ.flip : last ? BUZZ.deal : BUZZ.across);
+  // One move at a time around going back (his note, 8 Dec: "multiple should not be allowed at the same time"): while a card is
+  // on its way back in, taps wait; and a tap to go back waits for a card that is still coming over. Tapping on through the
+  // cards is not held up. busy: when the move now running ends, and whether it is a move back.
+  const busy = useRef({ till: 0, back: false });
+  const free = (back) => performance.now() >= busy.current.till || (!back && !busy.current.back);
+  const mark = (sec, back) => { busy.current = { till: calm ? 0 : performance.now() + sec * 1000 * SLOW, back }; };
+  const next = () => { if (!free(false)) return; tick(!flipped ? BUZZ.flip : last ? BUZZ.deal : BUZZ.across); mark(EXIT + 0.7, false);
     if (!flipped) setFlipped(true); else if (last) { setStep(N); setFlipped(false); } else setStep(step + 1); };
   // back a card: the one face up goes back on the deck and the one before it comes back in. From the first card, it turns face down again.
-  const prev = () => { tick(BUZZ.across); if (step > 0) setStep(step - 1); else setFlipped(false); };
+  const prev = () => { if (!free(true)) return; tick(BUZZ.across); mark(EXIT + BACK_IN, true); if (step > 0) setStep(step - 1); else setFlipped(false); };
   // On iPhone a tap acts on its click, not on the finger lifting: the tick comes from the switch under the finger (Feel), which
   // toggles on the click, and the last card's tap takes the stage (and that switch) away. Acting on the lift left that one tap
   // silent. If no click comes within 80ms, it acts anyway.
@@ -1128,12 +1139,13 @@ export default function PackGame({ onClose }) {
           <AnimatePresence>
             {done && !picked && (
               <motion.div key="wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={{ duration: 0.45 * SLOW, ease: 'easeOut', delay: calm ? 0 : 0.1 * SLOW }} style={{ position: 'absolute', left: 24, right: 24, top: under + 16, pointerEvents: 'none' }}>
-                <h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{N} cards, all yours. Tap one for a closer look.</p>
+                {/* measured here, not on the motion.div: a ref on AnimatePresence's own child makes React 18 warn */}
+                <div ref={wrapUp}><h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{N} cards, all yours. Tap one for a closer look.</p></div>
               </motion.div>
             )}
           </AnimatePresence>
           {hand.map((card, i) => {
-            const at = open ? poseOf(i, step, flipped, high, focus, lastFocus, vary, foot, layout, N, wide, under) : emerge(i, N);
+            const at = open ? poseOf(i, step, flipped, high, focus, lastFocus, vary, foot, layout, N, wide, under, words) : emerge(i, N);
             const pose = done && focus === i ? { ...at, y: at.y + lift } : at; // picked on a scrolled page: the middle of what is on screen, not of the page
             // Forming the collection: the cards fly in together, visible the whole way, each a beat after the last. (A version that
             // kept them hidden until they had spread out, to avoid any crossing, made them pop in near their places and read as a glitch.
@@ -1150,8 +1162,8 @@ export default function PackGame({ onClose }) {
             const across = open && i === step && flipped && (step > 0 || layout === 'inside'); // in 'Words in card' the first card, too, comes up and turns in one move
             const fan = (k) => ({ duration: 0.45 * SLOW, ease: [0.2, 0.8, 0.3, 1], delay: (dealt + (k - 1) * 0.012) * SLOW }); // the pile opening into the fan, once it has landed
             const row = layout === 'inside' && open && !done && !fresh && i !== step; // 'Words in card': the cards of the row, and the one leaving, move on one smooth curve, not a spring (his note: cards "should come and go at the bottom elegantly")
-            const move = calm ? { duration: 0 } : !open ? { duration: 0.2 } : fresh ? { duration: 0.8 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : open && !done && i < step ? { duration: EXIT * SLOW, ease: [0.5, 0, 0.9, 0.6], opacity: { delay: 0.03 * SLOW } } : across ? { duration: 0.7 * SLOW, ease: [0.45, 0, 0.3, 1], delay: hold * SLOW, opacity: { duration: 0.25 * SLOW, delay: hold * SLOW }, skewX: { duration: 0.2 * SLOW, delay: hold * SLOW }, scaleY: { duration: 0.2 * SLOW, delay: hold * SLOW } } : row && dealt ? { duration: dealt * SLOW, ease: [0.45, 0, 0.3, 1], x: fan(i), rotate: fan(i), skewX: fan(i), scaleY: fan(i) } : row ? { duration: 0.6 * SLOW, ease: [0.45, 0, 0.3, 1], delay: (i > step ? (i - step - 1) * 0.02 : 0) * SLOW, opacity: { duration: 0.3 * SLOW, delay: 0.1 * SLOW } } : done ? { duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } }; // the last page: one short glide each, 25ms apart, no spring (twelve springs at once were the slow part)
-            return <Card key={card.id} card={card} set={set} back={backArtNow} pose={pose} move={move} tilt={tilt} still={live ? null : i} active={(open && !done && (i === step || fresh)) || focus === i} wait={across ? 180 + hold * 1000 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} words={layout === 'inside' ? { lead: statFirst ? card.stat : card.say, sub: statFirst ? card.say : card.stat, on: (open && !done && i === step && flipped) || focus === i } : null} foil={done ? focus === i : i === step || i === step + 1} />;
+            const move = calm ? { duration: 0 } : !open ? { duration: 0.2 } : fresh ? { duration: 0.8 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : open && !done && i < step ? { duration: EXIT * SLOW, ease: [0.5, 0, 0.9, 0.6], opacity: { delay: 0.03 * SLOW } } : across ? { duration: (backing ? BACK_IN : 0.7) * SLOW, ease: [0.45, 0, 0.3, 1], delay: hold * SLOW, opacity: { duration: 0.25 * SLOW, delay: hold * SLOW }, skewX: { duration: 0.2 * SLOW, delay: hold * SLOW }, scaleY: { duration: 0.2 * SLOW, delay: hold * SLOW } } : row && dealt ? { duration: dealt * SLOW, ease: [0.45, 0, 0.3, 1], x: fan(i), rotate: fan(i), skewX: fan(i), scaleY: fan(i) } : row ? { duration: (backing ? 0.35 : 0.6) * SLOW, ease: [0.45, 0, 0.3, 1], delay: (i > step ? (i - step - 1) * 0.02 : 0) * SLOW, opacity: { duration: 0.3 * SLOW, delay: 0.1 * SLOW } } : done ? { duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } }; // the last page: one short glide each, 25ms apart, no spring (twelve springs at once were the slow part)
+            return <Card key={card.id} card={card} set={set} back={backArtNow} pose={pose} move={move} tilt={tilt} still={live ? null : i} active={(open && !done && (i === step || fresh)) || focus === i} wait={across ? 180 + hold * 1000 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} words={layout === 'inside' ? { lead: set.personal ? card.foot[0] : statFirst ? card.stat : card.say, sub: set.personal ? card.foot[1] : statFirst ? card.say : card.stat, on: (open && !done && i === step && flipped) || focus === i } : null} foil={done ? focus === i : i === step || i === step + 1} />;
           })}
         </div>
       )}

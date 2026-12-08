@@ -9,7 +9,15 @@ import '@fontsource/rubik/400.css';
 import '@fontsource/rubik/500.css';
 import '@fontsource/rubik/600.css';
 import '@fontsource/rubik/700.css';
-import '@fontsource/rubik/900-italic.css'; // the card pack's 'Personal headline' lettering only (PackGame.jsx, Hero)
+// The card pack's 'Personal headline' headers only (PackGame.jsx, FACES): four display faces, one per kind of card.
+import '@fontsource/instrument-serif/400.css';
+import '@fontsource/instrument-serif/400-italic.css';
+import '@fontsource/bricolage-grotesque/500.css';
+import '@fontsource/bricolage-grotesque/800.css';
+import '@fontsource/fraunces/500.css';
+import '@fontsource/fraunces/500-italic.css';
+import '@fontsource/unbounded/400.css';
+import '@fontsource/unbounded/700.css';
 import App from './App.jsx';
 import RecapGame from './pods/recap/RecapGame.jsx';
 import RecapDebug from './pods/recap/RecapDebug.jsx';
