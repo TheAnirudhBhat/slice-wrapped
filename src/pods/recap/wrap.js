@@ -6,8 +6,8 @@
 //
 // TEMPLATES is the set. A template says who gets the card (`when`) and what it says (`say`, `data`, `award`), each a
 // function of the record: nothing about a person is written into a template. deal(user) gives that user's pack: only the
-// cards they qualify for, in order. So a pack is 3 cards for a light user and 8 for a heavy one, and every screen has to
-// work at any count.
+// cards they qualify for, in order. So a pack is 3 cards for a light user and 12 for a heavy one, and every screen has to
+// work at any count. (Twelve templates since 8 Dec, on his word: "make it for 12 cards min".)
 //
 // The `when` rules are the "Shown to" lines of the shortlist in #slice-wrapped-2026 (6 Dec 2026); the number after # is
 // the slide in that list. Where the shortlist gives no cut, the rule is marked "mine" and needs the PM's call.
@@ -37,6 +37,8 @@ export const USERS = {
     sparks_paid: 14, sparks_cashback: 1120, sparks_best_brand: 'Myntra',
     fire_games: 212, fire_wins: 31, fire_best_win: 9000, fire_best_day: '2026-03-14', fire_luck_percentile: 90,
     merchant_payments: 940, mood: 'out_of_office',
+    milestone_date: '2026-09-03', quick_app: 'Blinkit', quick_orders: 120,
+    monies_slab_from: 1, monies_slab_to: 2, monies_earned: 12400, rewards_2025: 1240, rewards_2026: 4588,
   },
   // a few payments a week: misses the brand rank and the Spark haul
   regular: {
@@ -48,6 +50,8 @@ export const USERS = {
     sparks_paid: 2, sparks_cashback: 90, sparks_best_brand: 'Swiggy',
     fire_games: 46, fire_wins: 5, fire_best_win: 1200, fire_best_day: '2026-08-02', fire_luck_percentile: 62,
     merchant_payments: 240, mood: 'add_to_cart',
+    milestone_date: '2026-10-12', quick_app: 'Zepto', quick_orders: 38,
+    monies_slab_from: 1, monies_slab_to: 1, monies_earned: 2100, rewards_2025: 600, rewards_2026: 780,
   },
   // just inside the wrap: a thin pack
   light: {
@@ -59,14 +63,19 @@ export const USERS = {
     sparks_paid: 0, sparks_cashback: 0, sparks_best_brand: '',
     fire_games: 14, fire_wins: 2, fire_best_win: 320, fire_best_day: '2026-06-21', fire_luck_percentile: 38,
     merchant_payments: 22, mood: 'ordering_in',
+    milestone_date: '', quick_app: '', quick_orders: 4,
+    monies_slab_from: 1, monies_slab_to: 1, monies_earned: 120, rewards_2025: 0, rewards_2026: 60,
   },
 };
 
-// id: also the card's art file (public/recap/cards*/<id>.jpg). name: the card's own name, printed on it (a string, or a
+// id: also the card's art file (public/recap/cards*/<id>.jpg). art: the file where the art carries the card's name and the
+// name depends on the person (the mood card: one picture per mood); left out, it is the id. name: the card's own name, printed on it (a string, or a
 // function of the record). say: the quirky line, in the voice of a friend who has the receipts; it never carries the
 // number. stat: the core stat, short, on its own. more: a second fact, printed small at the foot of the card; it may be
 // empty. award: what the card was earned for, read under a picked card.
 // at: which part of a tall image the card shows, % from the top. glow: the light behind the card.
+const stone = (u) => [5000, 2500, 2000, 1500, 1000, 500, 250, 100].find((m) => u.payments >= m); // #2: the highest milestone crossed
+const times = (u) => +(u.rewards_2026 / u.rewards_2025).toFixed(1); // #21: this year's rewards over last year's
 export const TEMPLATES = [
   { // #1 your year in numbers: everyone in the wrap
     id: 'busy', name: 'Serial tapper', at: 50, glow: '#C13BE0',
@@ -76,6 +85,14 @@ export const TEMPLATES = [
     more: (u) => (u.payments < 300 ? '' : (334 * 24) / u.payments < 20 ? `One payment every ${Math.round((334 * 24) / u.payments)} hours` : 'About one payment a day'), // the rate line needs 300+ payments
     award: (u) => `${num(u.payments)} payments on ${u.payment_days} days`,
   },
+  { // #2 your milestone payment: crossed 100 or more payments. Every milestone ends in 0, so 'th' is always right
+    id: 'milestone', name: 'History maker', at: 50, glow: '#E0A23B',
+    when: (u) => u.payments >= 100 && !!u.milestone_date,
+    say: () => 'This one made history. Frame the receipt.',
+    stat: (u) => `Your ${num(stone(u))}th payment`,
+    more: (u) => `Landed on ${day(u.milestone_date)}`,
+    award: (u) => `your ${num(stone(u))}th payment`,
+  },
   { // #5 top fan of a brand: top 5% at a brand with 1,000+ slicers, and 10+ visits
     id: 'regular', name: 'The usual', at: 30, glow: '#D9418F',
     when: (u) => u.top_brand_percentile <= 5 && u.top_brand_slicers >= 1000 && u.top_brand_visits >= 10,
@@ -83,6 +100,14 @@ export const TEMPLATES = [
     stat: (u) => `${num(u.top_brand_visits)} visits to ${u.top_brand}`,
     more: (u) => `Top ${u.top_brand_percentile}% of their fans`,
     award: (u) => `${num(u.top_brand_visits)} visits to ${u.top_brand}`,
+  },
+  { // #6 how often, quick commerce: 24+ orders at one app
+    id: 'quick', name: 'Rush order', at: 50, glow: '#2FBF8F',
+    when: (u) => u.quick_orders >= 24,
+    say: () => 'Planning ahead was never the plan.',
+    stat: (u) => `${num(u.quick_orders)} ${u.quick_app} orders`,
+    more: (u) => (334 / u.quick_orders < 1.5 ? 'Almost one a day' : `One every ${Math.round(334 / u.quick_orders)} days`),
+    award: (u) => `${num(u.quick_orders)} ${u.quick_app} orders`,
   },
   { // #7 your #1 person: 10+ payments to them and at least 1 back. First name only.
     id: 'bestie', name: 'Ride or die', at: 30, glow: '#E0569B',
@@ -124,8 +149,24 @@ export const TEMPLATES = [
     more: (u) => (u.fire_luck_percentile > 50 ? `Luckier than ${u.fire_luck_percentile}% of players` : ''), // the luck line only if luckier than half
     award: (u) => `${num(u.fire_best_win)} monies won in one go`,
   },
+  { // #14 monies slab jump: in a higher slab on 30 Nov than on 1 Jan
+    id: 'slab', name: 'Level up', at: 50, glow: '#2FA7C9',
+    when: (u) => u.monies_slab_to > u.monies_slab_from,
+    say: () => 'A hike with no appraisal meeting. Unheard of.',
+    stat: (u) => `${u.monies_slab_from}% slab to ${u.monies_slab_to}% slab`,
+    more: (u) => `${num(u.monies_earned)} monies on the way`,
+    award: (u) => `moving up to the ${u.monies_slab_to}% slab`,
+  },
+  { // #21 your rewards vs last year: ₹10+ of rewards in 2025, and 2026 at least 1.5x of that
+    id: 'glowup', name: 'Glow up', at: 50, glow: '#8BC53F',
+    when: (u) => u.rewards_2025 >= 10 && u.rewards_2026 >= 1.5 * u.rewards_2025,
+    say: () => 'Same you. Character development.',
+    stat: (u) => `${times(u)}x the rewards of 2025`,
+    more: (u) => `${inr(u.rewards_2026)} in rewards this year`,
+    award: (u) => `${times(u)}x the rewards of 2025`,
+  },
   { // #9 mood of the year: 20+ merchant payments
-    id: 'vibe', name: (u) => MOODS[u.mood].name, at: 36, glow: '#6A7BFF',
+    id: 'vibe', name: (u) => MOODS[u.mood].name, art: (u) => `vibe-${u.mood}`, at: 36, glow: '#6A7BFF',
     when: (u) => u.merchant_payments >= 20 && !!MOODS[u.mood],
     say: (u) => MOODS[u.mood].line,
     stat: (u) => `Mood of 2026: ${MOODS[u.mood].name}`,
@@ -136,11 +177,11 @@ export const TEMPLATES = [
 
 // One user's pack: the cards they qualify for, with the words already filled in.
 export function deal(user) {
-  return TEMPLATES.filter((t) => t.when(user)).map(({ when, name, say, stat, more, award, ...card }) => ({ ...card, name: typeof name === 'function' ? name(user) : name, say: say(user), stat: stat(user), more: more(user), award: award(user) }));
+  return TEMPLATES.filter((t) => t.when(user)).map(({ when, name, art, say, stat, more, award, ...card }) => ({ ...card, art: art ? art(user) : card.id, name: typeof name === 'function' ? name(user) : name, say: say(user), stat: stat(user), more: more(user), award: award(user) }));
 }
 
 if (import.meta.env.DEV) { // the check: a heavy user gets every card, a light one a thin pack, and no template leaks a blank
   const sizes = Object.values(USERS).map((u) => deal(u).length).join(',');
   const blank = Object.values(USERS).flatMap(deal).some((c) => /undefined|NaN/.test(c.name + c.say + c.stat + c.more + c.award));
-  console.assert(sizes === `${TEMPLATES.length},6,3` && !blank, 'wrap.js deal()', sizes);
+  console.assert(sizes === `${TEMPLATES.length},8,3` && TEMPLATES.length >= 12 && !blank, 'wrap.js deal()', sizes);
 }
