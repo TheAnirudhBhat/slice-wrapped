@@ -136,7 +136,7 @@ const LAYOUT = {
 // vary: each open card lands a little differently from the last (debug panel: Card pack: open card).
 // layout: one of LAYOUT. n: how many cards this user's pack has. wide: the screen's width, px. under: where the app bar ends, px down the screen.
 // 'Words in card' on this screen: where the big card starts, its size, and the row's line (the middle of the room left under the card, px below the screen's centre).
-export const fitOf = (h, foot, wide, under) => { const from = under + 32; const size = Math.min((wide - 48) / CARD_W, (h - foot - from - 110) / CARD_H); return { from, size, row: (from + CARD_H * size + h - foot) / 2 - h / 2 }; };
+export const fitOf = (h, foot, wide, under) => { const from = under + 32; const size = Math.min((wide - 48) / CARD_W, (h - foot - from - 110) / CARD_H); return { from, size, row: h / 2 - foot - 52 }; }; // row: the hand of cards rests on the bottom margin (a lying card is about 97 tall, so its foot is on the line the buttons used to stand on). It was halfway between the big card and that line. His note, 8 Dec: "the skewed cards should be lower"
 export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32, layout = 'corner', n = 8, wide = 402, under = 118) {
   const L = LAYOUT[layout] || LAYOUT.corner;
   let up = L.up; let end = L.end; let deckY = L.deck ? L.deck[1] ?? h / 2 - foot - 70 : 0;
