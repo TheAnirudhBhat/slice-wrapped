@@ -137,18 +137,21 @@ const LAYOUT = {
 // layout: one of LAYOUT. n: how many cards this user's pack has. wide: the screen's width, px. under: where the app bar ends, px down the screen.
 // 'Words in card' on this screen: where the big card starts, its size, and the row's line (the middle of the room left under the card, px below the screen's centre).
 // The last page: every card, three to a row, 32px in from each side ("the margin of the last screen should be 32"), in the
-// room from 16 under the app bar to 24 above the Share button. (Four to a row was tried on his word and taken back the same
-// day: "the 3-4 grid was better lets revert to that".) A card is as wide as three across allow, whatever the height. If the
-// rows fit with at least 8 between them, they spread over the room (never more than 32 apart) around its middle. If they do
-// not (a shorter phone, or a bigger pack), they start at the top, 16 apart, and the page scrolls under the button (his note,
-// 8 Dec: "this page can also have a scroll on some devices as we are adding a main CTA"). All in px from the screen's centre.
+// room from under the page's heading to 32 off the bottom; no button on this page (Share was its one button for an hour, then: "dont
+// need the main CTA to be share, it can go back as an icon on the top right"). (Four to a row was tried on his word and taken back the same
+// day: "the 3-4 grid was better lets revert to that".) A card is as wide as three across allow with 32 between them, whatever
+// the height ("way too close to each other, maintain more gap, each card can be made slightly smaller", then "cards can be more
+// smaller maintain more gap"). If the rows fit with at least 20 between them, they spread over the room (never more than 32
+// apart) around its middle. If they do not (a shorter phone, or a bigger pack), they start at the top, 28 apart, and the page scrolls (his note, 8 Dec: "this page
+// can also have a scroll on some devices"). All in px from the screen's centre.
 // first: the first row's centre. end: the last row's foot.
 export const gridOf = (n, h, foot, wide, under) => {
-  const roof = -h / 2 + under + 16; const bottom = h / 2 - (foot + 48 + 24); const rows = Math.ceil(n / 3);
-  const size = (wide - 64 - 24) / 3 / CARD_W; const tall = CARD_H * size; const fits = rows * tall + (rows - 1) * 8 <= bottom - roof;
-  const pitch = rows > 1 ? (fits ? Math.min((bottom - roof - tall) / (rows - 1), tall + 32) : tall + 16) : 0;
+  const pad = Math.max(32, foot - 18); const roof = -h / 2 + under + 134; // 134: the heading block (16 under the app bar, up to 88 tall) and 30 under it, as in his Figma frame of this page (node 112:1691)
+   const bottom = h / 2 - pad; const rows = Math.ceil(n / 3); // pad: the bottom margin, 32, more where the phone's safe area is deeper
+  const size = (wide - 64 - 64) / 3 / CARD_W; const tall = CARD_H * size; const fits = rows * tall + (rows - 1) * 20 <= bottom - roof; // 32 between cards across, the same as the margins (it was 12, then 20), and at least 20 down
+  const pitch = rows > 1 ? (fits ? Math.min((bottom - roof - tall) / (rows - 1), tall + 32) : tall + 28) : 0;
   const first = fits ? (roof + bottom) / 2 - ((rows - 1) / 2) * pitch : roof + tall / 2;
-  return { size, pitch, first, fits, across: (wide - 64 - CARD_W * size) / 2, end: first + (rows - 1) * pitch + tall / 2 };
+  return { size, pitch, first, fits, pad, across: (wide - 64 - CARD_W * size) / 2, end: first + (rows - 1) * pitch + tall / 2 };
 };
 export const fitOf = (h, foot, wide, under) => { const from = under + 32; const size = Math.min((wide - 48) / CARD_W, (h - foot - from - 110) / CARD_H); return { from, size, row: h / 2 - foot - 52 }; }; // row: the hand of cards rests on the bottom margin (a lying card is about 97 tall, so its foot is on the line the buttons used to stand on). It was halfway between the big card and that line. His note, 8 Dec: "the skewed cards should be lower"
 export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32, layout = 'corner', n = 8, wide = 402, under = 118) {
@@ -467,12 +470,15 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
           <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glareFace }} />
           {/* the 'Words in card' layout, after his Figma frame: the foot of the card is a tint of the art's own colour, fading in from
               63% down, and on it the line (Medium) and one small line (the stat). No other print at the foot. The sizes are his, kept
-              as shares of the card's width so they scale with it: on a 360 screen the line is 18.4/22.1, the small line 12.9/18.4
+              as shares of the card's width so they scale with it. Later, 8 Dec: "text in the card can be center aligned.. maintain 24
+              margin on left and right, so they always look center, and avoid orphan text": centred, 24px of the screen in from the card's
+              sides at any card size (the card is scaled, so the inset is divided by its scale), lines balanced so none ends on one word.
+              The sizes: on a 360 screen the line is 18.4/22.1, the small line 12.9/18.4
               and the name 22.1/29.5, each 24px in from the card's border. Shown only while the card is the big one. */}
           {words && (
             <>
               <div style={{ position: 'absolute', left: 0, right: 0, top: '63.1%', bottom: 0, background: tone ? `linear-gradient(to bottom, rgba(${tone}, 0) 0%, rgb(${tone}) 39.3%)` : undefined, opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }} />
-              <div style={{ position: 'absolute', left: 23.25, right: 23.25, bottom: 23.25, display: 'flex', flexDirection: 'column', gap: 5.82, opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }}>
+              <div style={{ position: 'absolute', left: 24 / (place.scale || 1), right: 24 / (place.scale || 1), bottom: 24 / (place.scale || 1), display: 'flex', flexDirection: 'column', gap: 5.82, textAlign: 'center', textWrap: 'balance', opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }}>
                 <p style={{ margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 14.54, lineHeight: '17.45px', letterSpacing: '0.29px', color: WHITE }}>{words.lead}</p>
                 <p style={{ margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 10.18, lineHeight: '14.54px', letterSpacing: '0.2px', color: 'rgba(255,255,255,0.7)' }}>{words.sub}</p>
               </div>
@@ -799,7 +805,7 @@ export default function PackGame({ onClose }) {
   const upAt = poseOf(step, step, true, high, null, null, false, foot, layout, N, wide, under); // where the face-up card sits in this layout: the tap hint goes there
   const fit = fitOf(high, foot, wide, under); const tableFar = Math.max(fit.row - 43, fit.from + CARD_H * fit.size - high / 2 + 54); // the table's top is 30 above this: under the row's far edge, and never nearer than 24px to the big card's foot
   const picked = done && focus != null ? hand[focus] || null : null; // the card picked out of the collection: then it is the only thing on screen
-  const grid = gridOf(N, high, foot, wide, under); const scrolls = done && !picked && !grid.fits; // the last page, when its rows run past the button: the page scrolls, under an app bar and a button that then need a ground of their own
+  const grid = gridOf(N, high, foot, wide, under); const scrolls = done && !picked && !grid.fits; // the last page, when its rows run past the bottom: the page scrolls, under an app bar that then needs a ground of its own
   const pick = (i) => { tick(BUZZ.pick); deck.current?.scrollTo({ top: 0 }); setLastFocus(i); setFocus(i); }; // a picked card is placed from the top of the page, so the page goes back there first
   const idle = useRef(false); // a card is picked and no thumb is on it: it turns by itself
   const held = useRef(false); // a thumb is on the picked card
@@ -1013,7 +1019,6 @@ export default function PackGame({ onClose }) {
           {/* In 'Words in card' the first screen's words are centred, 24 under the app bar, as in his Figma frame (node 112:1223); the line under the heading has no full stop there, so it has none anywhere. */}
           {/* two versions (debug panel, Card pack: text): the quirk leads with the stat under it, or the stat leads and the quirk sits under it */}
           {shown && layout !== 'inside' && <><h1 style={H1}>{statFirst ? shown.stat : shown.say}</h1><p style={BODY}>{statFirst ? shown.say : shown.stat}</p></>}
-          {/* the last screen has no heading and no line under it: just the cards (his note, 8 Dec: "we dont need the heading and subtext on this page") */}
         </motion.div>
       </AnimatePresence>
 
@@ -1025,8 +1030,18 @@ export default function PackGame({ onClose }) {
       {/* the cards: they are pulled up out of the open pack, then fan out */}
       {!sealed && (
         <div ref={deck} className="pk-deck" style={{ ...fill, perspective: 1100, pointerEvents: 'none', ...(done && focus == null ? { overflowX: 'hidden', overflowY: 'auto', pointerEvents: 'auto' } : null) }}>
-          {/* on the last page: something as low as the page should scroll, so the last row can come up clear of the button */}
-          {done && <div style={{ position: 'absolute', left: 0, width: 1, height: 1, top: `calc(50% + ${grid.end + foot + 72 - 1}px)` }} />}
+          {/* on the last page: something as low as the page should scroll, so the last row can come up to the bottom margin */}
+          {done && <div style={{ position: 'absolute', left: 0, width: 1, height: 1, top: `calc(50% + ${grid.end + grid.pad - 1}px)` }} />}
+          {/* the last page's heading, top-left, 16 under the app bar: his Figma frame of this page (node 112:1691; 8 Dec: "lets add a heading
+              on the last page", after it had been taken out earlier that day). It is on the cards' layer, so where the page scrolls it
+              goes up with the cards. It fades in once the cards have gathered, and again on the way back from a card. */}
+          <AnimatePresence>
+            {done && !picked && (
+              <motion.div key="wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={{ ...GENTLE, delay: calm ? 0 : (lastFocus != null ? 0.25 : 0.5) * SLOW }} style={{ position: 'absolute', left: 24, right: 24, top: under + 16, pointerEvents: 'none' }}>
+                <h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{N} cards, all yours. Tap one for a closer look.</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
           {hand.map((card, i) => {
             const pose = open ? poseOf(i, step, flipped, high, focus, lastFocus, vary, foot, layout, N, wide, under) : emerge(i, N);
             // Forming the collection: the cards fly in together, visible the whole way, each a beat after the last. (A version that
@@ -1086,12 +1101,6 @@ export default function PackGame({ onClose }) {
       {/* the app's spec: 16 above the iPhone's safe area (34), so 50 off the bottom; where there is no inset (the desktop preview) it is 50 as well, so the preview looks like the phone. His note, 8 Dec: "CTA is too close to the bottom.. match app spec.. ios safe area + 16". */}
       <div ref={bar} style={{ position: 'absolute', left: 24, right: 24, bottom: 'max(50px, calc(env(safe-area-inset-bottom, 0px) + 16px))', zIndex: 9, display: 'flex', flexDirection: 'column', alignItems: !open || fresh ? 'center' : 'flex-start', gap: 16, pointerEvents: done ? 'auto' : 'none' }}>
         {calm && nudge && (sealed || (open && !done)) && <motion.p key={sealed ? 'slide' : hint} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="pk-pill" style={{ ...text(12, 16, 500), letterSpacing: '0.24px', height: 36, padding: '0 16px', borderRadius: 18, display: 'flex', alignItems: 'center' }}>{sealed ? 'Slash across the top to open' : hint}</motion.p>}
-        {/* the last page has one button, Share: it is the thing to do there, so it is not an icon in the app bar on that page (his note,
-            8 Dec: "lets make share the main CTA on the bottom on this page"). It comes up from below as it fades in, once the cards have gathered. */}
-        {scrolls && <div style={{ position: 'absolute', left: -24, right: -24, top: -32, bottom: -80, zIndex: -1, pointerEvents: 'none', background: 'linear-gradient(to bottom, transparent, var(--page-bg) 32px)' }} />} {/* where the page scrolls, the cards go under the button: they fade into the page there */}
-        {done && !picked && (
-          <motion.button type="button" onClick={share} initial={{ opacity: 0, y: calm ? 0 : 32 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], delay: calm || lastFocus != null ? 0 : 0.85 * SLOW }} style={{ ...NO_SELECT, ...text(16, 24, 500, WHITE), width: '100%', height: 48, padding: '12px 24px', border: 'none', borderRadius: 100, background: MAGENTA, letterSpacing: '0.32px', cursor: 'pointer' }}>{copied ? 'Copied' : 'Share'}</motion.button>
-        )}
       </div>
 
 {/* the standard app bar, see-through: close, and share where there is something to share. With a card picked out of the
@@ -1099,8 +1108,8 @@ export default function PackGame({ onClose }) {
     "Maintain the back and the share, but we should not have the go-back CTA." */}
       <div ref={head} style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 9, background: scrolls ? 'var(--page-bg)' : undefined }}>
         <div style={{ height: 'var(--status-reserve, 54px)' }} />
-        {/* 'Words in card' keeps one title on every screen (his note, 8 Dec: "maybe we can have a permanent title.. saying slice recap"; his Figma frame of the first page, made after it, says "Year in slice", so that is what it says). The other layouts have the dots in the middle of the bar, which a title would run into. */}
-        <AppBar variant="standard" title={layout === 'inside' && !picked ? 'Year in slice' : null} leading={picked ? undefined : <CloseGlyph />} onBack={picked ? () => { tick(BUZZ.home); setFocus(null); } : onClose} actions={shown || picked ? [<ShareAction key="share" onShare={share} copied={copied} />] : []} />
+        {/* 'Words in card' keeps one title on every screen (his note, 8 Dec: "maybe we can have a permanent title.. saying slice recap"; his Figma frame of the first page, made after it, says "Year in slice", so that is what it says). Not on the last page: his frame of that page has a heading under the bar and no title in it. The other layouts have the dots in the middle of the bar, which a title would run into. */}
+        <AppBar variant="standard" title={layout === 'inside' && !done ? 'Year in slice' : null} leading={picked ? undefined : <CloseGlyph />} onBack={picked ? () => { tick(BUZZ.home); setFocus(null); } : onClose} actions={done || shown ? [<ShareAction key="share" onShare={share} copied={copied} />] : []} />
         <AnimatePresence>
           {/* only once a card is face up: not over the sealed pack or the face-down stack (his note: "should start after all the cards have flipped ... not before") */}
           {shown && progress && layout !== 'inside' && ( // in 'Words in card' the row of cards under the card is the pagination
