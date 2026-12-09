@@ -7,6 +7,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { WHITE, V_500 } from '../../tokens.js';
+import { rowLook, rowRise } from './rowLooks.js';
 
 const W = 246; const H = 344; // the card's own units, as every card in the pack
 const FONT = 'Rubik, sans-serif';
@@ -21,21 +22,22 @@ export const topOf = (hand) => TOP.map((id) => hand.find((c) => c.id === id)).fi
 // The row of cards under it, px from the screen's centre: face up, small, a slight fan, resting on the bottom margin.
 // focus: a card has been picked, so the row steps back. top: the card last picked, kept over the others on its way home.
 export const ROW = 0.26;
-export function rowOf(i, n, h, foot, wide, focus, top) {
+export function rowOf(i, n, h, foot, wide, focus, top, kind = 'fan') {
+  if (kind !== 'fan') { const r = rowLook(kind, i, n, wide, ROW); return { x: r.x, y: h / 2 - Math.max(32, foot - 18) - (H * ROW) / 2 - 6 + r.dy, scale: r.scale, rotate: r.rotate, rotateY: 180, opacity: focus == null ? 1 : 0, zIndex: i === top ? 39 : i }; } // another look from the debug panel (rowLooks.js), standing on the same line
   const gap = Math.min(40, (wide - 48 - W * ROW) / Math.max(1, n - 1)); const at = i - (n - 1) / 2;
   return { x: at * gap, y: h / 2 - Math.max(32, foot - 18) - (H * ROW) / 2 - 6 + Math.abs(at) * 1.2, scale: ROW, rotate: at * 1.6, rotateY: 180, opacity: focus == null ? 1 : 0, zIndex: i === top ? 39 : i };
 }
 // The card's size and where it starts. It and the line under it (40px: 20 of gap, 20 of text) sit in the middle of the room
 // between the app bar and the row. The card is as wide as the screen less 24 each side, smaller where that room is short:
 // then 24 stays clear over it and under its line.
-export const fitSummary = (h, foot, wide, under) => {
-  const room = h - Math.max(32, foot - 18) - 6 - H * ROW - under; const size = Math.min((wide - 48) / W, (room - 88) / H);
+export const fitSummary = (h, foot, wide, under, rise = 0) => { // rise: how much taller than one card the row is in its look (rowRise)
+  const room = h - Math.max(32, foot - 18) - 6 - H * ROW - rise - under; const size = Math.min((wide - 48) / W, (room - 88) / H);
   return { top: under + (room - H * size - 40) / 2, size };
 };
 
 // art: the cut-out set (CARD_SETS.cut) and box: its picture placer (cutBox), both handed in by PackGame, which imports this file.
-export default function SummaryCard({ hand, art, box, high, foot, wide, under, calm }) {
-  const { top, size } = fitSummary(high, foot, wide, under);
+export default function SummaryCard({ hand, art, box, high, foot, wide, under, calm, row = 'fan' }) {
+  const { top, size } = fitSummary(high, foot, wide, under, rowRise(row, hand.length, ROW));
   const tops = topOf(hand); const pile = [...hand.filter((c) => !tops.includes(c)).slice(0, PILE.length - tops.length), ...[...tops].reverse()]; // the three cards whose numbers are on it stand in front, the first of them foremost
   const places = PILE.slice(PILE.length - pile.length);
   return (

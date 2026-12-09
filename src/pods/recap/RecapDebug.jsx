@@ -7,10 +7,9 @@ import { loadSettings, saveSettings, subscribeSettings } from './data.js';
 // title, settings key, choices, and which games it belongs to. Only the picked game's options show under it;
 // an option with no games listed always shows.
 const OPTIONS = [
-  ['Recap: game', 'game', [['pack', 'Card pack'], ['book', 'Passbook'], ['vbook', 'Passbook vertical'], ['town', 'Town'], ['quiz', 'Quiz']]],
+  ['Recap: game', 'game', [['pack', 'Card pack'], ['book', 'Passbook'], ['vbook', 'Passbook vertical']]],
   ['Card pack: user', 'user', [['heavy', 'Power user'], ['regular', 'Regular'], ['light', 'Light']], ['pack', 'book', 'vbook']],
   ['Card pack: layout', 'layout', [['corner', 'Words on top'], ['inside', 'Words in card']], ['pack']],
-  ['Card pack: table (words in card)', 'tableTop', [['off', 'None'], ['round', 'Round table'], ['flat', 'Straight table'], ['mat', 'Mat'], ['slab', 'Slab']], ['pack']],
   ['Insight: text', 'lead', [['quirk', 'Quirk first'], ['stat', 'Stat first']], ['pack', 'book', 'vbook']],
   ['Card pack: cut', 'cut', [['finger', 'Follows your finger'], ['straight', 'Straight']], ['pack']],
   ['Card pack: pagination', 'progress', [['dots', 'On'], ['off', 'Off']], ['pack']],
@@ -18,16 +17,13 @@ const OPTIONS = [
   ['Card pack: shine', 'shine', [['iris', 'Iridescent'], ['gloss', 'Gloss']], ['pack']],
   ['Card pack: pack', 'packLook', [['tuck', 'Tuck box'], ['lockup', 'slice wrapped 2026'], ['wrapped', 'With S guy'], ['sguy', 'First S guy'], ['gem', 'Gem'], ['fan', 'Card fan'], ['box', 'Lidded box']], ['pack']],
   ['Card pack: card back', 'cardBack', [['simple', 'Simple'], ['weave', 'Weave'], ['rosette', 'Rosette'], ['prism', 'Prism'], ['satin', 'Satin']], ['pack']],
+  ['Card pack: cards below (words in card, summary card)', 'row', [['fan', 'Fan'], ['arc', 'Hand'], ['shelf', 'Straight row'], ['rows', 'Two rows']], ['pack']],
   ['Card pack: last page', 'end', [['summary', 'Summary card'], ['grid', 'Grid'], ['two', 'Two columns']], ['pack']],
   ['Card pack: art', 'cardSet', [['cut', 'Object in the corner'], ['named', 'Name in the art'], ['personal', 'Personal headline'], ['app', 'In-app style']], ['pack']],
   ['Passbook: summary page', 'bookSummary', [['off', 'Off'], ['on', 'On']], ['book']],
   ['Passbook: cover', 'bookCover', [['valentino', 'Valentino'], ['pearl', 'Pearl'], ['leather', 'Leather'], ['band', 'Foil band'], ['guilloche', 'Guilloche'], ['silver', 'Silver'], ['swirl', 'Neon swirl']], ['book']],
   ['Passbook: background', 'bookGround', [['mix', 'Plain covers, page colours inside'], ['grey', 'Grey'], ['wash', 'Page colours'], ['plain', 'White']], ['book']],
   ['Passbook vertical: page name', 'vbookName', [['label', 'Small label'], ['pattern', 'Name as background']], ['vbook']],
-  ['Town: style', 'style', [['toy', '3D toy'], ['day', 'Pixel, day']], ['town']],
-  ['Town: place pages', 'pages', [['town', 'Over the town'], ['flat', 'Flat']], ['town']],
-  ['Quiz: insights', 'count', [[8, '8'], [5, '5'], [3, '3']], ['quiz']],
-  ['Town: name tags', 'tags', [[true, 'On'], [false, 'Off']], ['town']],
 ];
 
 export default function RecapDebug() {

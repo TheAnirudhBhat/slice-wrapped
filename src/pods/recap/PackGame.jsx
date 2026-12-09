@@ -10,8 +10,7 @@
 // no mascot). An earlier S guy set is kept in cards/sguy.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
-import { MAGENTA } from './art.js';
-import { WHITE } from '../../tokens.js';
+import { V_500 as MAGENTA, WHITE } from '../../tokens.js';
 import AppBar from '../../components/AppBar.jsx';
 import { loadSettings, subscribeSettings } from './data.js';
 import { IPHONE, tick } from '../../utils/haptics.js';
@@ -20,6 +19,7 @@ import { USERS, deal, tie } from './wrap.js';
 import { copyFor } from './copy.js';
 import { TUCK_NOTCH, TuckBack, TuckFront, useTuck } from './TuckBox.jsx';
 import SummaryCard, { rowOf } from './SummaryCard.jsx';
+import { rowLook } from './rowLooks.js';
 
 // Three sets of card faces, picked in the debug panel (Card pack: art). Same eight ids in each.
 // dir: where the images are. tall: the images are 9:16 with the subject at card.at (the others are 3:4, centred).
@@ -246,7 +246,7 @@ export const gridOf = (n, h, foot, wide, under, words = 88, cols = 3) => {
   return { size, pitch, first, fits, pad, across: CARD_W * size + gap, end: first + (rows - 1) * pitch + tall / 2 };
 };
 export const fitOf = (h, foot, wide, under) => { const from = under + 32; const size = Math.min((wide - 48) / CARD_W, (h - foot - from - 110) / CARD_H); return { from, size, row: h / 2 - foot - 52 }; }; // row: the hand of cards rests on the bottom margin (a lying card is about 97 tall, so its foot is on the line the buttons used to stand on). It was halfway between the big card and that line. His note, 8 Dec: "the skewed cards should be lower"
-export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32, layout = 'corner', n = 8, wide = 402, under = 118, words = 88, cols = 3) {
+export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32, layout = 'corner', n = 8, wide = 402, under = 118, words = 88, cols = 3, row = 'fan') { // row: how the cards under a fitted card lie (rowLooks.js)
   const L = LAYOUT[layout] || LAYOUT.corner;
   let up = L.up; let end = L.end; let deckY = L.deck ? L.deck[1] ?? h / 2 - foot - 70 : 0;
   if (L.fit) { // the card starts 32 under the app bar. Its size also gives way on a short screen, to leave 110px for the fan
@@ -275,6 +275,7 @@ export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary
   // and get them all back at the end".
   const tray = () => {
     const left = n - step - 1; const gap = Math.min(13, (wide - 48 - CARD_W * 0.36) / Math.max(1, left - 1)); const at = i - step - 1 - (left - 1) / 2; // its place: 0 is the middle
+    if (row !== 'fan') { const r = rowLook(row, i - step - 1, left, wide, 0.36, true); return { x: r.x, y: deckY + r.dy, scale: r.scale, scaleY: 1, skewX: 0, rotate: r.rotate, rotateY: 0, opacity: 1, zIndex: n - i }; } // another look from the debug panel: these stand, they are not squashed to lie down
     return { x: at * gap, y: deckY + Math.abs(at) * 0.6, scale: 0.36, scaleY: 0.78, skewX: -at * 1.4, rotate: at * 1.6, rotateY: 0, opacity: 1, zIndex: n - i }; // a tight hand of cards: 13px apart at most, a slight lean and shear (it was 30px, 3 and 3.9 degrees a card, and the end cards came out as slanted slabs. His note, 8 Dec: "the skewed cards below are looking weird.. make them sharper.. and spread less")
   };
   if (i < step) return { x: 480, y: up[1], scale: up[2], rotate: 20, rotateY: 180, opacity: 0, zIndex: 0 }; // seen: off to the right
@@ -478,8 +479,6 @@ const THEME = `.pk{--pk-ground:rgba(0,0,0,0.16);text-wrap:pretty}
 .pk{--pk-shadow:0 4px 12px rgba(0,0,0,0.08);--pk-pack-shadow:0 10px 16px rgba(0,0,0,0.1)}
 [data-theme="dark"] .pk{--pk-shadow:0 8px 20px rgba(0,0,0,0.35);--pk-pack-shadow:0 14px 24px rgba(0,0,0,0.4)}
 .pk.pk-on{--pk-shadow:0 8px 20px rgba(0,0,0,0.16)}
-.pk{--pk-table:rgba(255,255,255,0.5);--pk-table-low:rgba(255,255,255,0.15);--pk-table-rim:rgba(255,255,255,0.8);--pk-table-lift:0 -6px 20px rgba(92,28,140,0.04);--pk-table-line:rgba(92,28,140,0.1);--pk-slab:#FFFFFF;--pk-slab-side:#E3CDEE}
-[data-theme="dark"] .pk{--pk-table:rgba(255,255,255,0.06);--pk-table-low:rgba(255,255,255,0.02);--pk-table-rim:rgba(255,255,255,0.12);--pk-table-lift:0 -6px 20px rgba(0,0,0,0.2);--pk-table-line:rgba(255,255,255,0.1);--pk-slab:#2B2533;--pk-slab-side:#15111B}
 .pk-on{--text-primary:#FFFFFF;--text-secondary:rgba(255,255,255,0.7);--text-tertiary:#FFFFFF}
 .pk-pill{background:rgba(0,0,0,0.06);color:var(--text-primary)}
 .pk-deck{scrollbar-width:none}.pk-deck::-webkit-scrollbar{display:none}
@@ -848,30 +847,6 @@ function Pack({ art, kind, count, calm, tear, dir, off, cut, tilt }) {
   );
 }
 
-// What the row of cards still to come lies on, in 'Words in card' (debug panel, Card pack: table). His note, 8 Dec: "the bottom
-// skewed cards can kind of be kept on a table or slab looking thing.. so it kind of fills the empty area.. experiment with a
-// few visuals here". Four tries. far: the row's far edge, px below the screen's centre (a card lying down is 86 tall, so 43
-// above the row's line). Each is drawn behind the cards and comes up from below with the row.
-//  round: a round table. Its edge is one big circle, so it bows the way the fan does, and it runs off the bottom of the screen.
-//  flat: the same table with a straight edge.
-//  mat: a dark play mat with a stitched line, rounded like a sheet, for the foil to shine against.
-//  slab: a block with a front face, standing clear of the bottom. It runs off both sides: with a full pack the fan is as wide as the screen, and cards hung over the ends of a shorter one.
-const TABLE_FILL = { background: 'linear-gradient(180deg, var(--pk-table) 0, var(--pk-table-low) 240px)', boxShadow: 'inset 0 1px 0 var(--pk-table-rim), var(--pk-table-lift)' };
-const TABLES = {
-  round: (far) => ({ left: '50%', marginLeft: -1050, width: 2100, height: 2100, top: `calc(50% + ${far - 30}px)`, borderRadius: '50%', ...TABLE_FILL }),
-  flat: (far) => ({ left: 0, right: 0, top: `calc(50% + ${far - 24}px)`, bottom: 0, ...TABLE_FILL }),
-  mat: (far) => ({ left: 0, right: 0, top: `calc(50% + ${far - 30}px)`, bottom: 0, borderRadius: '32px 32px 0 0', background: 'linear-gradient(180deg, #3A1578 0, #1A0B33 220px)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22), 0 -8px 24px rgba(40,10,80,0.2)' }),
-  slab: (far) => ({ left: -32, right: -32, top: `calc(50% + ${far - 18}px)`, height: 140, borderRadius: 28, background: 'var(--pk-slab)', boxShadow: 'inset 0 1px 0 var(--pk-table-rim), 0 10px 0 var(--pk-slab-side), 0 30px 28px -10px var(--pk-ground)' }),
-};
-// The round table is the one he picked to take further (8 Dec: "Round table"). Then: "the bottom table is too prominent.. it can be
-// simplified.. it should not be interacting with the bottom edge of the card above as much". So it is a faint surface with no
-// ring, and it starts at least 24px under the big card (see tableFar). No shadow under the hand of cards either ("we dont need a shadow below the skewed card deck"). count: cards in the row; the shadow is as wide as the hand (13px a card, see tray).
-const Table = ({ kind, far, calm }) => (
-  <motion.div initial={calm ? false : { opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: calm ? 0 : 40 }} transition={{ duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1] }} style={{ position: 'absolute', pointerEvents: 'none', ...TABLES[kind](far) }}>
-    {kind === 'mat' && <div style={{ position: 'absolute', inset: '10px 10px -2px', borderRadius: '24px 24px 0 0', border: '1px dashed rgba(255,255,255,0.22)' }} />}
-  </motion.div>
-);
-
 // Where you are in the pack, in the app bar between close and share: slice's own pagination, the DLS Dot Indicator, Pill type
 // (reference_dls_dot_indicator.md). 6px dots, 6 apart, the current one 12 wide; black at 20% and at 5%. Here that is the text
 // colour at those strengths, so it turns white in dark mode. at: how many cards have been turned so far.
@@ -978,7 +953,6 @@ export default function PackGame({ onClose }) {
   const [backKind, setBackKind] = useState(() => loadSettings().cardBack); // which back the cards wear (the key was `back`; renamed so the simple back shows over an older saved choice)
   useEffect(() => { if (BACKS[backKind]) return; loadBack().then(setBack, () => setBack(BACK_ART)); }, [backKind]); // only the 'weave' back needs this (a canvas pass and a JPEG encode on the main thread); it used to run on every open, in the middle of the page sliding in
   const [layout, setLayout] = useState(() => loadSettings().layout); // where the card and its words sit: one of LAYOUT
-  const [table, setTable] = useState(() => loadSettings().tableTop); // what the row of cards under a 'Words in card' card lies on: one of TABLES, or 'off'
   const [who, setWho] = useState(() => loadSettings().user); // whose year it is: one of USERS
   const hand = useMemo(() => deal(USERS[who] || USERS.heavy), [who]); const N = hand.length; // this user's pack: 3 to 8 cards
   const backArtNow = BACKS[backKind] || back || BACK_ART;
@@ -991,8 +965,9 @@ export default function PackGame({ onClose }) {
   const [freeCut, setFreeCut] = useState(() => loadSettings().cut !== 'straight'); // does the pack tear along the finger's own path, or straight across under the crimp
   const cutNow = useRef(noCut()); const [cut, setCut] = useState(cutNow.current); // the finger's cut so far: handlers write cutNow, paint() shows it
   const paint = () => { const c = cutNow.current; setCut({ line: [...c.line], gone: [...c.gone], chips: c.chips }); };
-  useEffect(() => subscribeSettings((v) => { setCards(v.cardSet); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress !== 'off'); setBackKind(v.cardBack); setLayout(v.layout); setTable(v.tableTop); setWho(v.user); setPackKind(v.packLook); }), []);
+  useEffect(() => subscribeSettings((v) => { setCards(v.cardSet); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress !== 'off'); setBackKind(v.cardBack); setLayout(v.layout); setWho(v.user); setPackKind(v.packLook); }), []);
   const [endPage, setEndPage] = useState(() => loadSettings().end); useEffect(() => subscribeSettings((v) => setEndPage(v.end)), []);
+  const [rowKind, setRowKind] = useState(() => loadSettings().row); useEffect(() => subscribeSettings((v) => setRowKind(v.row)), []); // how the cards under the main card lie: under the big card while flipping ('Words in card') and under the summary card (debug panel, Card pack: cards below)
   const cols = endPage === 'two' ? 2 : 3; // the grid: three across, or two with each card's name on it
   const summary = endPage !== 'grid' && endPage !== 'two'; // the last page: one summary card over a row of the cards (SummaryCard.jsx), or the grid of every card (debug panel, Card pack: last page)
   const set = CARD_SETS[cards] || CARD_SETS.named;
@@ -1027,7 +1002,7 @@ export default function PackGame({ onClose }) {
   const dealt = layout === 'inside' && !fresh && wasFresh.current ? 0.45 : 0; // seconds the pile takes to land, before it fans
   const shown = open && !done && flipped ? hand[step] || null : null; // the card whose line is on screen
   const upAt = poseOf(step, step, true, high, null, null, false, foot, layout, N, wide, under); // where the face-up card sits in this layout: the tap hint goes there
-  const fit = fitOf(high, foot, wide, under); const tableFar = Math.max(fit.row - 43, fit.from + CARD_H * fit.size - high / 2 + 54); // the table's top is 30 above this: under the row's far edge, and never nearer than 24px to the big card's foot
+  const fit = fitOf(high, foot, wide, under);
   const picked = done && focus != null ? hand[focus] || null : null; // the card picked out of the collection: then it is the only thing on screen
   // the last page's heading block is measured as it goes in (before the first paint), so the cards start a fixed 24 under it however its lines wrap
   const wrapUp = useRef(null); const [words, setWords] = useState(88);
@@ -1315,10 +1290,6 @@ export default function PackGame({ onClose }) {
         </motion.div>
       </AnimatePresence>
 
-      {/* the table under the row of cards still to come: there while there is a row (from the first card turned to the one before the last) */}
-      <AnimatePresence>
-        {LAYOUT[layout]?.fit && TABLES[table] && open && !done && (step > 0 || flipped) && step < N - 1 && <Table key={table} kind={table} far={tableFar} calm={calm} />}
-      </AnimatePresence>
 
       {/* the tuck box's far half: under the cards, so they come up out of it in front of its open flap */}
       {tucked && (sealed || boxOn) && <TuckBack m={tuck} calm={calm} />}
@@ -1332,7 +1303,7 @@ export default function PackGame({ onClose }) {
               goes up with the cards. It fades in as the cards start to gather (0.1s in, done by 0.55s), and the same on the way back from a
               card. It used to wait half a second for them: "last pages heading and subtext appear a little late, i feel". */}
           <AnimatePresence>
-            {done && !picked && summary && <SummaryCard key="summary" hand={hand} art={CARD_SETS.cut} box={cutBox} high={high} foot={foot} wide={wide} under={under} calm={calm} />}
+            {done && !picked && summary && <SummaryCard key="summary" hand={hand} art={CARD_SETS.cut} box={cutBox} high={high} foot={foot} wide={wide} under={under} calm={calm} row={rowKind} />}
             {done && !picked && !summary && (
               <motion.div key="wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={{ duration: 0.45 * SLOW, ease: 'easeOut', delay: calm ? 0 : 0.1 * SLOW }} style={{ position: 'absolute', left: 24, right: 24, top: under + 16, pointerEvents: 'none' }}>
                 {/* measured here, not on the motion.div: a ref on AnimatePresence's own child makes React 18 warn */}
@@ -1341,7 +1312,7 @@ export default function PackGame({ onClose }) {
             )}
           </AnimatePresence>
           {hand.map((card, i) => {
-            const at = !open ? (tucked ? boxed(i, N, out) : emerge(i, N)) : summary && done && focus !== i ? rowOf(i, N, high, foot, wide, focus, lastFocus) : poseOf(i, step, flipped, high, focus, lastFocus, vary, foot, layout, N, wide, under, words, cols); // under the summary card the cards lie in a row; a picked card is placed as on the grid
+            const at = !open ? (tucked ? boxed(i, N, out) : emerge(i, N)) : summary && done && focus !== i ? rowOf(i, N, high, foot, wide, focus, lastFocus, rowKind) : poseOf(i, step, flipped, high, focus, lastFocus, vary, foot, layout, N, wide, under, words, cols, rowKind); // under the summary card the cards lie in a row; a picked card is placed as on the grid
             const pose = done && focus === i ? { ...at, y: at.y + lift } : open && !done && i < step && sides.current[i] < 0 ? { ...at, x: -at.x, rotate: -(at.rotate || 0) } : at; // picked on a scrolled page: the middle of what is on screen, not of the page
             // Forming the collection: the cards fly in together, visible the whole way, each a beat after the last. (A version that
             // kept them hidden until they had spread out, to avoid any crossing, made them pop in near their places and read as a glitch.

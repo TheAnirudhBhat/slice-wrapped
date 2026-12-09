@@ -354,7 +354,7 @@ export default function PassbookVerticalGame({ onClose, opts }) {
       <AnimatePresence>
         {summary && at === last && (
           <motion.div key="end" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: calm ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }} style={{ position: 'absolute', left: 24, right: 24, bottom: 'max(40px, calc(env(safe-area-inset-bottom, 0px) + 16px))', zIndex: 10, display: 'flex', gap: 12 }}>
-            <button type="button" onClick={closeBook} style={{ ...CTA, border: '1px solid var(--outline-bold)', background: 'transparent', color: '#D30AD7' }}>Close passbook</button>
+            <button type="button" onClick={closeBook} style={{ ...CTA, border: '1px solid var(--outline-bold)', background: 'transparent', color: '#D30AD7' }}>Flip</button>
             <button type="button" onClick={share} style={{ ...CTA, border: 'none', background: '#D30AD7', color: '#FFFFFF' }}>{copied ? 'Copied' : 'Share'}</button>
           </motion.div>
         )}
