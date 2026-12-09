@@ -6,7 +6,7 @@
 // the same picture as on that summary, mirrored as he placed it). Under it the cards in a straight row across the screen,
 // 24 in from each side, each a little over the one before it. (Before: the year in three numbers and a pile of the cards'
 // objects, and a line under the card saying the cards could be tapped.)
-// ponytail: no film on this card, it is flat. Give it the cards' film (IRIS in PackGame.jsx) if it stays.
+// As the deck's big card it wears the cards' film (SummaryFace's ground / film / ink, from PackGame.jsx); this page's own card stays flat.
 import React from 'react';
 import { motion } from 'framer-motion';
 import { WHITE, V_500 } from '../../tokens.js';
@@ -46,13 +46,20 @@ export const fitSummary = (h, foot, wide, under, rise = 0) => { // rise: how muc
 // The card's face, in the card's own 246 x 344 units, on a Valentino ground (the caller's). Also the face of the summary when it
 // is the last card of the deck (PackGame's strip, his note of 10 Dec: "The last card should also appear the same way as the
 // others. It should be a part of the deck.").
-export const SummaryFace = ({ name, line }) => (
+// The film, when this is the deck's big card (his note, 10 Dec: "Also, that holographic effect is missing on the last summary
+// page."): ground, the faint whole-card film under the picture; film(box), the object's film masked by the picture (PIC, its
+// place and its mirror); ink, the words' film style. PackGame's Card passes them; anywhere else the face stays flat.
+export const PIC = { src: '/recap/summary-characters.svg', left: 34.76 / K, top: 205.96 / K, width: 369.21 / K, height: 369.21 / K };
+const inked = (ink, text) => (ink ? <>{text}<motion.span aria-hidden="true" style={ink}>{text}</motion.span></> : text);
+export const SummaryFace = ({ name, line, ground = null, film = null, ink = null }) => (
   <>
-    <img src="/recap/summary-characters.svg" alt="" draggable={false} style={{ position: 'absolute', left: 34.76 / K, top: 205.96 / K, width: 369.21 / K, height: 369.21 / K, maxWidth: 'none', transform: 'scaleX(-1)' }} />
+    {ground}
+    <img src={PIC.src} alt="" draggable={false} style={{ position: 'absolute', left: PIC.left, top: PIC.top, width: PIC.width, height: PIC.height, maxWidth: 'none', transform: 'scaleX(-1)' }} />
+    {film && film({ inset: 'auto', left: PIC.left, top: PIC.top, width: PIC.width, height: PIC.height, scaleX: -1, WebkitMaskImage: `url(${PIC.src})`, maskImage: `url(${PIC.src})`, WebkitMaskSize: '100% 100%', maskSize: '100% 100%', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat' })}
     <div style={{ position: 'absolute', left: 40.26 / K, top: 39.66 / K, width: 276 / K, display: 'flex', flexDirection: 'column', gap: 8 / K, color: WHITE }}>
-      <p style={BODY_L}>Thank you, {name}</p>
-      <p style={{ ...H1, width: 253.68 / K }}>{tie(line.heading)}</p>
-      <p style={{ ...BODY_L, width: 233.31 / K, color: 'rgba(255,255,255,0.7)' }}>{tie(line.subtext)}</p>
+      <p style={{ ...BODY_L, position: 'relative' }}>{inked(ink, `Thank you, ${name}`)}</p>
+      <p style={{ ...H1, width: 253.68 / K, position: 'relative' }}>{inked(ink, tie(line.heading))}</p>
+      <p style={{ ...BODY_L, width: 233.31 / K, color: 'rgba(255,255,255,0.7)', position: 'relative' }}>{inked(ink, tie(line.subtext))}</p>
     </div>
     <div style={{ position: 'absolute', inset: 0, borderRadius: 16, boxShadow: 'inset 0 0 0 5px rgba(255,255,255,0.28), inset 0 0 0 6px rgba(0,0,0,0.25)' }} /> {/* the cards' own edge: his Border, light and Border, line */}
   </>
