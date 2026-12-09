@@ -263,7 +263,7 @@ export const rowPlace = (p, count, deckY, wide, kind) => {
 // it switches in the center." So one row of n places for the whole flow: the cards in order, the summary the last of them (it is
 // the deck's last card, n - 1: "The last card should also appear the same way as the others. It should be a part of the deck.",
 // 10 Dec). A card seen goes back down to its own place face up; the place of the card in play is empty. At the end no card
-// leaves the row: the one shown in the middle (focus; none is the summary) is a copy (PackGame), its place raised 10 and on top.
+// leaves the row: the one shown in the middle (focus; none is the summary) is a copy (PackGame), its place lifted 10, in its own stacking.
 export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32, layout = 'corner', n = 8, wide = 402, under = 118, words = 88, cols = 3, row = 'fan', strip = false) { // row: how the cards under a fitted card lie (rowLooks.js)
   const L = LAYOUT[layout] || LAYOUT.corner;
   let up = L.up; let end = L.end; let deckY = L.deck ? L.deck[1] ?? h / 2 - foot - 70 : 0;
@@ -273,7 +273,7 @@ export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary
     end = [0, (under + h - foot) / 2 - h / 2, size]; // the last card has no row under it, so it sits in the middle of the room under the app bar (his note, 8 Dec: "the last card can be centered.. as there is no deck at the bottom")
   }
   strip = strip && !!L.fit;
-  if (strip && (i < step || step === n)) { const r = rowPlace(i, n, deckY, wide, row); return { ...r, rotateY: 180, ...(step === n && (focus ?? n - 1) === i ? { y: r.y - 10, zIndex: 40 } : null) }; }
+  if (strip && (i < step || step === n)) { const r = rowPlace(i, n, deckY, wide, row); return { ...r, rotateY: 180, ...(step === n && (focus ?? n - 1) === i ? { y: r.y - 10 } : null) }; } // the one shown is only lifted, never put over the others (his note, 10 Dec: "In the pagination, the selected card should never overlap the others. It should just be a little move up, slightly, like it's moving up right now.")
   if (strip && i === step && flipped && step === n - 1) return { x: up[0], y: up[1], scale: up[2], rotate: 0, rotateY: 180, opacity: 1, zIndex: 20 }; // the summary lands straight, as its copy at the end stands // seen: face up in its place
   if (step === n && focus === i) return L.fit ? { x: end[0], y: end[1], scale: end[2], rotate: 0, rotateY: 180, opacity: 1, zIndex: 40 } : { x: 0, y: -16, scale: 1.4, rotate: 0, rotateY: 180, opacity: 1, zIndex: 40 }; // picked out of the collection, alone: it and its two lines sit centred in the room under the app bar, so a little below the screen's own middle
   if (step === n) { // the collection (see gridOf)
@@ -331,6 +331,16 @@ const TUCK_RISE = (CARD_H * (1 - FIT)) / 2;
 const boxed = (i, n, out, sink = 0) => ({ x: 0, y: DECK_DY + sink - (out ? TUCK_RISE + i * 1.5 : 0), scale: FIT, rotate: 0, rotateY: 0, opacity: 1, zIndex: n - i });
 const BACK_IN = 0.45; // seconds the card before takes to come back in, when you go back a card
 const EXIT = 0.28; // seconds a face-up card takes to leave when the next is asked for
+// A step asked for while a card is still moving, in the strip (debug panel, Card pack: fast taps). His note, 10 Dec: "we need
+// some sort of handling for when the user switches the pages really fast. He taps the forward tap, tap, tap, tap, tap really
+// fast and then goes back really fast. That should be smooth and seamless", then "We should just appearance-switch cards in that
+// scenario. Like we're doing in the end but if the user does it in between the card motions maybe blocking the user till the
+// animation happens is also a good solution. Consider which is the best user experience, and let's push that. Let's make the
+// top two." 'switch': the cards go at once to their places and the new card fades in, as on the last page. 'wait': the tap is
+// ignored until the move has landed. At rest a step is always the full move.
+export const stepKind = (mode, moving) => (!moving ? 'full' : mode === 'wait' ? 'drop' : 'swap');
+const RUSH = 280; // ms: an item in the middle replaced sooner than this was passing through, so it goes and the next comes at once (no fades piling up)
+if (import.meta.env.DEV) console.assert(stepKind('switch', false) === 'full' && stepKind('wait', false) === 'full' && stepKind('switch', true) === 'swap' && stepKind('wait', true) === 'drop', 'stepKind');
 const SLOW = (import.meta.env.DEV && Number(new URLSearchParams(window.location.search).get('slow'))) || 1; // ?slow=6 plays the opening six times slower, to review it
 const MOVE = { type: 'spring', stiffness: 170 / SLOW ** 2, damping: 20 / SLOW }; // a little overshoot, so cards land rather than stop
 const PACK_OFF = { duration: 0.7 * SLOW, ease: [0.45, 0, 0.85, 0.6] }; // the pack lowering away: a slow start, then it goes
@@ -593,11 +603,12 @@ function Hero({ card, words }) {
 
 function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from = IN_PACK, calm, onPick, loose, onLean, flip = FLIP, foil, iris, words, still = null, pull = null, title = 0 }) {
   const { zIndex, rotateY, opacity = 1, ...place } = pose;
+  const { zIndex: z0, ...start } = from; // eslint-disable-line no-unused-vars -- a zIndex in `initial` makes it a motion value, and the card's stacking (style zIndex) then never changes again: the card in play stayed under the one leaving
   const inCard = !!words; const [tone, setTone] = useState(null); // the foot tint, for the 'Words in card' layout
   // The card's fade is put on its two faces, not on the card: the card keeps its 3D (preserve-3d) for the turn, and iPhone
   // Safari does not apply opacity to a preserve-3d element's turned children. (On the phone the other cards stayed at full
   // strength behind a picked card, the bottom row showing under it.)
-  const fade = { opacity }; const fadeMove = { duration: move.duration === 0 ? 0 : 0.25 * SLOW, delay: move.opacity?.delay || 0 };
+  const fade = { opacity }; const fadeMove = { duration: move.duration === 0 || move.opacity?.duration === 0 ? 0 : 0.25 * SLOW, delay: move.opacity?.delay || 0 };
   const turn = useSpring(rotateY * flip.spin, { stiffness: flip.stiffness / SLOW ** 2, damping: 2 * Math.sqrt(flip.stiffness) / SLOW }); // critically damped: the card turns and stops face up. (The springs used to be looser, about 0.7 of this, and every flip swung 7 to 9 degrees past flat and came back. His note, 7 Dec: "The card flips a little over... it should not flip a little over like it's doing. Kind of looks weird.")
   const on = useMotionValue(0);
   // wait: ms before the turn starts, for a card coming over from the deck. It leaves and grows a little first, then turns in
@@ -605,8 +616,9 @@ function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from 
   // and then flips. Can it scale and flip sort of at the same time", then, when the turn started at once, "It should not flip
   // as soon as we pick it. It should scale slightly and start flipping in the middle of the motion, not at the start of it."
   const waits = useRef(wait); waits.current = wait; // read at the moment the turn is asked for: a later render with a different wait must not restart it
+  const snaps = useRef(false); snaps.current = !!move.snap; // a switch in place (PackGame's 'switch'): the card is turned at once, no turn seen
   useEffect(() => {
-    const w = waits.current;
+    const w = waits.current; if (snaps.current) { turn.jump(rotateY * flip.spin); return undefined; }
     if (rotateY !== 180 || !w || calm) { turn.set(rotateY * flip.spin); return undefined; }
     const t = setTimeout(() => turn.set(180 * flip.spin), w * SLOW);
     return () => clearTimeout(t);
@@ -651,7 +663,7 @@ function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from 
   const art = { ...fill, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `50% ${set.tall ? card.at : 50}%` };
   const side = { ...fill, borderRadius: 16, overflow: 'hidden', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
   return (
-    <motion.div data-haptic="off" initial={from} animate={{ scaleY: 1, skewX: 0, ...place }} transition={move} onTap={onPick} onPan={loose ? (e, info) => onLean(info.offset.x, info.offset.y) : undefined} onPanEnd={loose ? () => onLean(0, 0) : undefined} role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} aria-label={onPick ? card.name : undefined} onKeyDown={onPick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } } : undefined} style={{ position: 'absolute', left: '50%', top: '50%', width: CARD_W, height: CARD_H, marginLeft: -CARD_W / 2, marginTop: -CARD_H / 2, zIndex, transformStyle: 'preserve-3d', pointerEvents: onPick || loose ? 'auto' : undefined, cursor: loose ? 'grab' : onPick ? 'pointer' : undefined, touchAction: loose ? 'none' : undefined, outline: 'none' }}>
+    <motion.div data-haptic="off" initial={start} animate={{ scaleY: 1, skewX: 0, ...place }} transition={move} onTap={onPick} onPan={loose ? (e, info) => onLean(info.offset.x, info.offset.y) : undefined} onPanEnd={loose ? () => onLean(0, 0) : undefined} role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} aria-label={onPick ? card.name : undefined} onKeyDown={onPick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } } : undefined} style={{ position: 'absolute', left: '50%', top: '50%', width: CARD_W, height: CARD_H, marginLeft: -CARD_W / 2, marginTop: -CARD_H / 2, zIndex, transformStyle: 'preserve-3d', pointerEvents: onPick || loose ? 'auto' : undefined, cursor: loose ? 'grab' : onPick ? 'pointer' : undefined, touchAction: loose ? 'none' : undefined, outline: 'none' }}>
       <motion.div style={{ ...fill, x: slideX, rotateZ: slideLean, rotateY: rotY, rotateX: rotX, transformStyle: 'preserve-3d', willChange: foil ? 'transform' : undefined }}> {/* only the card in play and the next are kept as moving layers; the small ones in the row are drawn at their own size, so they stay crisp */}
         <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, background: MAGENTA, boxShadow: 'var(--pk-shadow)' }}>
           {/* 'simple' is no image: flat Valentino, the wordmark and one hairline (his note, 8 Dec: "lets try a simplified card back") */}
@@ -743,15 +755,11 @@ const LEAVE = { opacity: 0, transition: { duration: 0.35 * SLOW, ease: 'easeInOu
 // A tap in the hold goes straight to the glide. The box takes no tap until it has landed, and its hint waits for that too.
 //  glow: two soft round glows, magenta into lilac at the top and peach into lilac at the bottom. They bloom with the words and
 //        settle fainter. The words fade up; the box rises a little way and grows a touch.
-//  curtain: two bands of colour, half the screen each, frame the words between them, then draw back to thin edges as the words go
-//        up and the box comes up through the gap. The heading comes in a word at a time.
 // Only transform and opacity move, each on its own layer; the colours are plain gradients, no blur.
 const GLIDE = [0.65, 0, 0.35, 1]; const LINE_IN = { duration: 0.8 * SLOW, ease: [0.22, 1, 0.36, 1] };
 const INTROS = {
   glow: { at: [0.35, 0.6], hold: 2.6, glide: 1, away: { opacity: 0, y: 24, scale: 0.96 }, rise: [0.04, 1], from: { opacity: 0, scale: 0.8 }, bloom: { opacity: 1, scale: 1 }, relax: { opacity: 0.7, scale: 0.9 }, place: { left: '-25%', right: '-25%', height: '70%' }, edge: '-30%',
     wash: ['radial-gradient(closest-side, rgba(211,10,215,0.18), rgba(180,140,255,0.09) 55%, rgba(180,140,255,0))', 'radial-gradient(closest-side, rgba(255,176,143,0.26), rgba(180,140,255,0.09) 55%, rgba(180,140,255,0))'] },
-  curtain: { split: true, at: [0.45, 0.9], hold: 2.9, glide: 1, away: { opacity: 0, y: 140, scale: 1 }, rise: [0.14, 1.05], from: { opacity: 0, scaleY: 0.6 }, bloom: { opacity: 1, scaleY: 1 }, relax: { opacity: 1, scaleY: 0.28 }, place: { left: 0, right: 0, height: '40%' }, edge: 0,
-    wash: ['linear-gradient(180deg, rgba(180,140,255,0.24), rgba(211,10,215,0.08) 60%, rgba(211,10,215,0))', 'linear-gradient(0deg, rgba(255,176,143,0.28), rgba(211,10,215,0.08) 60%, rgba(211,10,215,0))'] },
 };
 const TAIL = 160; // ms of the finger's path the slash shows
 const SLIVERS = 22; const SLIVER = PACK_W / SLIVERS;
@@ -1019,6 +1027,9 @@ export default function PackGame({ onClose }) {
   const paint = () => { const c = cutNow.current; setCut({ line: [...c.line], gone: [...c.gone], chips: c.chips }); };
   useEffect(() => subscribeSettings((v) => { setCards(v.cardSet); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress !== 'off'); setBackKind(v.cardBack); setLayout(v.cardLayout); setWho(v.user); setPackKind(v.packLook); }), []);
   const [endPage, setEndPage] = useState(() => loadSettings().end); useEffect(() => subscribeSettings((v) => setEndPage(v.end)), []);
+  const [fastKind, setFastKind] = useState(() => loadSettings().cardFast || 'switch'); useEffect(() => subscribeSettings((v) => setFastKind(v.cardFast || 'switch')), []); // a tap while a card is moving: see stepKind
+  const [swap, setSwap] = useState(false); // the last step was a switch in place: the card in play is shown by its copy in the middle (see stepKind)
+  const changedAt = useRef(0); const rush = useRef(false); const changed = () => { const now = performance.now(); rush.current = now - changedAt.current < RUSH; changedAt.current = now; }; // the item in the middle changes: was the last one only passing through?
   const [rowKind, setRowKind] = useState(() => loadSettings().cardRow); useEffect(() => subscribeSettings((v) => setRowKind(v.cardRow)), []); // how the cards under the main card lie: under the big card while flipping ('Words in card') and under the summary card (debug panel, Card pack: cards below)
   const cols = endPage === 'two' ? 2 : 3; // the grid: three across, or two with each card's name on it
   const summary = endPage !== 'grid' && endPage !== 'two'; // the last page: one summary card over a row of the cards (SummaryCard.jsx), or the grid of every card (debug panel, Card pack: last page)
@@ -1069,9 +1080,10 @@ export default function PackGame({ onClose }) {
   // The strip turns that round (his note, 10 Dec: "The weird artifacting is that the card is in the center, so it just randomly
   // appears at the bottom. When the user switches the cards, it should elegantly pop in the bottom right. It should not already
   // be there. It should not be noticeable. It should be very subtly just put in there. It should not even fade, and it should
-  // slide from behind the card."): the next card sets off at once, and the one leaving waits a moment (see `leaving` in the
-  // render), then slides down under it into its own place, face up, at full strength.
-  const hold = wasFresh.current || strip ? 0 : EXIT;
+  // slide from behind the card."): the one leaving slides down into its own place, face up, at full strength, under the card
+  // coming in (see `leaving` in the render). It still goes first: the next card waits hold, as before the row (his note,
+  // 10 Dec: "Now one card is coming over the other, and then the card behind it is leaving. It's not looking good.").
+  const hold = wasFresh.current ? 0 : EXIT;
   // rest: the step the last move has landed on. In the strip the cards' film (live, foil) and lean follow it, not step, so the
   // card leaving, the one in play and the one coming each keep their look for the whole move, and a row card changes only once
   // nothing is moving. His notes, 10 Dec: "I notice when the next card comes in, the card before it loses its shine, or
@@ -1103,11 +1115,19 @@ export default function PackGame({ onClose }) {
   // item shown, ahead of the render.
   const solo = strip ? null : focus;
   const seen = useRef(null); seen.current = focus;
-  const page = (p) => { const q = Math.max(0, Math.min(N - 1, p)); const f = q === N - 1 ? null : q; if (f === seen.current) return; seen.current = f; tick(BUZZ.zip); setFocus(f); if (f != null) setLastFocus(f); };
+  const page = (p) => { const q = Math.max(0, Math.min(N - 1, p)); const f = q === N - 1 ? null : q; if (f === seen.current) return; seen.current = f; tick(BUZZ.zip); changed(); setFocus(f); if (f != null) setLastFocus(f); };
   const places = strip ? Array.from({ length: N }, (_, p) => rowPlace(p, N, fit.row, wide, rowKind)) : [];
   const rowTop = strip ? Math.min(...places.map((r) => r.y - (CARD_H * r.scale * r.scaleY) / 2)) - 10 : 0; const rowFoot = strip ? Math.max(...places.map((r) => r.y + (CARD_H * r.scale * r.scaleY) / 2)) : 0; // px from the centre; the raised place included
   const scrub = (e) => { if (e.type === 'pointerdown') { try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the scrub still works over the row */ } } else if (!e.buttons) return; const x = local(e)[0] - wide / 2; page(places.reduce((b, r, p) => (Math.abs(r.x - x) < Math.abs(places[b].x - x) ? p : b), 0)); };
   const big = { x: 0, y: fit.from + (CARD_H * fit.size) / 2 - high / 2, scale: fit.size, rotate: 0 }; // the card shown: where the card in play was
+  // A switch in place (stepKind 'swap'): the real card in play is hidden in its place and its copy shows in the middle, coming
+  // and going like the last page's items. unswap: a full move right after one; the copy goes at once and the real card, in the
+  // same place under it, takes over. middle: the item in the middle, if a copy is showing, and where.
+  const swapping = strip && swap && open && !done && flipped;
+  const wasSwap = useRef(false); useEffect(() => { wasSwap.current = swapping; });
+  const unswap = strip && wasSwap.current && !swapping && !done;
+  const { rotateY: _r, zIndex: _z, opacity: _o, ...upPlace } = upAt; // eslint-disable-line no-unused-vars
+  const middle = done && strip ? { it: picked || hand[N - 1], at: big } : swapping && shown ? { it: shown, at: upPlace } : null;
   const swipe = useRef(null); // the finger on the middle item: where it went down
   const flick = (e) => { const s = swipe.current; swipe.current = null; if (!s) return; const q = local(e); const dx = q[0] - s[0]; const dy = q[1] - s[1]; const at = seen.current ?? N - 1;
     if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) page(at + (dx < 0 ? 1 : -1)); else if (Math.hypot(dx, dy) < 10) page(at + (q[0] < wide * 0.3 ? -1 : 1)); }; // a swipe goes the way it is thrown; a tap on the left 30% goes back, elsewhere on
@@ -1157,11 +1177,17 @@ export default function PackGame({ onClose }) {
   // The strip has no page after its last card: once the summary has come up and landed face up, the end (paging) takes over by
   // itself (toEnd), with no tap. A tap meanwhile, forward, does nothing more; back cancels it.
   const toEnd = useRef(null);
-  const next = () => { if (!free(false) || (strip && last && flipped)) return; tick(!flipped ? BUZZ.flip : last ? BUZZ.deal : BUZZ.across); mark(EXIT + 0.7, false);
+  // In the strip a tap while a card is moving follows the fast-taps setting (stepKind): 'wait' drops it; 'switch' changes the
+  // card in place (swap; only from one card to another, not the first turn nor back to the stack), and a switch is itself a
+  // short move (0.3s), so taps inside it switch again. Outside the strip, the old lock (free) as it was.
+  const moving = () => performance.now() < busy.current.till;
+  const next = () => { if (strip ? (last && flipped) || (fastKind === 'wait' && moving()) : !free(false)) return; const sw = strip && fastKind === 'switch' && flipped && moving();
+    tick(!flipped ? BUZZ.flip : last ? BUZZ.deal : BUZZ.across); changed(); setSwap(sw); mark(sw ? 0.3 : EXIT + 0.7, false);
     if (!flipped) setFlipped(true); else if (last) { setStep(N); setFlipped(false); } else setStep(step + 1);
-    if (strip && flipped && step + 1 === N - 1) toEnd.current = setTimeout(() => { setStep(N); setFlipped(false); }, calm ? 0 : (EXIT + 0.85) * 1000 * SLOW); }; // EXIT, then the 0.7s move with its turn settling a little after
+    if (strip && flipped && step + 1 === N - 1) toEnd.current = setTimeout(() => { setStep(N); setFlipped(false); }, calm ? 0 : (sw ? 0.3 : EXIT + 0.85) * 1000 * SLOW); }; // EXIT, then the 0.7s move with its turn settling a little after
   // back a card: the one face up goes back on the deck and the one before it comes back in. From the first card, it turns face down again.
-  const prev = () => { if (!free(true)) return; clearTimeout(toEnd.current); tick(BUZZ.across); mark(EXIT + BACK_IN, true); if (step > 0) setStep(step - 1); else setFlipped(false); };
+  const prev = () => { if (strip ? fastKind === 'wait' && moving() : !free(true)) return; const sw = strip && fastKind === 'switch' && step > 0 && moving();
+    clearTimeout(toEnd.current); tick(BUZZ.across); changed(); setSwap(sw); mark(sw ? 0.3 : EXIT + BACK_IN, true); if (step > 0) setStep(step - 1); else setFlipped(false); };
   // On iPhone a tap acts on its click, not on the finger lifting: the tick comes from the switch under the finger (Feel), which
   // toggles on the click, and the last card's tap takes the stage (and that switch) away. Acting on the lift left that one tap
   // silent. If no click comes within 80ms, it acts anyway.
@@ -1180,7 +1206,7 @@ export default function PackGame({ onClose }) {
       else { await navigator.clipboard.writeText(line); setCopied(true); setTimeout(() => setCopied(false), 1600); }
     } catch { /* the share sheet was closed */ }
   };
-  const again = () => { clearTimeout(toEnd.current); tuck.reset(); setOut(false); setBoxOn(false); sides.current = {}; tear.set(0); setDir(0); cutNow.current = noCut(); paint(); setPhase('sealed'); setStep(0); setFlipped(false); setFocus(null); setLastFocus(null); };
+  const again = () => { clearTimeout(toEnd.current); setSwap(false); tuck.reset(); setOut(false); setBoxOn(false); sides.current = {}; tear.set(0); setDir(0); cutNow.current = noCut(); paint(); setPhase('sealed'); setStep(0); setFlipped(false); setFocus(null); setLastFocus(null); };
   const whoWas = useRef(who); // another user's pack: start again from the sealed pack
   useEffect(() => { if (whoWas.current !== who) { whoWas.current = who; again(); } }, [who]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1382,10 +1408,8 @@ export default function PackGame({ onClose }) {
         {hello && sealed && (
           <motion.div key="hello" initial={intro === 'rest' && !calm ? { opacity: 0 } : false} animate={{ opacity: 1, y: intro === 'hold' ? travel : 0 }} exit={LEAVE} transition={{ opacity: GENTLE, y: intro === 'hold' ? { duration: 0 } : { duration: I.glide * SLOW, ease: GLIDE } }} style={{ position: 'absolute', left: 24, right: 24, top: under + 24, textAlign: 'center', pointerEvents: 'none', willChange: 'transform, opacity' }}>
             <div ref={helloAt}>
-              {I.split
-                ? <h1 style={H1}>{hi.heading.split(' ').map((w, k, all) => <motion.span key={k} initial={intro === 'rest' ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ ...LINE_IN, delay: (I.at[0] + k * 0.16) * SLOW }} style={{ display: 'inline-block', willChange: 'transform, opacity' }}>{w}{k < all.length - 1 ? '\u00a0' : ''}</motion.span>)}</h1>
-                : <motion.h1 initial={intro === 'rest' ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...LINE_IN, delay: I.at[0] * SLOW }} style={{ ...H1, willChange: 'transform, opacity' }}>{hi.heading}</motion.h1>}
-              <motion.p initial={intro === 'rest' ? false : { opacity: 0, y: I.split ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...LINE_IN, delay: I.at[1] * SLOW }} style={{ ...BODY, textWrap: 'balance', willChange: 'transform, opacity' }}>{hi.subtext}</motion.p>
+              <motion.h1 initial={intro === 'rest' ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...LINE_IN, delay: I.at[0] * SLOW }} style={{ ...H1, willChange: 'transform, opacity' }}>{hi.heading}</motion.h1>
+              <motion.p initial={intro === 'rest' ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...LINE_IN, delay: I.at[1] * SLOW }} style={{ ...BODY, textWrap: 'balance', willChange: 'transform, opacity' }}>{hi.subtext}</motion.p>
             </div>
           </motion.div>
         )}
@@ -1419,15 +1443,16 @@ export default function PackGame({ onClose }) {
               on the last page", after it had been taken out earlier that day). It is on the cards' layer, so where the page scrolls it
               goes up with the cards. It fades in as the cards start to gather (0.1s in, done by 0.55s), and the same on the way back from a
               card. It used to wait half a second for them: "last pages heading and subtext appear a little late, i feel". */}
-          <AnimatePresence>
+          <AnimatePresence custom={rush.current || unswap /* the item leaving goes at once: it was only passing through, or the real card takes over from it */}>
             {done && !picked && summary && !strip && <SummaryCard key="summary" hand={hand} high={high} foot={foot} wide={wide} under={under} calm={calm} row={rowKind} name={(USERS[who] || USERS.heavy).first_name} line={togetherCopy(USERS[who] || USERS.heavy)} />}
             {/* the strip's end: the item shown (the summary, the deck's last card, when none is picked), big where the card in play
                 was, coming and going with a small fade and scale. A copy, so its place in the row stays; it is put in place at once
                 (move 0), so it neither flies in nor flips on arrival. The first time, it takes over from the summary that has just
-                landed face up in that same place, so it does not fade in. */}
-            {done && strip && (() => { const it = picked || hand[N - 1]; return (
-              <motion.div key={`big-${it.id}`} initial={focus == null && lastFocus == null ? false : { opacity: 0, scale: calm ? 1 : 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: calm ? 1 : 0.96 }} transition={{ duration: calm ? 0 : 0.28, ease: 'easeOut' }} style={{ ...fill, perspective: 1100, transformOrigin: `50% calc(50% + ${big.y}px)`, pointerEvents: 'none' }}>
-                <Card card={it} lead={statFirst ? 'stat' : 'quirk'} set={set} back={backArtNow} from={big} pose={{ ...big, rotateY: 180, opacity: 1, zIndex: 30 }} move={{ duration: 0 }} tilt={tilt} active calm={calm} iris={iris} foil still={null} words={it.summary ? null : { lead: copyFor(it, statFirst ? 'stat' : 'quirk').heading, sub: copyFor(it, statFirst ? 'stat' : 'quirk').subtext, on: true }} />
+                landed face up in that same place, so it does not fade in. While flipping, a switch in place shows the card in play
+                the same way (middle). Items changing faster than RUSH come and go at once, so at most two are ever here. */}
+            {middle && (() => { const { it, at } = middle; return (
+              <motion.div key={`big-${it.id}`} initial={rush.current || (done && focus == null && lastFocus == null) ? false : { opacity: 0, scale: calm ? 1 : 0.96 }} animate={{ opacity: 1, scale: 1 }} exit="out" variants={{ out: (cut) => (cut ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: calm ? 1 : 0.96, transition: { duration: calm ? 0 : 0.28, ease: 'easeOut' } }) }} transition={{ duration: calm ? 0 : 0.28, ease: 'easeOut' }} style={{ ...fill, perspective: 1100, transformOrigin: `50% calc(50% + ${at.y}px)`, pointerEvents: 'none' }}>
+                <Card card={it} lead={statFirst ? 'stat' : 'quirk'} set={set} back={backArtNow} from={at} pose={{ ...at, rotateY: 180, opacity: 1, zIndex: 30 }} move={{ duration: 0 }} tilt={tilt} active calm={calm} iris={iris} foil still={null} words={it.summary ? null : { lead: copyFor(it, statFirst ? 'stat' : 'quirk').heading, sub: copyFor(it, statFirst ? 'stat' : 'quirk').subtext, on: true }} />
               </motion.div>
             ); })()}
             {done && !picked && !summary && (
@@ -1439,7 +1464,7 @@ export default function PackGame({ onClose }) {
           </AnimatePresence>
           {hand.map((card, i) => {
             const at = !open ? (tucked ? boxed(i, N, out, sink) : emerge(i, N)) : summary && done && !strip && focus !== i ? rowOf(i, N, high, foot, wide, focus, lastFocus, rowKind) : poseOf(i, step, flipped, high, focus, lastFocus, vary, foot, layout, N, wide, under, words, cols, rowKind, strip); // under the summary card the cards lie in a row; a picked card is placed as on the grid
-            const pose = done && solo === i ? { ...at, y: at.y + lift } : open && !done && !strip && i < step && sides.current[i] < 0 ? { ...at, x: -at.x, rotate: -(at.rotate || 0) } : at; // picked on a scrolled page: the middle of what is on screen, not of the page
+            const pose = swapping && i === step ? { ...at, opacity: 0 } /* a switch in place: its copy shows it (middle) */ : done && solo === i ? { ...at, y: at.y + lift } : open && !done && !strip && i < step && sides.current[i] < 0 ? { ...at, x: -at.x, rotate: -(at.rotate || 0) } : at; // picked on a scrolled page: the middle of what is on screen, not of the page
             // Forming the collection: the cards fly in together, visible the whole way, each a beat after the last. (A version that
             // kept them hidden until they had spread out, to avoid any crossing, made them pop in near their places and read as a glitch.
             // A little crossing on the way is fine.) Out of the pack the whole stack comes forward as one: no card leads.
@@ -1454,9 +1479,11 @@ export default function PackGame({ onClose }) {
             // the turn sits inside it rather than before or after it.
             const across = open && i === step && flipped && (step > 0 || layout === 'inside'); // in 'Words in card' the first card, too, comes up and turns in one move
             const fan = (k) => ({ duration: 0.45 * SLOW, ease: [0.2, 0.8, 0.3, 1], delay: (dealt + (k - 1) * 0.012) * SLOW }); // the pile opening into the fan, once it has landed
+            // In the strip a card seen keeps its words on it in the row, the same face as in the middle (his note, 10 Dec: "The bottom
+            // card should also have the same layout as the card above when it goes down. The layout should be maintained so that it looks consistent.").
             const row = layout === 'inside' && open && !done && !fresh && i !== step; // 'Words in card': the cards of the row, and the one leaving, move on one smooth curve, not a spring (his note: cards "should come and go at the bottom elegantly")
-            const move = calm || (strip && done && card.summary && focus == null && lastFocus == null) ? { duration: 0 } : !open ? /* the strip's end begins: the summary, landed big, hands over at once to its copy in the same place, and is at once in its row place */ (tucked ? { duration: 0.56 * SLOW, ease: [0.3, 0.9, 0.3, 1] } : { duration: 0.2 }) : fresh ? { duration: 0.8 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : open && !done && !strip && i < step ? { duration: EXIT * SLOW, ease: [0.5, 0, 0.9, 0.6], opacity: { delay: 0.03 * SLOW } } : across ? { duration: (backing ? BACK_IN : 0.7) * SLOW, ease: [0.45, 0, 0.3, 1], delay: hold * SLOW, opacity: { duration: 0.25 * SLOW, delay: hold * SLOW }, skewX: { duration: 0.2 * SLOW, delay: hold * SLOW }, scaleY: { duration: 0.2 * SLOW, delay: hold * SLOW } } : row && dealt ? { duration: dealt * SLOW, ease: [0.45, 0, 0.3, 1], x: fan(i), rotate: fan(i), skewX: fan(i), scaleY: fan(i) } : row ? { duration: (backing ? 0.35 : 0.6) * SLOW, ease: [0.45, 0, 0.3, 1], delay: (i > step ? (i - step - 1) * 0.02 : 0) * SLOW, opacity: { duration: 0.3 * SLOW, delay: 0.1 * SLOW } } : done ? { duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } }; // the last page: one short glide each, 25ms apart, no spring (twelve springs at once were the slow part)
-            return <Card key={card.id} card={card} lead={statFirst ? 'stat' : 'quirk'} set={set} back={backArtNow} from={tucked ? boxed(i, N, false, sink) : undefined} pose={pose} move={move} tilt={tilt} pull={open && !done && i === step ? pull : null} still={live ? null : i} active={(open && !done && (i === step || fresh)) || solo === i} wait={across ? 180 + hold * 1000 : 0} calm={calm} onPick={done && focus == null && !strip ? () => pick(i) : undefined} loose={done && solo === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} words={layout === 'inside' && !card.summary ? { lead: copyFor(card, statFirst ? 'stat' : 'quirk').heading, sub: copyFor(card, statFirst ? 'stat' : 'quirk').subtext, on: (open && !done && i === step && flipped) || solo === i } : null} foil={done ? solo === i : i === step || i === step + 1} title={done && cols === 2 && !summary && focus !== i ? grid.size : 0} />;
+            const move = swapping ? { duration: 0, snap: true } /* a switch in place: every card is at once where it belongs, turned at once */ : calm || (strip && done && card.summary && focus == null && lastFocus == null) ? { duration: 0 } : !open ? /* the strip's end begins: the summary, landed big, hands over at once to its copy in the same place, and is at once in its row place */ (tucked ? { duration: 0.56 * SLOW, ease: [0.3, 0.9, 0.3, 1] } : { duration: 0.2 }) : fresh ? { duration: 0.8 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : open && !done && !strip && i < step ? { duration: EXIT * SLOW, ease: [0.5, 0, 0.9, 0.6], opacity: { delay: 0.03 * SLOW } } : across ? { duration: (backing ? BACK_IN : 0.7) * SLOW, ease: [0.45, 0, 0.3, 1], delay: hold * SLOW, opacity: { duration: 0.25 * SLOW, delay: hold * SLOW }, skewX: { duration: 0.2 * SLOW, delay: hold * SLOW }, scaleY: { duration: 0.2 * SLOW, delay: hold * SLOW } } : strip && row && !dealt && Math.abs(i - step) === 1 ? { duration: (backing ? 0.35 : 0.4) * SLOW, ease: [0.4, 0, 0.2, 1] } /* the strip: the card leaving slides down into its place at once, ahead of the one coming up (see hold) */ : row && dealt ? { duration: dealt * SLOW, ease: [0.45, 0, 0.3, 1], x: fan(i), rotate: fan(i), skewX: fan(i), scaleY: fan(i) } : row ? { duration: (backing ? 0.35 : 0.6) * SLOW, ease: [0.45, 0, 0.3, 1], delay: (i > step ? (i - step - 1) * 0.02 : 0) * SLOW, opacity: { duration: 0.3 * SLOW, delay: 0.1 * SLOW } } : done ? { duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } }; // the last page: one short glide each, 25ms apart, no spring (twelve springs at once were the slow part)
+            return <Card key={card.id} card={card} lead={statFirst ? 'stat' : 'quirk'} set={set} back={backArtNow} from={tucked ? boxed(i, N, false, sink) : undefined} pose={pose} move={unswap && i === wasStep.current ? { ...move, opacity: { duration: 0 } } : move} tilt={tilt} pull={open && !done && i === step ? pull : null} still={live ? null : i} active={(open && !done && (i === step || fresh || (strip && i === rest))) || solo === i} wait={across ? 180 + hold * 1000 : 0} calm={calm} onPick={done && focus == null && !strip ? () => pick(i) : undefined} loose={done && solo === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} words={layout === 'inside' && !card.summary ? { lead: copyFor(card, statFirst ? 'stat' : 'quirk').heading, sub: copyFor(card, statFirst ? 'stat' : 'quirk').subtext, on: (open && !done && i === step && flipped) || solo === i || (strip && open && (i < step || done)) } : null} foil={done ? solo === i : strip ? live : i === step || i === step + 1} title={done && cols === 2 && !summary && focus !== i ? grid.size : 0} />;
           })}
           {/* the strip's end, two see-through layers: over the middle (a swipe or a tap goes to the next or the one before) and over
               the row (a finger down shows the nearest place, and dragging along scrubs through them, like the Photos strip) */}
