@@ -27,10 +27,14 @@ export const TUCK_DY = 4; // the box's middle, px below the screen's: the cards 
 export const TUCK_NOTCH = [0, TUCK_DY - EYE - H / 2 + EYE * NEAR + 7]; // where the notch is, px from the middle of the screen: the tap hint goes there
 export const TUCK_TOP = TUCK_DY - H / 2; // the box's top edge, px from the middle of the screen
 const OPEN = 112; // degrees the flap swings to: past upright, leaning back
-const OUT = '/recap/covers/valentino.webp'; const IN = '/recap/box/inside.webp';
+// The outside is the slice wrapped 2026 theme (his note, 10 Dec: "Can we make a Tuck box with the slice wrapped 2026 theming"):
+// its front carries the same art as the cards' backs (ART, his own frame), as a deck's box matches its cards, and every other
+// outside board is that art's violet, plain. (Before: the Passbook cover's Valentino board all round, with a wordmark and
+// "Wrapped / Year in slice 2026" set on the front.) ponytail: no new picture was generated; make one if the box should differ from the backs.
+const OUT = '#5211D6'; const ART = '/recap/cards/back-wrapped.jpg'; const IN = '/recap/box/inside.webp';
 const FONT = 'Rubik, sans-serif';
 const fill = { position: 'absolute', inset: 0 };
-const board = (src, y = 0) => ({ backgroundImage: `url(${src})`, backgroundSize: `${W}px ${(W * 4) / 3}px`, backgroundPosition: `50% ${y}px` }); // one grain size on every board, whatever its shape
+const board = (src, y = 0) => (src === OUT ? { backgroundColor: OUT } : { backgroundImage: `url(${src})`, backgroundSize: `${W}px ${(W * 4) / 3}px`, backgroundPosition: `50% ${y}px` }); // one grain size on every board, whatever its shape
 const ONE = { backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }; // a board's face is seen from its own side only
 const DEBOSS = 'drop-shadow(0 0.6px 0 rgba(255,255,255,0.18)) drop-shadow(0 -0.5px 0 rgba(0,0,0,0.35))'; // foil pressed into the board, as on the Passbook cover
 // the notch is cut out of the front board; the thin light line round it is the board's cut edge
@@ -145,14 +149,12 @@ export function TuckFront({ m, count, calm, ...place }) {
       </div>
       {[-1, 1].map((s) => <div key={s} style={{ position: 'absolute', top: 0, left: (s < 0 ? 0 : W) - D / 2, width: D, height: H, ...ONE, ...board(OUT), transform: `rotateY(${s * 90}deg)` }}><div style={{ ...fill, background: 'rgba(20,0,26,0.3)' }} /></div>)}
       <div style={{ ...fill, ...ONE, overflow: 'hidden', borderRadius: 2, ...board(OUT), transform: `translateZ(${D / 2}px)`, WebkitMaskImage: CUT, maskImage: CUT }}>
+        <img src={ART} alt="slice wrapped 2026" draggable={false} style={{ ...fill, width: '100%', height: '100%', maxWidth: 'none', objectFit: 'cover' }} />
         <div style={{ ...fill, background: `${RIM}, linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0) 34%, rgba(20,0,26,0.12))`, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -1px 0 rgba(20,0,26,0.2), inset 1px 0 0 rgba(255,255,255,0.08), inset -1px 0 0 rgba(20,0,26,0.1)' }} />
         <motion.div style={{ position: 'absolute', top: -20, bottom: -20, left: 0, width: SHINE_W, skewX: -10, x: shineX, background: SHINE }} />
         {/* the lettering, as on the Passbook cover: the wordmark top left, what it is at the foot. Top right, what a deck box says: how many are inside */}
         <div style={{ ...fill, color: '#FFFFFF', fontFamily: FONT, filter: DEBOSS }}>
-          <img src="/assets/splash_logo.svg" alt="slice" draggable={false} style={{ position: 'absolute', left: 18, top: 30, width: 46, height: 18.4 }} />
           <p style={{ position: 'absolute', right: 18, top: 34, margin: 0, fontWeight: 400, fontSize: 10, lineHeight: '12px', letterSpacing: '0.5px', textTransform: 'uppercase', opacity: 0.9 }}>{count} cards</p>
-          <p style={{ position: 'absolute', left: 18, bottom: 40, margin: 0, fontWeight: 500, fontSize: 26, lineHeight: '32px' }}>Wrapped</p>
-          <p style={{ position: 'absolute', left: 18, bottom: 24, margin: 0, fontWeight: 400, fontSize: 10, lineHeight: '14px', letterSpacing: '0.2px', opacity: 0.9 }}>Year in slice 2026</p>
         </div>
       </div>
     </Scene>
