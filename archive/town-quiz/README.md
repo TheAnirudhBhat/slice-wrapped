@@ -1,10 +1,7 @@
-# Town and Quiz (archived)
+# Quiz archive and original town snapshot
 
-The first two games of slice wrapped 2026: the pixel / 3D toy town you walk around, and the quiz that guesses your year.
-Taken out of the prototype on 9 Dec 2026 ("remove town and quiz, from the proto.. archive it"). Nothing here is built or served.
-They last ran at commit 1a78ecf.
+Town and Quiz were archived on 9 Dec 2026. Town has since been restored to the main prototype, including its pixel and 3D toy styles.
 
-Files sit at the paths they had, under this folder. To bring a game back: move `src/` and `public/` back to the project root
-(the archived `data.js` holds only the town's and the quiz's data: put it back above the settings in `src/pods/recap/data.js`),
-restore the old `RecapGame.jsx` over the small one, and add the Town / Quiz chips and rows back to `RecapDebug.jsx`
-(`git show 1a78ecf:src/pods/recap/RecapDebug.jsx`), with `style`, `pages`, `tags` and `count` back in the settings' DEFAULTS.
+The active town lives in `src/pods/recap/RecapGame.jsx`, with shared data, art, maps and sheets alongside it. Its artwork is served from `public/recap/` and `public/recap/toy/`. Select **Town** under **Recap: game** in the debug panel.
+
+Quiz components and artwork remain here and are not built or served. The archived `RecapGame.jsx` is a historical snapshot, not the active entry point. Shared town/quiz data now lives in the active `src/pods/recap/data.js`; restoring Quiz should preserve the current game router and settings.

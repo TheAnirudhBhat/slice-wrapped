@@ -1,10 +1,103 @@
 // slice recap 2026: the settings the debug panel changes and the games read.
-// The town's and the quiz's own data and saved state went to archive/town-quiz with those two games (9 Dec).
+// Town was brought back on 9 Dec (his note: "add town back again"); the quiz stays in archive/town-quiz. The data below is the
+// town's (and the quiz's, which the town's code still reads), as it was before both were archived.
+
+// slice recap 2026, the pixel game: the user's year, as the town reads it.
+// Every number is made up. The rows follow the insights sheet (must-do rows).
+// Voice (from the PM's copy rules): a friend who has the receipts. Tease the habit,
+// never the person. No advice, no guilt, no emoji.
+// In the real thing this file is the user's data: the shop names, the person,
+// the numbers. The town is built from it (maps.js), so each user gets their own.
+
+// The eight stops. look: which sprite (art.js). place: the name tag over it.
+// label / number / line: the 5-second moment (small line, the hero, small line).
+// wink / fact: the quiz's reveal. The wink is the main sentence, about the person; the stat sits under it.
+// ask / options / answer: the quiz guesses before the reveal (answer = index of the true option).
+// Each look has its own scene in RecapGame (SCENES).
+export const STOPS = [
+  { id: 0, look: 'guide', wink: 'Your thumb might want a day off.', fact: 'You made 1,284 payments, on 318 days.', ask: 'How many payments did you make in 2026?', options: ['412', '1,284', '2,950'], answer: 1, place: 'Town guide', label: 'Payments, on 318 days', number: '1,284', line: 'Your thumb deserves a raise.' },
+  { id: 1, look: 'arcade', wink: '14 March owes you an explanation.', fact: 'Your luckiest day on fire. 500 monies in one go.', ask: 'Your biggest fire win in one go?', options: ['50 monies', '500 monies', '5,000 monies'], answer: 1, place: 'fire arcade', label: 'Luckiest day on fire: 14 March', number: '500', line: 'monies in one go. Main character moment.' },
+  { id: 2, look: 'bank', wink: 'Your money worked while you napped.', fact: '₹6,940 in interest. That is 17 Rapido rides.', ask: 'How much interest did your money make?', options: ['₹940', '₹6,940', '₹16,940'], answer: 1, place: 'slice savings', label: 'Interest earned', number: '₹6,940', line: 'Made while you did nothing. That is 17 Rapido rides, sorted.' },
+  { id: 3, look: 'cafe', wink: 'Third Wave might name a drink after you.', fact: '214 visits. Top 1% of their fans on slice.', ask: 'How many times did you visit Third Wave?', options: ['54', '120', '214'], answer: 2, place: 'Third Wave', label: 'Top 1% of Third Wave fans', number: '214', line: 'visits. At this point, ask for equity.' },
+  { id: 4, look: 'shop', wink: 'Full price might be scared of you.', fact: '14 sparks caught. ₹1,120 back. Best one: Myntra.', ask: 'How many sparks did you catch?', options: ['4', '14', '40'], answer: 1, place: 'Myntra', label: 'sparks caught. Best one: Myntra', number: '14', line: 'Full price is not in your vocabulary. ₹1,120 back.' },
+  { id: 5, look: 'traveller', wink: 'Your auto-reply might deserve a promotion.', fact: 'Your mood for 2026: Out of office.', ask: 'Your mood for 2026 was...', options: ['Homebody', 'Night owl', 'Out of office'], answer: 2, place: 'Traveller', label: 'Your mood for 2026', number: 'Out of office', line: 'Your auto-reply worked harder than you did.' },
+  { id: 6, look: 'runner', wink: 'You might be more loyal than you think.', fact: 'A 41-day payment streak. 9 Sep to 19 Oct.', ask: 'Your longest payment streak?', options: ['9 days', '41 days', '120 days'], answer: 1, place: 'Runner', label: 'Longest streak', number: '41 days', line: '9 Sep to 19 Oct. Consistency era.' },
+  { id: 7, look: 'rahul', wink: 'Rahul might owe you a thank-you card.', fact: 'You paid Rahul 86 times. Your #1 person.', ask: 'Who did you pay the most?', options: ['Rahul', 'Priya', 'Sharma General Store'], answer: 0, place: 'Rahul', label: 'Your #1 person: Rahul', number: '86', line: 'payments. We kept score so you two never have to.' },
+];
+
+// The quiz, after a guess
+export const VERDICT = {
+  right: 'Nailed it.',
+  wrong: 'Plot twist.',
+};
+// Most users qualify for fewer than eight insights. The quiz can run a thinner
+// story (debug panel: insights): stop ids, in order.
+export const QUIZ_PICK = { 8: [0, 1, 2, 3, 4, 5, 6, 7], 5: [0, 2, 3, 6, 7], 3: [0, 2, 6] };
+
+// Hidden finds: no name tag, no hint. Tap around to stumble on them.
+export const SECRETS = {
+  fountain: { place: 'Wishing fountain', text: 'You tossed in a coin. Manifesting. +50 monies.' },
+  taxi: { place: 'Rapido stand', text: '17 rides, paid for by your interest. Free rides hit different. +17 monies.' },
+  pink: { place: 'The quiet house', text: 'You sent ₹1 to check if UPI works. 12 times. Trust issues. +12 monies.' },
+};
+
+// Places with nothing to give, just a line
+export const NOTES = {
+  home: { place: 'Home', text: 'Home. You know this one.' },
+  flats: { place: "Rahul's building", text: 'Rahul lives here. He is right outside, go say hi.' },
+  // the toy look's small touches
+  qr: { place: 'QR standee', text: 'Scan, pay, done. You did this 1,284 times.' },
+  auto: { place: 'Auto', text: 'No meter drama. No change drama either.' },
+  chai: { place: 'Chai stall', text: '₹20, 143 times, mostly around 4 pm. We will not ask.' },
+  topiary: { place: 'A bush', text: 'Yes, it is shaped like him. He insisted.' },
+  me: { place: 'S guy', text: 'That is me. Yes, I am this fluffy. Keep going.' },
+};
+
+// The ending: what slice paid this year (interest + cashback), and what slice S would
+// have added on top. Made-up numbers; the real ones need a rule from product.
+export const EARNED = { label: 'slice paid you', total: '₹8,560', line: 'in interest and cashback this year. For existing.', more: '₹4,860', moreLine: 'is what the same year would have added on top.' };
+
+// The share card's three numbers
+export const SHARE = [['1,284', 'payments'], ['₹6,940', 'interest'], ['41 days', 'streak']];
+export const MOOD = 'Out of office';
+
+// ── shared state: the game writes it, the Pay home reads it ──────────────────
+const KEY = 'slice.recap2026';
+const blank = () => ({ found: Array(STOPS.length).fill(false), secrets: [] });
+
+export function loadRecap() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && Array.isArray(s.found) && s.found.length === STOPS.length) return { ...blank(), ...s };
+  } catch { /* fall through */ }
+  return blank();
+}
+
+export function saveRecap(patch) {
+  const next = { ...loadRecap(), ...patch };
+  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* private mode: state lives for the session only */ }
+  window.dispatchEvent(new CustomEvent('recap-change', { detail: next }));
+  return next;
+}
+
+export function resetRecap() {
+  try { localStorage.removeItem(KEY); } catch { /* nothing stored */ }
+  window.dispatchEvent(new CustomEvent('recap-change', { detail: blank() }));
+}
+
+export function subscribeRecap(fn) {
+  const on = (e) => fn(e.detail);
+  window.addEventListener('recap-change', on);
+  return () => window.removeEventListener('recap-change', on);
+}
 
 // ── settings, changed from the debug panel (RecapDebug.jsx) ──────────────────
 // cards: which card faces the card pack shows: 'app' (in-app reward card style, the default), 'metaphor' (his own images), 'sguy'.
-// game: 'pack' (the year as a card pack, PackGame.jsx), 'book' (the passbook) or 'vbook' (the vertical passbook). They are separate games.
-// Town and Quiz were taken out on 9 Dec (his note: "remove town and quiz, from the proto.. archive it"); they are in archive/town-quiz.
+// game: 'pack' (the year as a card pack, PackGame.jsx), 'book' (the passbook), 'vbook' (the vertical passbook) or 'town' (the town, RecapGame.jsx).
+// They are separate games. Town and Quiz were taken out on 9 Dec ("remove town and quiz, from the proto.. archive it"); Town came back the same day
+// ("add town back again"); the quiz is still in archive/town-quiz.
+// style: the town's look, 'toy' | 'day' (the pixel look, the default). pages: how a stop's moment shows: 'town' (over the place itself) or 'flat'.
+// tags: the name tags over the town's places.
 const SETTINGS_KEY = 'slice.recap2026.settings';
 // shine: the card's foil: 'iris' (iridescent, the default: the colours change as it turns) or 'gloss' (a colour sweep with a band of light).
 // packLook: which pack the card pack shows: the tuck box is the default since 9 Dec (his note: "make the tuck box default"; the key was `packArt`,
@@ -28,10 +121,10 @@ const SETTINGS_KEY = 'slice.recap2026.settings';
 // bookStock: laid paper by default since 9 Dec (his note: "make laid paper default.."); the key was bookPaper, with the foil as its default.
 // cardLayout: where a card's words sit: 'inside' (Words in card, the default since 9 Dec. His note: "words in card default") or 'corner'
 // (Words on top). (It was called `layout`, with Words on top as its default; renamed for the same reason as tableTop.)
-const DEFAULTS = { pageTexture: 'none', vbookRecap: 'light', vbookTone: 'own', bookStock: 'laid', cardRow: 'shelf', vbookName: 'label', bookGround: 'mix', bookSummary: 'on', bookCover: 'valentino', end: 'summary', packLook: 'tuck', cardLayout: 'inside', user: 'heavy', cardBack: 'rosette', progress: 'dots', cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cardSet: 'cut', game: 'pack' };
+const DEFAULTS = { style: 'day', pages: 'town', tags: true, pageTexture: 'none', vbookRecap: 'light', vbookTone: 'own', bookStock: 'laid', cardRow: 'shelf', vbookName: 'label', bookGround: 'mix', bookSummary: 'on', bookCover: 'valentino', end: 'summary', packLook: 'tuck', cardLayout: 'inside', user: 'heavy', cardBack: 'rosette', progress: 'dots', cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cardSet: 'cut', game: 'pack' };
 
 export function loadSettings() {
-  try { const s = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; if (s.game === 'town' || s.game === 'quiz') s.game = DEFAULTS.game; return s; } catch { return { ...DEFAULTS }; } // a browser that was last on an archived game opens the card pack
+  try { const s = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; if (s.game === 'quiz') s.game = DEFAULTS.game; return s; } catch { return { ...DEFAULTS }; } // a browser that was last on an archived game opens the card pack
 }
 export function saveSettings(patch) {
   const next = { ...loadSettings(), ...patch };
