@@ -43,6 +43,20 @@ export const fitSummary = (h, foot, wide, under, rise = 0) => { // rise: how muc
   return { top: under + 38, size: Math.min((wide - 48) / W, (room - 38 - 24) / H) };
 };
 
+// The card's face, in the card's own 246 x 344 units, on a Valentino ground (the caller's). Also the face of the summary when it
+// is the last card of the deck (PackGame's strip, his note of 10 Dec: "The last card should also appear the same way as the
+// others. It should be a part of the deck.").
+export const SummaryFace = ({ name, line }) => (
+  <>
+    <img src="/recap/summary-characters.svg" alt="" draggable={false} style={{ position: 'absolute', left: 34.76 / K, top: 205.96 / K, width: 369.21 / K, height: 369.21 / K, maxWidth: 'none', transform: 'scaleX(-1)' }} />
+    <div style={{ position: 'absolute', left: 40.26 / K, top: 39.66 / K, width: 276 / K, display: 'flex', flexDirection: 'column', gap: 8 / K, color: WHITE }}>
+      <p style={BODY_L}>Thank you, {name}</p>
+      <p style={{ ...H1, width: 253.68 / K }}>{tie(line.heading)}</p>
+      <p style={{ ...BODY_L, width: 233.31 / K, color: 'rgba(255,255,255,0.7)' }}>{tie(line.subtext)}</p>
+    </div>
+    <div style={{ position: 'absolute', inset: 0, borderRadius: 16, boxShadow: 'inset 0 0 0 5px rgba(255,255,255,0.28), inset 0 0 0 6px rgba(0,0,0,0.25)' }} /> {/* the cards' own edge: his Border, light and Border, line */}
+  </>
+);
 // name: the person's first name. line: { heading, subtext }, how long they have been with slice.
 export default function SummaryCard({ hand, high, foot, wide, under, calm, row = 'fan', name, line }) {
   const look = lookOf(row); const { top, size } = fitSummary(high, foot, wide, under, look === 'line' ? 0 : rowRise(look, hand.length, ROW));
@@ -50,13 +64,7 @@ export default function SummaryCard({ hand, high, foot, wide, under, calm, row =
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }} transition={{ duration: 0.45, ease: 'easeOut', delay: calm ? 0 : 0.15 }} style={{ position: 'absolute', left: 0, right: 0, top, pointerEvents: 'none' }}>
       <motion.div initial={calm ? false : { scale: 0.94 }} animate={{ scale: 1 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.15 }} style={{ width: W * size, height: H * size, margin: '0 auto' }}>
         <div style={{ position: 'relative', width: W, height: H, transform: `scale(${size})`, transformOrigin: '0 0', borderRadius: 16, overflow: 'hidden', background: V_500, boxShadow: 'var(--pk-shadow)' }}>
-          <img src="/recap/summary-characters.svg" alt="" draggable={false} style={{ position: 'absolute', left: 34.76 / K, top: 205.96 / K, width: 369.21 / K, height: 369.21 / K, maxWidth: 'none', transform: 'scaleX(-1)' }} />
-          <div style={{ position: 'absolute', left: 40.26 / K, top: 39.66 / K, width: 276 / K, display: 'flex', flexDirection: 'column', gap: 8 / K, color: WHITE }}>
-            <p style={BODY_L}>Thank you, {name}</p>
-            <p style={{ ...H1, width: 253.68 / K }}>{tie(line.heading)}</p>
-            <p style={{ ...BODY_L, width: 233.31 / K, color: 'rgba(255,255,255,0.7)' }}>{tie(line.subtext)}</p>
-          </div>
-          <div style={{ position: 'absolute', inset: 0, borderRadius: 16, boxShadow: 'inset 0 0 0 5px rgba(255,255,255,0.28), inset 0 0 0 6px rgba(0,0,0,0.25)' }} /> {/* the cards' own edge: his Border, light and Border, line */}
+          <SummaryFace name={name} line={line} />
         </div>
       </motion.div>
     </motion.div>

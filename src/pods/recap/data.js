@@ -99,7 +99,7 @@ export function subscribeRecap(fn) {
 // style: the town's look, 'toy' | 'day' (the pixel look, the default). pages: how a stop's moment shows: 'town' (over the place itself) or 'flat'.
 // tags: the name tags over the town's places.
 const SETTINGS_KEY = 'slice.recap2026.settings';
-// shine: the card's foil: 'iris' (iridescent, the default: the colours change as it turns) or 'gloss' (a colour sweep with a band of light).
+// shine: the card's foil: 'iris' (iridescent: the colours change as it turns) or 'gloss' (a colour sweep with a band of light, final since 10 Dec).
 // packLook: which pack the card pack shows: the tuck box is the default since 9 Dec (his note: "make the tuck box default"; the key was `packArt`,
 // renamed for the same reason as before). packArt, before that: which pack the card pack shows. (It was called `pack`; renamed on 8 Dec so that a choice saved while the options were
 // being tried no longer hides the default, his "slice wrapped 2026" pack. His note on that chip: "make this default".)
@@ -121,10 +121,13 @@ const SETTINGS_KEY = 'slice.recap2026.settings';
 // bookStock: laid paper by default since 9 Dec (his note: "make laid paper default.."); the key was bookPaper, with the foil as its default.
 // cardLayout: where a card's words sit: 'inside' (Words in card, the default since 9 Dec. His note: "words in card default") or 'corner'
 // (Words on top). (It was called `layout`, with Words on top as its default; renamed for the same reason as tableTop.)
-const DEFAULTS = { style: 'day', pages: 'town', tags: true, pageTexture: 'none', vbookRecap: 'light', vbookTone: 'own', bookStock: 'laid', cardRow: 'shelf', vbookName: 'label', bookGround: 'mix', bookSummary: 'on', bookCover: 'valentino', end: 'summary', packLook: 'tuck', cardLayout: 'inside', user: 'heavy', cardBack: 'rosette', progress: 'dots', cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cardSet: 'cut', game: 'pack' };
+// packIntro: the card pack's opening in 'Words in card' (PackGame.jsx, INTROS): 'glow' (the default: two soft glows, top and bottom,
+// bloom with the words and settle) or 'curtain' (two colour bands frame the words, then draw back to the edges as the box comes up).
+// His note, 10 Dec: "add an opening animation with subtle colors, maybe on the top and bottom.. Make two versions."
+const DEFAULTS = { packIntro: 'glow', style: 'day', pages: 'town', tags: true, pageTexture: 'none', vbookRecap: 'light', vbookTone: 'own', bookStock: 'laid', cardRow: 'shelf', vbookName: 'label', bookGround: 'mix', bookSummary: 'on', bookCover: 'valentino', end: 'summary', packLook: 'tuck', cardLayout: 'inside', user: 'heavy', cardBack: 'wrapped', progress: 'dots', cut: 'finger', shine: 'gloss', lead: 'quirk', open: 'varied', cardSet: 'cut', game: 'pack' };
 
 export function loadSettings() {
-  try { const s = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; if (s.game === 'quiz') s.game = DEFAULTS.game; return s; } catch { return { ...DEFAULTS }; } // a browser that was last on an archived game opens the card pack
+  try { const s = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; if (s.game === 'quiz') s.game = DEFAULTS.game; s.cardSet = DEFAULTS.cardSet; s.cardRow = DEFAULTS.cardRow; s.shine = DEFAULTS.shine; if (!['tuck', 'lockup'].includes(s.packLook)) s.packLook = DEFAULTS.packLook; return s; } catch { return { ...DEFAULTS }; } // a browser that was last on an archived game opens the card pack. Art, cards below, shine and pack were settled on 10 Dec and taken off the panel: an older saved choice gives way to them
 }
 export function saveSettings(patch) {
   const next = { ...loadSettings(), ...patch };

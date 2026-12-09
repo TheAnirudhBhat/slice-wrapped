@@ -25,6 +25,7 @@ const FAR = 900; const EYE = 300; // the eye: this far from the screen, and this
 const NEAR = FAR / (FAR - D / 2); // how much bigger the front board is drawn than the cards' own plane
 export const TUCK_DY = 4; // the box's middle, px below the screen's: the cards inside (PackGame's DECK_DY, 8) sit 4 low in it, clear of the mouth
 export const TUCK_NOTCH = [0, TUCK_DY - EYE - H / 2 + EYE * NEAR + 7]; // where the notch is, px from the middle of the screen: the tap hint goes there
+export const TUCK_TOP = TUCK_DY - H / 2; // the box's top edge, px from the middle of the screen
 const OPEN = 112; // degrees the flap swings to: past upright, leaning back
 const OUT = '/recap/covers/valentino.webp'; const IN = '/recap/box/inside.webp';
 const FONT = 'Rubik, sans-serif';
@@ -87,9 +88,11 @@ export function useTuck(tilt, { idle, slow = 1 }) {
 
 // One half of the box. Both halves are this same scene, so every board in either lines up with every board in the other.
 // The box moves inside the scene, not with it: the eye stays where it is, so as the box goes down you see further into it.
-function Scene({ m, z, calm, under, children }) {
+// dy: px the box sits lower, to clear the words over it on a short screen. away: where it waits, unseen, while PackGame's opening
+// words are up; rise: how it comes in from there. Without them it fades up 16px on its own, a moment after the screen opens.
+function Scene({ m, z, calm, under, children, dy = 0, away, rise }) {
   return (
-    <motion.div initial={calm ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.28 }} style={{ position: 'absolute', left: '50%', top: '50%', width: W, height: H, marginLeft: -W / 2, marginTop: -H / 2 + TUCK_DY, zIndex: z, perspective: FAR, perspectiveOrigin: `50% ${-EYE}px`, pointerEvents: 'none' }}>
+    <motion.div initial={calm ? false : away || { opacity: 0, y: 16 }} animate={away || { opacity: 1, y: 0, scale: 1 }} transition={rise || { duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.28 }} style={{ position: 'absolute', left: '50%', top: '50%', width: W, height: H, marginLeft: -W / 2, marginTop: -H / 2 + TUCK_DY + dy, zIndex: z, willChange: 'transform, opacity', perspective: FAR, perspectiveOrigin: `50% ${-EYE}px`, pointerEvents: 'none' }}>
       {under}
       <motion.div style={{ ...fill, transformStyle: 'preserve-3d', x: m.slideX, y: m.drop, scale: m.press, rotateX: m.turnX, rotateY: m.turnY }}>{children}</motion.div>
     </motion.div>
@@ -112,12 +115,12 @@ function Leaf({ style, at = 0, shade = [], dark, children }) {
 }
 
 // Under the cards: the inside of the box, and the flap with its tongue.
-export function TuckBack({ m, calm }) {
+export function TuckBack({ m, calm, ...place }) { // place: Scene's dy, away and rise
   const swing = useTransform(m.lid, (a) => 90 + a); // lying shut the flap points at you (90); open, it stands up and leans back
   const shadowX = useTransform(m.turnY, (v) => -v * 1.2);
   const lit = useTransform(m.lid, [40, OPEN], [0.5, 0]); // the flap's inside comes out of the box's own shade as it stands up
   return (
-    <Scene m={m} calm={calm} under={<motion.div style={{ position: 'absolute', left: -26, right: -26, bottom: -30, height: 44, x: shadowX, y: m.drop, background: 'radial-gradient(closest-side, var(--pk-ground), transparent)' }} />}> {/* its shadow on the ground: a painted gradient, as under the packs */}
+    <Scene m={m} calm={calm} {...place} under={<motion.div style={{ position: 'absolute', left: -26, right: -26, bottom: -40, height: 44, x: shadowX, y: m.drop, background: 'radial-gradient(closest-side, var(--pk-ground), transparent)' }} />}> {/* its shadow on the ground: a painted gradient, as under the packs */}
       {/* the back board's inside, and the two sides' insides: all you see of them is the strip in the mouth, and it is dark in there */}
       <div style={{ ...fill, ...board(IN), transform: `translateZ(${-D / 2}px)` }}><div style={{ ...fill, background: 'linear-gradient(180deg, rgba(20,0,26,0.3), rgba(20,0,26,0.62) 46px)' }} /></div>
       {[-1, 1].map((s) => <div key={s} style={{ position: 'absolute', top: 0, left: (s < 0 ? 0 : W) - D / 2, width: D, height: H, ...ONE, ...board(IN), transform: `rotateY(${-s * 90}deg)` }}><div style={{ ...fill, background: 'rgba(20,0,26,0.5)' }} /></div>)}
@@ -130,13 +133,13 @@ export function TuckBack({ m, calm }) {
 }
 
 // Over the cards: the front board, with its lettering and the thumb notch, and the outsides of the two sides.
-export function TuckFront({ m, count, calm }) {
+export function TuckFront({ m, count, calm, ...place }) {
   const shineX = useTransform([m.turnY, m.turnX], ([a, b]) => W / 2 - SHINE_W / 2 + a * 9 + b * 3);
   // The tongue, seen through the notch. The real one is under the cards' layer, so the piece of it that shows in the notch is
   // drawn here, over them: it goes up out of the slot as the flap opens, and then what is in the notch is the top card.
   const tongueY = useTransform(m.lid, (a) => -D * Math.sin((Math.min(a, 90) * Math.PI) / 180));
   return (
-    <Scene m={m} z={5} calm={calm}>
+    <Scene m={m} z={5} calm={calm} {...place}>
       <div style={{ position: 'absolute', left: W / 2 - NOTCH[0] - 2, top: 0, width: NOTCH[0] * 2 + 4, height: NOTCH[1] + 2, overflow: 'hidden', transform: `translateZ(${D / 2 - 1}px)` }}>
         <motion.div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: TONGUE, y: tongueY, ...board(OUT, -38) }}><div style={{ ...fill, background: 'linear-gradient(180deg, rgba(20,0,26,0.5), rgba(20,0,26,0.24))' }} /></motion.div>
       </div>

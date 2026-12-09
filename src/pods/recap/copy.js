@@ -85,3 +85,14 @@ export const togetherCopy = (u) => pair(
   `We’ve spent ${u.days_together.toLocaleString('en-IN')} days together`,
   u.days_together >= 615 ? 'You were here before everyone turned their photos into Ghibli art' : u.days_together >= 365 ? 'Long enough to have a usual' : 'New here and already off to a good start',
 );
+// The card pack's opening words ('Words in card'), over the sealed box: hello by name, and how long they have been with slice.
+// His note, 10 Dec: "It should say something like "Hey" and the name. The subtitle shouldn't be "Here's your 2026 recap." It
+// should be something more insightful, like "It's been a while with us" or "Your time with Slice: it's been a year. Wow, didn't
+// even notice."" Whole years, or whole months under a year; it does not repeat the summary card's days.
+export const helloCopy = (u) => {
+  const d = u.days_together; const years = Math.floor(d / 365); const months = Math.max(1, Math.floor(d / 30.4));
+  return pair(`Hey ${u.first_name}`, d >= 730 ? `It’s been ${years} years with slice. Wow, didn’t even notice`
+    : d >= 365 ? 'It’s been a year with slice. Wow, didn’t even notice'
+      : `It’s been ${months === 1 ? 'a month' : `${months} months`} with slice. Feels like we go way back`);
+};
+if (import.meta.env.DEV) { const s = (d) => helloCopy({ first_name: 'A', days_together: d }).subtext; console.assert(helloCopy({ first_name: 'A', days_together: 1 }).heading === 'Hey A' && s(1240).startsWith('It’s been 3 years') && s(730).startsWith('It’s been 2 years') && s(486).startsWith('It’s been a year') && s(112).startsWith('It’s been 3 months') && s(10).startsWith('It’s been a month'), 'helloCopy'); }
