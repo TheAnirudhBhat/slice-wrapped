@@ -676,7 +676,7 @@ function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from 
         <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, background: MAGENTA, boxShadow: 'var(--pk-shadow)' }}>
           {/* 'simple' is no image: flat Valentino, the wordmark and one hairline (his note, 8 Dec: "lets try a simplified card back") */}
           {back === 'simple' ? <div style={{ position: 'absolute', inset: 10, borderRadius: 9, border: '1px solid rgba(255,255,255,0.4)' }} /> : <img src={back} alt="" draggable={false} style={{ ...fill, width: '100%', height: '100%', objectFit: back.includes('back-wrapped') ? 'fill' : 'cover' }} />}
-          <img src="/assets/splash_logo.svg" alt="" draggable={false} style={{ position: 'absolute', left: '50%', top: '50%', width: 70, height: 28, margin: '-14px 0 0 -35px' }} />
+          {!back.includes('back-wrapped') && <img src="/assets/splash_logo.svg" alt="" draggable={false} style={{ position: 'absolute', left: '50%', top: '50%', width: 70, height: 28, margin: '-14px 0 0 -35px' }} />} {/* his frame already says "slice wrapped 2026": the wordmark sat on top of it (his note, 10 Dec: "Slice text written on the back side of the card.. overlapping with the visual") */}
           {quiet && <div style={{ ...QUIET, backgroundPosition: `${20 + ((quiet.at * 37) % 60)}% 0, 0 0`, opacity: quiet.on ? 1 : 0, transition: 'opacity 0.3s ease' }} />}
           {still == null && <motion.div style={{ ...(iris ? IRIS : HOLO), opacity: backUp, backgroundPosition: backAt }} />}
           {still == null && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glareBack }} />}
