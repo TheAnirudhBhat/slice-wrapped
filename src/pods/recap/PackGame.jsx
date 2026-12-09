@@ -1066,7 +1066,18 @@ export default function PackGame({ onClose }) {
   // Going back is quicker than going on (his note, 8 Dec: "the back transition needs to be faster"): the card returning to the row
   // takes 0.35s (it was 0.6), the one coming back in waits EXIT (it was 0.45) and takes BACK_IN (it was 0.7). About 0.75s in all; it was 1.15.
   const backing = !wasFresh.current && step < wasStep.current;
-  const hold = wasFresh.current ? 0 : EXIT;
+  // The strip turns that round (his note, 10 Dec: "The weird artifacting is that the card is in the center, so it just randomly
+  // appears at the bottom. When the user switches the cards, it should elegantly pop in the bottom right. It should not already
+  // be there. It should not be noticeable. It should be very subtly just put in there. It should not even fade, and it should
+  // slide from behind the card."): the next card sets off at once, and the one leaving waits a moment (see `leaving` in the
+  // render), then slides down under it into its own place, face up, at full strength.
+  const hold = wasFresh.current || strip ? 0 : EXIT;
+  // rest: the step the last move has landed on. In the strip the cards' film (live, foil) and lean follow it, not step, so the
+  // card leaving, the one in play and the one coming each keep their look for the whole move, and a row card changes only once
+  // nothing is moving. His notes, 10 Dec: "I notice when the next card comes in, the card before it loses its shine, or
+  // something happens. That should not be happening.", "The card after it also loses its shine."
+  const [rest, setRest] = useState(0);
+  useEffect(() => { const t = setTimeout(() => setRest(step), calm ? 0 : Math.max(0, busy.current.till - performance.now())); return () => clearTimeout(t); }, [step, calm]); // eslint-disable-line react-hooks/exhaustive-deps
   const dealt = layout === 'inside' && !fresh && wasFresh.current ? 0.45 : 0; // seconds the pile takes to land, before it fans
   const shown = open && !done && flipped ? hand[step] || null : null; // the card whose line is on screen
   const upAt = poseOf(step, step, true, high, null, null, false, foot, layout, N, wide, under, 88, cols, rowKind, strip); // where the face-up card sits in this layout: the tap hint goes there
@@ -1436,7 +1447,7 @@ export default function PackGame({ onClose }) {
             // sending it back start at once for every card. (With the stagger left on, only the top-left card, whose delay is 0,
             // came back cleanly; the others hung for up to 0.28s first.)
             const gather = (k) => (done && focus == null && lastFocus == null ? (N - 1 - k) * 0.025 * SLOW : 0);
-            const live = (open && !done && i >= step - 1 && i <= step + 1) || solo === i; // the full film: the card in play, the one leaving (it must not lose its film as it goes) and the one coming; or the card picked on the last page
+            const live = strip && open && !done ? Math.abs(i - rest) <= 1 : (open && !done && i >= step - 1 && i <= step + 1) || solo === i; // (the strip: around rest, see there) // the full film: the card in play, the one leaving (it must not lose its film as it goes) and the one coming; or the card picked on the last page
             // A card coming over from the small deck: one gesture in three overlapping beats. It leaves the deck and starts to
             // grow (0 to 0.18s, about a sixth of the way); it turns over through the middle of the move (0.18 to about 0.6s,
             // edge-on near the halfway point); it lands face up as the move ends (0.7s). The move starts and stops gently, so
