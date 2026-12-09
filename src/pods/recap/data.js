@@ -28,7 +28,7 @@ const SETTINGS_KEY = 'slice.recap2026.settings';
 // bookStock: laid paper by default since 9 Dec (his note: "make laid paper default.."); the key was bookPaper, with the foil as its default.
 // cardLayout: where a card's words sit: 'inside' (Words in card, the default since 9 Dec. His note: "words in card default") or 'corner'
 // (Words on top). (It was called `layout`, with Words on top as its default; renamed for the same reason as tableTop.)
-const DEFAULTS = { pageTexture: 'none', vbookRecap: 'light', vbookTone: 'own', bookStock: 'laid', cardRow: 'shelf', vbookName: 'label', bookGround: 'mix', bookSummary: 'on', bookCover: 'valentino', end: 'summary', packLook: 'tuck', cardLayout: 'inside', user: 'heavy', cardBack: 'simple', progress: 'dots', cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cardSet: 'cut', game: 'pack' };
+const DEFAULTS = { pageTexture: 'none', vbookRecap: 'light', vbookTone: 'own', bookStock: 'laid', cardRow: 'shelf', vbookName: 'label', bookGround: 'mix', bookSummary: 'on', bookCover: 'valentino', end: 'summary', packLook: 'tuck', cardLayout: 'inside', user: 'heavy', cardBack: 'rosette', progress: 'dots', cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cardSet: 'cut', game: 'pack' };
 
 export function loadSettings() {
   try { const s = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; if (s.game === 'town' || s.game === 'quiz') s.game = DEFAULTS.game; return s; } catch { return { ...DEFAULTS }; } // a browser that was last on an archived game opens the card pack
