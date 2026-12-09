@@ -14,7 +14,6 @@ const OPTIONS = [
   ['Card pack: pack', 'packLook', [['tuck', 'Tuck box'], ['lockup', 'slice wrapped 2026']], ['pack']],
   ['Card pack: card back', 'cardBack', [['wrapped', 'slice wrapped 2026'], ['simple', 'Simple'], ['weave', 'Weave'], ['rosette', 'Rosette'], ['prism', 'Prism'], ['satin', 'Satin']], ['pack']],
   ['Card pack: last page', 'end', [['summary', 'Summary card'], ['grid', 'Grid'], ['two', 'Two columns']], ['pack']],
-  ['Card pack: fast taps', 'cardFast', [['switch', 'Switch in place'], ['wait', 'Wait for the move']], ['pack']],
   ['Passbook: summary page', 'bookSummary', [['off', 'Off'], ['on', 'On']], ['book']],
   ['Passbook: cover', 'bookCover', [['valentino', 'Valentino'], ['pearl', 'Pearl'], ['leather', 'Leather'], ['band', 'Foil band'], ['guilloche', 'Guilloche'], ['silver', 'Silver'], ['swirl', 'Neon swirl']], ['book']],
   ['Passbook: background', 'bookGround', [['mix', 'Plain covers, page colours inside'], ['grey', 'Grey'], ['wash', 'Page colours'], ['plain', 'White']], ['book']],
