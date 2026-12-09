@@ -155,7 +155,6 @@ export function TuckFront({ m, count, calm, ...place }) {
         <motion.div style={{ position: 'absolute', top: -20, bottom: -20, left: 0, width: SHINE_W, skewX: -10, x: shineX, background: SHINE }} />
         {/* the lettering, as on the Passbook cover: the wordmark top left, what it is at the foot. Top right, what a deck box says: how many are inside */}
         <div style={{ ...fill, color: '#FFFFFF', fontFamily: FONT, filter: DEBOSS }}>
-          <p style={{ position: 'absolute', right: 18, top: 34, margin: 0, fontWeight: 400, fontSize: 10, lineHeight: '12px', letterSpacing: '0.5px', textTransform: 'uppercase', opacity: 0.9 }}>{count} cards</p>
         </div>
       </div>
     </Scene>
