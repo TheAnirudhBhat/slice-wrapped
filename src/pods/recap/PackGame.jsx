@@ -74,7 +74,15 @@ const CARD_SETS = {
     // (Those three were in the 'left' and 'top' layouts, where the object hung in the middle with space all round it.)
     //  milestone: the trophy stands bottom-right, its handle off the right edge.  regular: the stairs stand on the foot, low and left, cut by the foot.
     //  streak: the row of spheres climbs to the right, the biggest one off the right edge.  catch: the bolt comes down from the top-right corner, its top cut off.
-    spot: { busy: { at: [73, 67], zoom: 1.1 }, milestone: { at: [76, 70], zoom: 1.08 }, regular: { at: [36, 80], zoom: 1.3 }, streak: { at: [72, 62], zoom: 1.3 }, catch: { at: [76, 24], zoom: 1.25 }, lucky: { at: [74, 66], zoom: 1.08 } },
+    // box: the object's own box in card px (left, top, width, height), as he placed it in his Figma frames (slice wrapped, section
+    // "Passbook", 151:1223; his note, 9 Dec: "Normal passbook and cards should become like this"). It is used as it stands, over
+    // the layout's place. The streak has no upright frame there (its page is sideways in the passbook), so it keeps its place.
+    spot: {
+      busy: { box: [83.64, 41.29, 229.24, 320.62] }, milestone: { box: [75.48, 54.81, 233.78, 326.94] }, regular: { box: [14.56, 24.64, 315.4, 441.06] }, quick: { box: [9.75, 27.71, 303.46, 424.32] },
+      bestie: { box: [59.2, 28.21, 252.9, 353.67] }, interest: { box: [57.23, 38.33, 268.13, 374.97] }, catch: { box: [59.9, -161.51, 346.19, 447.5] }, lucky: { box: [40.27, -17.92, 303.91, 425.03] },
+      slab: { box: [-29.57, -9.43, 350.1, 489.53] }, glowup: { box: [32.8, -5.52, 289.7, 405.14] }, vibe: { box: [57.65, 25.29, 280.82, 392.71] },
+      streak: { at: [72, 62], zoom: 1.3 },
+    },
     nudge: {} },
 };
 // The first eight cards have art in every set. The four added on 8 Dec (milestone, quick, slab, glowup) have it in the named
@@ -103,6 +111,7 @@ const CUT_LOOKS = {
 // Where a cut-out picture is drawn, in card px. In his frame the picture is 105.89% of the card and its object's middle is 49%
 // across and 57% down it; nudge says how far off that a picture's own object is, and how much bigger it must be drawn.
 const cutBox = (look, nudge = [0, 0, 1]) => {
+  if (look.box) { const [left, top, width, height] = look.box; return { left, top, width, height }; } // a box given outright (spot)
   const k = (nudge[2] || 1) * (look.zoom || 1); const width = 1.0589 * CARD_W * k; const height = 1.0589 * CARD_H * k;
   return { left: (look.at[0] / 100) * CARD_W - (0.49 - nudge[0] / 100) * width, top: (look.at[1] / 100) * CARD_H - (0.57 - nudge[1] / 100) * height, width, height };
 };
@@ -653,11 +662,13 @@ function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, calm,
               The sizes: on a 360 screen the line is 18.4/22.1, the small line 12.9/18.4
               and the name 22.1/29.5, each 24px in from the card's border. Shown only while the card is the big one. */}
           {/* the cut-out set's own words, after his frame (312 wide there, 246 here): 32 in and 36 down, the line 22.1/29.5 Medium over the
-              stat 14/20 (Body Small), 4 apart, in a column 244 wide; the card's name, Body Small, 29.5 in and 20 off the foot. */}
+              stat 14/20 (Body Small), 4 apart, in a column 244 wide; the card's name, Body Small, 29.5 in and 20 off the foot.
+              Since his frames of 9 Dec (section "Passbook", 151:1223: "Normal passbook and cards should become like this") the line is
+              DLS Header/H3, 20/24 Medium, and the stat Paragraph/Caption, 12/16, 8 apart, at the card's own size; words at the foot end 14.15 off it. */}
           {set.cut && words && (
-            <div style={{ position: 'absolute', left: 25.2, ...(look.words === 'foot' ? { bottom: 20 } : { top: look.name === 'tl' ? 46 : 28.4 }), width: 192.5, display: 'flex', flexDirection: 'column', gap: 3.15, opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }}>
-              <p style={{ margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 17.45, lineHeight: '23.27px', letterSpacing: '0.35px', color: WHITE }}>{words.lead}</p>
-              <p style={{ margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', color: WHITE }}>{words.sub}</p>
+            <div style={{ position: 'absolute', left: 25.2, ...(look.words === 'foot' ? { bottom: 14.15 } : { top: look.name === 'tl' ? 46 : 28.4 }), width: 192.5, display: 'flex', flexDirection: 'column', gap: 8, opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }}>
+              <p style={{ margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 20, lineHeight: '24px', letterSpacing: '0.4px', color: WHITE }}>{words.lead}</p>
+              <p style={{ margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 12, lineHeight: '16px', letterSpacing: '0.24px', color: WHITE }}>{words.sub}</p>
             </div>
           )}
           {/* the two-column grid: the card's name, 16/24 Medium on the screen (Header/H4; title is the card's scale there, so the size is

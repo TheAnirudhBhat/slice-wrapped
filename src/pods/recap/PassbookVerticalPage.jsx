@@ -1,5 +1,5 @@
 // What is on the vertical passbook's pages and boards (PassbookVerticalGame.jsx turns them, and says what the game is).
-// A page's matter is drawn 370 x 272, upright; Side turns it into the book's own frame, where the spine is at the left.
+// A page's matter is drawn 370 x 259, upright; Side turns it into the book's own frame, where the spine is at the left.
 import React from 'react';
 import { copyFor } from './copy.js';
 import { motion, useTransform } from 'framer-motion';
@@ -7,9 +7,12 @@ import { USERS, deal } from './wrap.js';
 import { CARD_SETS, IRIS, IRIS_LIGHT } from './PackGame.jsx';
 import { Foil } from './PassbookPage.jsx';
 
-const W = 272; const H = 370; // a page in the book's own frame: W out from the spine, H along it. On screen, turned, it is 370 wide and 272 tall
+// His frames (slice wrapped file, section "Passbook vertical", 155:4419) draw an entry's whole opening as one 246 x 344 frame
+// with the fold across its middle at 172, so a page is 246 x 172 of his px. It was 370 x 272; it is now that shape, 370 wide
+// (K of his px a px), so every place in his frames is a place on the page as it stands.
+const H = 370; const K = H / 246; const W = 172 * K; // a page in the book's own frame: W out from the spine, H along it. On screen, turned, it is 370 wide and 259 tall
 const FONT = 'Rubik, sans-serif';
-const V500 = '#D30AD7'; const INK = '#1A0B33';
+const V500 = '#D30AD7';
 // The cover: the one he picked of four on 9 Dec ("the valentino one"): one solid slice colour and white foil. The picture is
 // the material alone (generated, no lettering); the wordmark and the words are set in code.
 const COVER = { art: '/recap/covers/valentino.webp', board: V500, edge: '#8E0791', wash: ['#D30AD7', '#8A5CF0'] };
@@ -18,180 +21,155 @@ const within = (v) => Math.max(0, Math.min(100, v));
 
 // ---- What is on the pages. A page's matter is drawn 370 x 272 and turned a quarter turn against the book's (Side), so it reads upright.
 const Side = ({ children }) => <div style={{ position: 'absolute', left: (W - H) / 2, top: (H - W) / 2, width: H, height: W, transform: 'rotate(-90deg)', fontFamily: FONT }}>{children}</div>;
-// Type, from the DLS scale: Header/H1 (or H2, beside a large personal thing) for a page's line, Body Normal for the line under it, Caption on the cover.
-const T = {
-  h1: { margin: 0, fontWeight: 500, fontSize: 32, lineHeight: '40px' },
-  h2: { margin: 0, fontWeight: 500, fontSize: 24, lineHeight: '32px', letterSpacing: '0.48px' },
-  body: { margin: 0, fontWeight: 400, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px' },
-  cap: { margin: 0, fontWeight: 400, fontSize: 14, lineHeight: '20px', letterSpacing: '0.28px' },
-};
+// Type on the cover, from the DLS scale: Caption.
+const T = { cap: { margin: 0, fontWeight: 400, fontSize: 14, lineHeight: '20px', letterSpacing: '0.28px' } };
 const LOGO = 'url(/assets/splash_logo.svg) center / contain no-repeat';
 const Mark = ({ width, style }) => <div style={{ width, aspectRatio: '140 / 56', background: 'currentColor', WebkitMask: LOGO, mask: LOGO, ...style }} />;
-const tint = (g, deep) => `radial-gradient(120% 90% at 25% 0%, rgba(255,255,255,${deep ? 0.08 : 0.2}), rgba(255,255,255,0) 62%), linear-gradient(rgba(0,0,0,${deep ? 0.08 : 0}), rgba(0,0,0,${deep ? 0.08 : 0})), ${g}`;
-const face = (white, g, deep) => ({ ...fill, background: white ? '#FFFFFF' : tint(g, deep), color: white ? INK : '#FFFFFF', '--hair': white ? 'rgba(26,11,51,0.12)' : 'rgba(255,255,255,0.28)' });
 
-// The security print: a rosette of fine lines, each ring a few copies of one wavy circle a step out of phase, so they braid.
-const ring = (R, amp, petals, lines) => Array.from({ length: lines }, (_, k) => {
-  let d = '';
-  for (let i = 0; i <= 240; i++) { const a = (Math.PI * 2 * i) / 240; const r = R + amp * Math.sin(petals * a + (Math.PI * 2 * k) / lines); d += `${i ? 'L' : 'M'}${(50 + r * Math.cos(a)).toFixed(2)} ${(50 + r * Math.sin(a)).toFixed(2)}`; }
-  return `${d}Z`;
-});
-const ROSETTE = [...ring(40, 8.5, 12, 8), ...ring(27.5, 6.5, 10, 8), ...ring(16.5, 5, 8, 6)];
-const Rosette = ({ size, cx, cy, color, opacity }) => (
-  <svg width={size} height={size} viewBox="0 0 100 100" fill="none" stroke={color} strokeWidth="0.6" style={{ position: 'absolute', left: cx - size / 2, top: cy - size / 2, opacity }}>
-    {ROSETTE.map((d, k) => <path key={k} d={d} vectorEffect="non-scaling-stroke" />)}
-  </svg>
-);
-// The page number, set in dots, 5 x 7 a digit, the way a passbook's is punched: white on a colour page (his note, 9 Dec, on dark
-// holes: "The numbers on the top right should be in white. The legibility is very low right now"), ink on a white one.
-const DIG = ['01110100011001110101110011000101110', '00100011000010000100001000010001110', '01110100010000100010001000100011111', '11110000010000101110000010000111110', '00010001100101010010111110001000010', '11111100001111000001000011000101110', '00110010001000011110100011000101110', '11111000010001000100010000100001000', '01110100011000101110100011000101110', '01110100011000101111000010001001100'];
-const Perf = ({ text, p = 3, white, style }) => (
-  <svg width={text.length * 6 * p - p} height={7 * p} style={{ position: 'absolute', ...style }}>
-    {[...text].flatMap((ch, n) => [...DIG[+ch]].map((b, k) => (b === '1' ? <circle key={`${n}-${k}`} cx={n * 6 * p + (k % 5) * p + p / 2} cy={Math.floor(k / 5) * p + p / 2} r={p * 0.4} fill={white ? 'rgba(26,11,51,0.55)' : '#FFFFFF'} /> : null)))}
-  </svg>
-);
-// The bank's stamp, as a bank does it now: a small foil patch. Its colours slide with the lean, as the cards' film does.
-function Holo({ size = 36, lean, style }) {
-  const at = useTransform([lean.y, lean.x], ([a, b]) => `50% 50%, ${within(50 + a * 5)}% ${within(50 + b * 6)}%`);
-  return (
-    <motion.div style={{ position: 'absolute', width: size, height: size, borderRadius: '26%', display: 'grid', placeItems: 'center', color: '#FFFFFF', backgroundImage: 'repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,0.34) 0 0.6px, rgba(255,255,255,0) 0.6px 3.2px), linear-gradient(125deg, #f19ae6, #a98cf7, #7fb0fa, #79dbe4, #8fe3b6, #ecdc8a, #f3b08f, #f19ae6)', backgroundSize: '100% 100%, 320% 320%', backgroundPosition: at, boxShadow: 'inset 0 0 0 0.75px rgba(255,255,255,0.75), 0 1px 2px rgba(0,0,0,0.2)', ...style }}>
-      <Mark width={size * 0.62} style={{ filter: 'drop-shadow(0 0.5px 0.6px rgba(70,20,130,0.45))' }} />
-    </motion.div>
-  );
-}
-// Each cut-out picture's size and where its object is in it (x0, y0, x1, y1 as parts of the picture), measured from the files.
-const CUT = { bestie: [0.135, 0.397, 0.851, 0.744], busy: [0.15, 0.305, 0.832, 0.835], catch: [0.305, 0.304, 0.674, 0.835], glowup: [0.135, 0.317, 0.844, 0.824], interest: [0.207, 0.304, 0.774, 0.835], lucky: [0.257, 0.304, 0.722, 0.835], milestone: [0.167, 0.305, 0.814, 0.835], quick: [0.243, 0.305, 0.737, 0.835], regular: [0.159, 0.304, 0.821, 0.835], slab: [0.225, 0.306, 0.755, 0.835], streak: [0.136, 0.403, 0.845, 0.738], vibe: [0.194, 0.304, 0.785, 0.835] };
-const RATIO = 1488 / 1104; // every cut-out is 1104 x 1488
-// The glass object, fitted into a box of the page and ringed by the fine lines. As on the cards: it slides a little with the
-// lean and the film is on the object only, masked by the picture.
-function Glass({ id, box, lean, line, lineUp }) {
-  const [x0, y0, x1, y1] = CUT[id] || CUT.busy; const w = Math.min(box.w / (x1 - x0), box.h / ((y1 - y0) * RATIO)); const h = w * RATIO;
-  const left = box.x + (box.w - (x1 - x0) * w) / 2 - x0 * w; const top = box.y + (box.h - (y1 - y0) * h) / 2 - y0 * h; const pic = `${CARD_SETS.cut.dir}/${id}.webp`;
+// The glass object, in the box his frame gives it (left, top, width, height, in his px; the picture fills it as Figma's image
+// fill does, cover, centred). The box is the frame's, so the object runs on over the fold from the top page to the bottom one.
+// Deal hunter's bolt is turned 7.46 degrees in his frame (155:4506) about the box's middle: the fifth number. As on the cards: it
+// slides a little with the lean and the film is on the object only, masked by the picture.
+const BOX = { busy: [90.97, 107.63, 211.63, 295.98], milestone: [92.09, 112.46, 208.67, 291.82], regular: [30.99, 61.2, 297.12, 415.5], quick: [50.54, 76.47, 271.64, 379.83], bestie: [74.94, -119.02, 252.22, 352.73], interest: [81.61, 105.25, 217.47, 304.13], catch: [30.17, -202.48, 303.58, 424.51, 7.46], lucky: [48.81, 80.97, 259.35, 362.7], slab: [37.71, 79.05, 265.13, 370.72], glowup: [67.32, 87.42, 239.36, 334.73], vibe: [84.76, 84.14, 233.23, 326.16] };
+function Glass({ id, lean }) {
+  const [left, top, width, height, turn = 0] = BOX[id] || BOX.busy; const pic = `${CARD_SETS.cut.dir}/${id}.webp`;
   const x = useTransform(lean.y, (a) => a * 0.25); const y = useTransform(lean.x, (b) => -b * 0.25);
   const at = useTransform([lean.y, lean.x], ([a, b]) => `${within(50 + a * 2.2)}% ${within(50 + b * 3)}%`);
   const back = useTransform([lean.y, lean.x], ([a, b]) => `${within(50 - a * 2)}% ${within(50 - b * 3)}%`);
   const up = useTransform([lean.y, lean.x], ([a, b]) => Math.min(0.62, 0.39 + (Math.abs(a) + Math.abs(b)) * 0.013));
-  const mask = { WebkitMaskImage: `url(${pic})`, maskImage: `url(${pic})`, WebkitMaskSize: '100% 100%', maskSize: '100% 100%' };
+  const mask = { WebkitMaskImage: `url(${pic})`, maskImage: `url(${pic})`, WebkitMaskSize: 'cover', maskSize: 'cover', WebkitMaskPosition: 'center', maskPosition: 'center', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat' };
   return (
-    <>
-      <Rosette size={box.h * 1.5} cx={box.x + box.w / 2} cy={box.y + box.h / 2} color={line} opacity={lineUp} />
-      <motion.div style={{ position: 'absolute', left, top, width: w, height: h, x, y }}>
-        <img src={pic} alt="" draggable={false} style={{ ...fill, width: '100%', height: '100%' }} />
-        <motion.div style={{ ...IRIS, ...mask, opacity: up, backgroundPosition: at }} />
-        <motion.div style={{ ...IRIS_LIGHT, ...mask, backgroundPosition: back }} />
-      </motion.div>
-    </>
+    <motion.div style={{ position: 'absolute', left, top, width, height, rotate: turn, x, y }}>
+      <img src={pic} alt="" draggable={false} style={{ ...fill, width: '100%', height: '100%', objectFit: 'cover' }} />
+      <motion.div style={{ ...IRIS, ...mask, opacity: up, backgroundPosition: at }} />
+      <motion.div style={{ ...IRIS_LIGHT, ...mask, backgroundPosition: back }} />
+    </motion.div>
   );
 }
-// What a page says, the same on every page that says anything: one line and one line under it, set a little above the page's
-// middle. His notes, 9 Dec, on the pages before this (a running head, the entry's name, a large token with its own caption, a
-// three-column row): "too much text hierarchy going on, with multiple kinds of text", then "too much redundant data on the page.
-// Figure out what's the most important thing, and we should just show that in a simple heading and subheading.. We don't need
-// a year in slice on every single page. We don't need redundant stuff". So nothing is said twice and nothing else is printed:
-// no running head, no name under the object, no table. The heading is the entry's line (Header/H1, the card's own line); the
-// subheading is its stat, which already carries the user's own thing: the number, the friend's name, the brand.
-// What is personal and not words comes into the subheading itself: an entry that names brands (card.logos, wrap.js) shows
-// their official logos, small, before the stat ("a brand logo that might come somewhere in it"); a brand the proto has no
-// logo for shows nothing extra, since the stat names it.
-const Words = ({ head, sub, logos = [] }) => (
-  <div style={{ position: 'absolute', left: 24, right: 24, top: 0, bottom: 12, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-    <p style={T.h1}>{head}</p>
-    <p style={{ ...T.body, marginTop: 8, display: 'flex', alignItems: 'center' }}>
-      {logos.filter((l) => l.logo).slice(0, 3).map((l, k) => <img key={l.name} src={l.logo} alt={l.name} draggable={false} style={{ flex: 'none', width: 24, height: 24, borderRadius: 12, objectFit: 'cover', marginLeft: k ? -6 : 0, boxShadow: '0 0 0 1.5px #FFFFFF', position: 'relative', zIndex: 3 - k }} />)}
-      <span style={{ opacity: 0.7, marginLeft: logos.some((l) => l.logo) ? 8 : 0 }}>{sub}</span>
-    </p>
-  </div>
-);
-
-// The light on a page, which moves as the book leans (his note, 9 Dec: "There is no tilt motion action going on"). A colour page
-// wears the upright passbook's own foil (Foil, PassbookPage.jsx). On a white page that film cannot show (it is laid on in
-// overlay, and white stays white), so a white page is pearly instead: the foil's colours, very thin, sliding the same way.
-// A board is not foil: one soft band of light crosses it, as on the upright passbook's covers.
-const PEARL = 'linear-gradient(125deg, rgba(217,79,196,0.2), rgba(138,92,240,0.14) 22%, rgba(74,134,240,0.14) 42%, rgba(53,194,207,0.14) 60%, rgba(216,194,74,0.12) 78%, rgba(232,136,79,0.2))';
-function Light({ lean, white }) {
-  const at = useTransform([lean.y, lean.x], ([a, b]) => `${within(50 + a * 5)}% ${within(50 + b * 6)}%`);
-  return white ? <motion.div style={{ ...fill, background: PEARL, backgroundSize: '260% 260%', backgroundPosition: at }} /> : <Foil lean={lean} />;
-}
+// A board is not foil: one soft band of light crosses it as the book leans, as on the upright passbook's covers.
 function Sheen({ lean }) {
   const x = useTransform([lean.y, lean.x], ([a, b]) => `${(a * 3 + b * 1.2).toFixed(2)}%`);
   return <motion.div style={{ position: 'absolute', top: '-20%', bottom: '-20%', left: '10%', width: '80%', skewX: -12, x, background: 'linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.16) 50%, rgba(255,255,255,0))', pointerEvents: 'none' }} />;
 }
 
-// An entry's top page: its object, ringed by the fine lines, and its number punched top right. No words.
-const Top = ({ c, no, lean, white }) => {
-  const g = CARD_SETS.cut.ground[c.id];
+// An entry: his frame, the whole opening, drawn in his px and scaled up to the page (K). The top page shows its upper half, the
+// bottom page its lower half (low). His note, 9 Dec, with the frames: "update these styles in passbook vertical". Both pages are
+// the entry's colour, as in every frame, so the colour switch (debug panel, Passbook vertical: pages) and the bottom page switch
+// no longer change an entry; the brand logos and the punched page number are not in his frames, so they are gone.
+// The words, 32 in, 182 wide: Header/H3 for the line, Caption for the stat. The name, small, at the foot of the bottom page
+// (304.43 down in frames 1 to 4, 296 in the rest), or at the head of the top page where the words sit low (Ride or die and
+// Deal hunter, under the object that comes down from the top). Glow up's frame has no name; it keeps the place of the rest.
+const H3 = { margin: 0, fontWeight: 500, fontSize: 20, lineHeight: '24px', letterSpacing: '0.4px' };
+const CAPTION = { margin: 0, fontWeight: 400, fontSize: 12, lineHeight: '16px', letterSpacing: '0.24px' };
+const SMALL = { margin: 0, fontWeight: 400, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px' };
+const LOW = { bestie: [192, 32], catch: [245.85, 32] }; // the words' top and the name's top, where they are not 32 and at the foot
+const FOOT = { busy: 304.43, milestone: 304.43, regular: 304.43, quick: 304.43 }; // the name's top; 296 for the rest
+const Half = ({ low, w = 246, h = 344, k = K, children }) => <div style={{ position: 'absolute', left: (H - w * k) / 2, top: low ? -(h / 2) * k : 0, width: w, height: h, transformOrigin: '0 0', transform: `scale(${k})` }}>{children}</div>;
+// The name as the ground (debug panel: vbookName 'pattern'; his variant, section "name is the BG", 155:6060): the entry's name,
+// in capitals, run across the bottom page behind the object, a row every 34, every other row a step of 85.49 to the right,
+// the repeats 8.55 apart; and no small name. His rows are Rubik Bold; the brand's type is 400 and 500 only, so they are 500.
+// His two frames both have the words on the top page. Where the words sit on the bottom page (Ride or die, Deal hunter: LOW),
+// white words straight over the pattern were hard to read, so there the pattern runs across the top page instead, behind the
+// object that comes down from the top, and ends as far above the fold as it starts below it elsewhere (high).
+const ROW = { display: 'flex', gap: 8.55, whiteSpace: 'nowrap', margin: 0, fontWeight: 500, fontSize: 22.8, lineHeight: '30.8px', letterSpacing: '-0.68px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.15)' };
+const Pattern = ({ name, high }) => (
+  <div aria-hidden="true" style={{ position: 'absolute', left: -163, top: high ? 3 : 175, display: 'flex', flexDirection: 'column', gap: 3 }}>
+    {[0, 1, 2, 3, 4].map((r) => <p key={r} style={{ ...ROW, paddingLeft: r % 2 ? 85.49 : 0 }}>{Array.from({ length: 8 }, (_, k) => <span key={k}>{name}</span>)}</p>)}
+  </div>
+);
+const Entry = React.memo(({ c, low, lean, lead, pattern }) => { // memo: a step re-renders the game, and every page in view went with it; at 6x CPU the script run at a tap was 15 to 20ms, the odd frame dropped then, and this takes a little off it
+  if (c.id === 'streak') return <Streak c={c} low={low} lean={lean} lead={lead} />;
+  const copy = copyFor(c, lead); const [wordsAt, nameAt] = LOW[c.id] || [32, FOOT[c.id] || 296];
   return (
-    <div style={white ? { ...face(true), background: `radial-gradient(58% 70% at 50% 50%, ${g}3d 0%, ${g}00 72%), #FFFFFF` } : face(false, g)}>
-      <Light lean={lean} white={white} />
-      <Perf text={no} white={white} style={{ right: 24, top: 20 }} />
-      <Glass id={c.id} box={{ x: 80, y: 30, w: 210, h: 212 }} lean={lean} line={white ? g : '#FFFFFF'} lineUp={white ? 0.3 : 0.2} />
+    <div style={{ ...fill, overflow: 'hidden', background: CARD_SETS.cut.ground[c.id], color: '#FFFFFF' }}>
+      <Foil lean={lean} />
+      <Half low={low}>
+        {pattern && <Pattern name={c.name} high={!!LOW[c.id]} />}
+        <Glass id={c.id} lean={lean} />
+        <div style={{ position: 'absolute', left: 32, top: wordsAt, width: 182, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <p style={H3}>{copy.heading}</p>
+          <p style={CAPTION}>{copy.subtext}</p>
+        </div>
+        {!pattern && <p style={{ ...SMALL, position: 'absolute', left: 32, top: nameAt, whiteSpace: 'nowrap' }}>{c.name}</p>}
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 171.5, height: 1, background: '#F5F5F5' }} /> {/* the fold, his Vector 1 */}
+      </Half>
     </div>
   );
-};
-// Its bottom page, two ways (debug panel, Passbook vertical: bottom page), because his notes of 9 Dec pull both ways: the page
-// with a large personal thing was "clean" but had "too much white space" and "too much redundant data"; the page with only a
-// heading and a subheading was "way, way too simple".
-// Put the two side by side as a switch, he picked the first ("Heading and subheading"), so it is the default.
-// Both presentations use the same heading/subtext pair in either copy order.
-// The personal presentation also keeps brand logos or streak dots as visual details.
-const personal = (c) => c.logos.length ? { kind: 'logos' }
-  : c.id === 'streak' ? { kind: 'run', days: parseInt(c.short[0], 10) || 0 }
-    : { kind: 'text' };
-const DOT = [[16, 16, 6], [48, 14, 6], [100, 10, 6], [9999, 8, 5]]; // a run's dots by how many days: up to n days, a dot this wide, this far apart
-const Bottom = ({ c, lean, white, rich, lead }) => {
-  const copy = copyFor(c, lead);
-  const g = CARD_SETS.cut.ground[c.id];
-  if (!rich) return <div style={face(white, g, true)}><Light lean={lean} white={white} /><Words head={copy.heading} sub={copy.subtext} logos={c.logos} /></div>;
-  const own = personal(c); const ink = white ? g : '#FFFFFF'; // on a white page the personal thing is in the entry's colour, which ties it to the page above
-  const [, dot, gap] = DOT.find(([n]) => (own.days || 0) <= n);
-  const disc = c.logos.length === 1 ? 96 : c.logos.length <= 3 ? 72 : 64; // one brand's logo is large; several share the row
+});
+// The hot streak, his two sideways frames (155:5197), each a page of 344 x 246 of his px (they are drawn larger than the other
+// frames' pages: each is fitted to its page as it stands, centred). Top page: the run's dates, a hairline 14 under them, then a
+// dot a day, seven to a row across 280, rows 28 apart (closer, if a long run would go past the frame's 182). No dot is drawn
+// where the last row runs out: his places there are empty. Bottom page: the name, and 8 under it the line. No object.
+const Streak = ({ c, low, lean, lead }) => {
+  const days = parseInt(c.short[0], 10) || 0; const rows = Math.ceil(days / 7); const pitch = Math.min(28, (182 - 58 - 12) / Math.max(1, rows - 1));
   return (
-    <div style={face(white, g, true)}>
-      <Light lean={lean} white={white} />
-      <p style={{ position: 'absolute', left: 24, right: 24, top: 24, ...T.h2 }}>{copy.heading}</p>
-      <div style={{ position: 'absolute', left: 24, right: 24, bottom: 22 }}>
-        {own.kind === 'logos' && (
-          <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-            {c.logos.slice(0, 4).map((l) => (
-              <span key={l.name} style={{ width: disc, height: disc, borderRadius: disc / 2, overflow: 'hidden', display: 'grid', placeItems: 'center', background: '#FFFFFF', boxShadow: white ? 'inset 0 0 0 1px rgba(26,11,51,0.1)' : undefined, color: g, ...T.h2 }}>
-                {l.logo ? <img src={l.logo} alt={l.name} draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : l.name[0]}
-              </span>
-            ))}
+    <div style={{ ...fill, overflow: 'hidden', background: CARD_SETS.cut.ground.streak, color: '#FFFFFF' }}>
+      <Foil lean={lean} />
+      <Half w={344} h={246} k={Math.min(H / 344, W / 246)}>
+        {low ? (
+          <div style={{ position: 'absolute', left: 32, top: 32, width: 280, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <p style={SMALL}>{c.name}</p>
+            <p style={H3}>{copyFor(c, lead).heading}</p>
+          </div>
+        ) : (
+          <div role="img" aria-label={`${days} days in a row, ${c.more}`} style={{ position: 'absolute', left: 32, top: 32, width: 280, height: 182 }}>
+            <p style={{ margin: 0, fontWeight: 500, fontSize: 17.45, lineHeight: '23.27px', letterSpacing: '0.35px' }}>{c.more}</p>
+            <div style={{ position: 'absolute', left: 0, right: 0, top: 37.5, height: 1, background: 'rgba(255,255,255,0.2)' }} />
+            {Array.from({ length: days }, (_, d) => <i key={d} style={{ position: 'absolute', left: (d % 7) * (268 / 6), top: 58 + Math.floor(d / 7) * pitch, width: 12, height: 12, borderRadius: 6, background: '#FFFFFF' }} />)}
           </div>
         )}
-        {own.kind === 'run' && <div style={{ display: 'flex', flexWrap: 'wrap', gap, marginBottom: 12 }}>{Array.from({ length: Math.min(own.days, 125) }, (_, k) => <i key={k} style={{ width: dot, height: dot, borderRadius: dot / 2, background: ink }} />)}</div>} {/* 125 small dots is five rows; a longer run stops there */}
-        <p style={{ ...T.body, opacity: 0.7 }}>{copy.subtext}</p>
-      </div>
+      </Half>
     </div>
   );
 };
-// Inside the front board: whose book it is, and (once) which book. The name is a sample: the user records carry none.
-const HOLDER = 'Aditi Rao';
-const Holder = ({ lean }) => <div style={face(true)}><Light lean={lean} white /><Holo size={44} lean={lean} style={{ right: 24, top: 24 }} /><Words head={HOLDER} sub="Year in slice 2026" /></div>;
-// The first page: the statement begins.
-const Intro = ({ count, lean }) => <div style={face(false, V500)}><Light lean={lean} /><Words head="Your year on the record" sub={`${count} entries from 1 Jan to 30 Nov 2026`} /></div>;
-// The last opening: a term, as a real one prints inside its back cover, and the book's last line. The words are a first go.
-const Terms = ({ lean }) => <div style={face(true)}><Light lean={lean} white /><Words head="Not transferable" sub="Bragging rights are" /></div>;
-const Last = ({ count, lean }) => <div style={face(false, V500)}><Light lean={lean} /><Words head="That's a wrap" sub={`${count} entries from a year worth keeping`} /></div>;
+// The summary, the book's last opening (his notes, 9 Dec: "summary page can have all the stickers together", then "lets make the
+// summary spread cleaner, no profile picture, need sticker names, for each"): laid out as the upright passbook's Summary
+// (PassbookPage.jsx), whose two halves are 344 x 246, the hot streak's page here, so each is fitted to its page as the streak's
+// is: the line and half the stickers on the top page, the rest on the bottom one, nothing across the fold, a strict grid three
+// to a row in the book's order. Here it is white, not that book's violet (his note, 9 Dec: "the summary screen on the passbook
+// vertical background should be white"), so it is its own copy: no foil (it would grey the white), the type in ink, and each
+// sticker a soft shadow of its own, as its white die-cut edge is white on white.
+const INK = '#1A0B33';
+const STICKER = 58; const ACROSS = 280 / 3; const DOWN = 88; const TURNS = [-4, 3, -3, 4, -3, 4]; // the upright book's grid: a sticker's box, a column, a row, each place's turn
+const Recap = ({ hand, name, lower }) => {
+  const half = Math.ceil(hand.length / 2); const mine = lower ? hand.slice(half) : hand.slice(0, half);
+  const top = lower ? (246 - (Math.ceil(mine.length / 3) * DOWN - 8)) / 2 : 62; // under the line on the top page; in the middle of the bottom one
+  return (
+    <div style={{ ...fill, overflow: 'hidden', background: '#FFFFFF', color: INK }}>
+      <Half w={344} h={246} k={Math.min(H / 344, W / 246)}>
+        {!lower && <p style={{ ...H3, position: 'absolute', left: 32, top: 26 }}>{name}&rsquo;s 2026</p>}
+        {mine.map((c, k) => {
+          const row = Math.floor(k / 3); const inRow = Math.min(3, mine.length - row * 3); // a short last row sits in the middle
+          return (
+            <figure key={c.id} style={{ position: 'absolute', left: 172 + ((k % 3) - (inRow - 1) / 2) * ACROSS, top: top + row * DOWN, width: ACROSS, margin: 0, transform: 'translateX(-50%)', textAlign: 'center' }}>
+              <img src={`/recap/stickers/${c.id}.webp`} alt="" draggable={false} style={{ display: 'block', width: STICKER, height: STICKER, margin: '0 auto', objectFit: 'contain', transform: `rotate(${TURNS[k % 6]}deg)`, filter: 'drop-shadow(0 1px 2.5px rgba(26,11,51,0.22))' }} />
+              <figcaption style={{ ...SMALL, marginTop: 6 }}>{c.name}</figcaption>
+            </figure>
+          );
+        })}
+      </Half>
+    </div>
+  );
+};
 // The boards' outsides: the material, and white foil on it. The spine runs along the top of the front and the foot of the back.
 const foil = { filter: 'drop-shadow(0 0.6px 0 rgba(255,255,255,0.18)) drop-shadow(0 -0.5px 0 rgba(0,0,0,0.35))' };
 const Material = () => <img src={COVER.art} alt="" draggable={false} style={{ ...fill, width: '100%', height: '100%', objectFit: 'cover' }} />;
-const Cover = ({ lean }) => (
+const Cover = ({ lean, name }) => (
   <div style={{ ...fill, background: COVER.board, color: '#FFFFFF' }}>
     <Material />
     <Sheen lean={lean} />
     <div style={{ ...fill, ...foil }}>
       <Mark width={64} style={{ position: 'absolute', left: 24, top: 30 }} />
       <p style={{ position: 'absolute', left: 24, bottom: 46, margin: 0, fontWeight: 500, fontSize: 40, lineHeight: '48px', letterSpacing: '-0.4px' }}>Passbook</p>
-      <p style={{ position: 'absolute', left: 24, bottom: 24, ...T.cap, opacity: 0.9 }}>Year in slice 2026</p>
+      <p style={{ position: 'absolute', left: 24, bottom: 24, ...T.cap, opacity: 0.9 }}>{name}</p>
     </div>
   </div>
 );
 const Back = ({ lean }) => <div style={{ ...fill, background: COVER.board, color: '#FFFFFF' }}><Material /><Sheen lean={lean} /><div style={{ ...fill, display: 'grid', placeItems: 'center', ...foil }}><Mark width={64} /></div></div>;
 
-export { Back, Bottom, COVER, Cover, FONT, H, Holder, Intro, Last, Side, Terms, Top, W, fill };
+export { Back, COVER, Cover, Entry, FONT, H, Recap, Side, W, fill };
 
-if (import.meta.env.DEV) { // the check: every digit has its 35 holes' worth of pattern, and every card has a measured cut-out
+if (import.meta.env.DEV) { // the check: every card the game deals has its object's box from his frames (the streak has no object)
   const ids = Object.values(USERS).flatMap(deal).map((c) => c.id);
-  console.assert(DIG.every((d) => d.length === 35) && ids.every((id) => CUT[id]), 'PassbookVerticalGame: DIG or CUT', ids.filter((id) => !CUT[id]));
+  console.assert(ids.every((id) => id === 'streak' || BOX[id]), 'PassbookVerticalPage: BOX', ids.filter((id) => id !== 'streak' && !BOX[id]));
 }

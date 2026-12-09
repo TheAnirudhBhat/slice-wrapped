@@ -104,11 +104,10 @@ const SETTINGS_KEY = 'slice.recap2026.settings';
 // bookGround: the screen behind the passbook: 'mix' (the default: grey behind the shut book, so a pale cover stands out, and the open page's own
 // wash behind the pages), 'grey' throughout, 'wash' throughout, or 'plain' (the app's background). His note, 8 Dec, on the pearl cover: "if we
 // keep this we might wanna go for a grey background, so it stays legible.. have other options available too in the debug panel".
-// vbookPages: which pages of the vertical passbook carry the entry's colour: 'split' (the default: the top page), 'colour' (both) or 'white' (neither).
-// vbookText: the vertical passbook's bottom page: 'simple' (the default, his pick on 9 Dec: a heading and a subheading) or 'personal' (the line and one large thing of the user's own).
 // tableTop: what the row of cards lies on in 'Words in card': 'off' (nothing, the default since 9 Dec. His note: "Make the table none by default") or one of the four
 // tables. (It was called `table`, with the round table as its default; renamed so that a table picked while they were being tried does not hide the new default.)
-const DEFAULTS = { vbookPages: 'split', vbookText: 'simple', bookGround: 'mix', bookSummary: 'on', bookCover: 'valentino', end: 'two', packLook: 'tuck', layout: 'corner', tableTop: 'off', user: 'heavy', cardBack: 'simple', progress: 'dots', cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cardSet: 'cut', game: 'pack', style: 'day', pages: 'town', tags: true, count: 8 };
+// vbookName: how a page of the vertical passbook says its entry's name: 'label' (the default: the small label) or 'pattern' (his variant of 9 Dec, Figma section "name is the BG": the name repeated across the lower page, behind the object). He asked for it as a debug-panel option "so I can revert", saw it as the default and wrote "revert", so it is there to try, not on.
+const DEFAULTS = { vbookName: 'label', bookGround: 'mix', bookSummary: 'on', bookCover: 'valentino', end: 'two', packLook: 'tuck', layout: 'corner', tableTop: 'off', user: 'heavy', cardBack: 'simple', progress: 'dots', cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cardSet: 'cut', game: 'pack', style: 'day', pages: 'town', tags: true, count: 8 };
 
 export function loadSettings() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; } catch { return { ...DEFAULTS }; }

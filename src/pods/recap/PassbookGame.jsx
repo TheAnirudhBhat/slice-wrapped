@@ -20,6 +20,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, motionValue, useMotionValue, useMotionValueEvent, useReducedMotion, useSpring, useTransform } from 'framer-motion';
 import AppBar from '../../components/AppBar.jsx';
+import { V_500, WHITE } from '../../tokens.js';
 import { tick } from '../../utils/haptics.js';
 import { USERS, deal } from './wrap.js';
 import { CARD_SETS, CloseGlyph, ShareAction, WASH, wash, leanFrom } from './PackGame.jsx';
@@ -41,28 +42,29 @@ export const COVERS = {
   guilloche: flatCover('guilloche', '#FFFFFF', '#1A1330', '#0F0A1F'), silver: flatCover('silver', '#2A1466', '#D5D7E2', '#AEB1C0'),
   // valentino: his pick from the passbook session's board (9 Dec: "the valentino one"): one solid slice colour, its lettering set in
   // code, white, debossed, over a text-free board (public/recap/covers/valentino.webp, from that session): the slice wordmark top
-  // left, "Passbook" and "Year in slice 2026" at the foot. The back is the same board mirrored, so its spine is on the right.
+  // left, "Passbook" and under it the reader's name at the foot. The back is the same board mirrored, so its spine is on the right.
   valentino: { front: '/recap/covers/valentino.webp', back: '/recap/covers/valentino.webp', words: true, mirror: true, ink: '#FFFFFF', board: '#D30AD7', edge: '#8E0791' },
   swirl: { front: '/recap/cards/passbook.jpg', back: '/recap/cards/passbook.jpg', crop: [{ width: 357.8, left: -57, top: -90 }, { width: 1100, left: -679, top: -103, transform: 'scaleX(-1)' }], ink: '#FFFFFF', board: '#1B0B4B', edge: '#2A1573' },
 };
 const DEBOSS = 'drop-shadow(0 0.6px 0 rgba(255,255,255,0.18)) drop-shadow(0 -0.5px 0 rgba(0,0,0,0.35))'; // foil pressed into the board: a lit lower lip, a dark upper one
-const coverArt = (cover, side) => (
+const coverArt = (cover, side, name) => ( // name: whose passbook it is, set at the foot of the front cover as a bank's passbook carries its holder's (his note, 9 Dec: "the cover of the passbook should say name instead of 'A year in slice 2026'")
   <>
     <img src={side ? cover.back : cover.front} alt="" decoding="sync" draggable={false} style={cover.crop ? { position: 'absolute', maxWidth: 'none', ...cover.crop[side] } : { ...fill, width: '100%', height: '100%', objectFit: 'cover', transform: side && cover.mirror ? 'scaleX(-1)' : undefined }} />
     {cover.words && !side && (
       <div style={{ ...fill, color: '#FFFFFF', filter: DEBOSS }}>
         <img src="/assets/splash_logo.svg" alt="slice" draggable={false} style={{ position: 'absolute', left: 26, top: 28, width: 58, height: 23.2 }} />
         <p style={{ position: 'absolute', left: 26, bottom: 52, margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 32, lineHeight: '40px' }}>Passbook</p>
-        <p style={{ position: 'absolute', left: 26, bottom: 32, margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', opacity: 0.9 }}>Year in slice 2026</p>
+        <p style={{ position: 'absolute', left: 26, bottom: 32, margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', opacity: 0.9 }}>{name}</p>
       </div>
     )}
   </>
 );
+const CTA = { flex: 1, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 48, padding: '0 24px', borderRadius: 100, fontFamily: FONT, fontWeight: 500, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px', whiteSpace: 'nowrap', cursor: 'pointer' }; // DLS Button, Regular: what the two at the end of the book share
 const GREY = 'rgba(20,20,28,0.14)'; // the grey behind the book: a veil over the app's background, so it is a light grey in the light theme and next to nothing in the dark one, where a pale cover stands out anyway
 const UNTURN = 0.38; // leaving a sideways page, a leaf waits this long for the book to come back upright
 const LAG = 0.22; // with no summary the last page and the back board go over on one tap, the board this long after the page; opening again, the page this long after the board
 const TURN = { duration: 0.85, ease: [0.4, 0, 0.2, 1] }; const BOARD = { duration: 1.05, ease: [0.4, 0, 0.15, 1] }; // a page; a cover, which is heavier
-const RIGHT = '4px 14px 14px 4px'; const LEFT = '14px 4px 4px 14px'; // a page's corners, right of the spine and left of it
+const RIGHT = '0 14px 14px 0'; const LEFT = '14px 0 0 14px'; // a page's corners, right of the spine and left of it: round at the fore-edge, square at the spine, so the two open pages meet all along it. They were a little round at the spine too, which left a notch at each end of the fold, plain to see on a spread laid across both pages (his note, 9 Dec, of the summary page: "The corners are glitching a bit")
 const fill = { position: 'absolute', inset: 0 };
 
 // The covers' shine: one soft band of light that slides across the board as the book leans, and nothing else. A cover is a
@@ -312,7 +314,7 @@ export default function PassbookGame({ onClose, opts }) {
   const summary = opts.bookSummary === 'on'; const cover = COVERS[opts.bookCover] || COVERS.valentino;
   const N = hand.length; const last = N + 1; const end = last + 1;
   const [at, setAt] = useState(0); const shut = at === end;
-  const step = (a, d) => { const n = Math.max(0, Math.min(end, a + d)); return !summary && n === last ? (d > 0 ? end : last - 1) : n; };
+  const step = (a, d) => { if (summary && a === last && d > 0) return a; const n = Math.max(0, Math.min(end, a + d)); return !summary && n === last ? (d > 0 ? end : last - 1) : n; }; // with the summary, the book stops on it: only Close passbook takes it further (closeBook)
   useEffect(() => { if (!summary) setAt((a) => (a === last ? last - 1 : a)); }, [summary, last]); // the summary switched off while it was open
   const wide = useMemo(() => wideLeaves(hand, summary), [hand, summary]); const turned = wide.has(at); // the open page is read sideways: the book is turned
   useEffect(() => { setAt(0); }, [opts.user]);
@@ -327,8 +329,17 @@ export default function PassbookGame({ onClose, opts }) {
   // taken as the cover lands, so a board never turns round in mid-air (his note, 8 Dec: "when I flip back from the end of the
   // book, there is some glitchy behaviour.. it's not clean").
   const queued = useRef(0);
+  // The end, with the summary (his note, 9 Dec, of the vertical passbook, then "Yes, same ending" for this one): the book ends
+  // at the summary page, "where the bottom CTA becomes Share (primary one), and Close Passbook is the secondary one. Where the
+  // user closes the Passbook, the last page flips, the back of the Passbook is visible, and then the Passbook flips to the
+  // front". closing: that sequence is running, and taps are let lie until it is over: the back board comes over (after the
+  // book has come upright), its landing starts a short rest on the back cover, and the rest ends in the turn to the front.
+  const closing = useRef(false); const toCoverRef = useRef(null);
   const swinging = () => [angles[0], angles[last]].some((m) => { const v = m.get(); return v < -0.5 && v > -179.5; });
-  const landed = () => { const d = queued.current; if (!d || swinging()) return; queued.current = 0; setAt((a) => step(a, d)); };
+  const landed = () => {
+    if (closing.current === true && !swinging() && angles[last].get() <= -179.5) { closing.current = 'rest'; setTimeout(() => { closing.current = false; if (stage.current) toCoverRef.current(); }, 450); return; }
+    const d = queued.current; if (!d || swinging()) return; queued.current = 0; setAt((a) => step(a, d));
+  };
   // runs: each leaf's turn in hand and where it is headed, so one that is still waiting to start can be called off.
   // With no summary the last page and the back board move on one step, one right behind the other (LAG): the page leads as the
   // book shuts and the board leads as it opens, each the way round they lie on the pile. They used to be kept right apart (the
@@ -405,7 +416,7 @@ export default function PassbookGame({ onClose, opts }) {
   }, [rawX, rawY, lean.x, lean.y]);
   const point = (e) => { if (e.pointerType !== 'mouse' || gyro.current) return; const r = stage.current.getBoundingClientRect(); rawY.set(((e.clientX - r.left) / r.width - 0.5) * 16); rawX.set(-((e.clientY - r.top) / r.height - 0.5) * 10); };
 
-  const go = (d, air = swinging()) => { if (flipLock.current) return; if (air) { queued.current = d; return; } const next = step(at, d); if (next === at) return; tick(d > 0 ? 12 : 8); setAt(next); };
+  const go = (d, air = swinging()) => { if (flipLock.current || closing.current) return; if (air) { queued.current = d; return; } const next = step(at, d); if (next === at) return; tick(d > 0 ? 12 : 8); setAt(next); };
   // A tap turns the page (the left third turns back, as in the card pack). A swipe does too: the leaf on top comes over with the
   // finger as it goes left, and past 48px it turns; a swipe to the right turns back. His note, 8 Dec: "that same swiping
   // behavior should also follow in the book".
@@ -413,9 +424,9 @@ export default function PassbookGame({ onClose, opts }) {
   // On a page the finger folds the paper itself: the page is held by the corner nearer the finger and that corner goes
   // where the finger goes, twice as far, so a drag across the page turns it right over (hold: the corner held, or null on a
   // cover, on a sideways page and with reduced motion, where a drag only swings the leaf as before).
-  const down = (e) => { if (flipLock.current) return; const r = stage.current.getBoundingClientRect(); const paper = at >= 1 && at <= N && !turned && !calm; press.current = { x: e.clientX, y: e.clientY, far: 0, hold: paper ? [W, e.clientY - r.top - top < (H * size) / 2 ? 0 : H] : null }; };
+  const down = (e) => { if (flipLock.current || closing.current) return; const r = stage.current.getBoundingClientRect(); const paper = at >= 1 && at <= N && !turned && !calm; press.current = { x: e.clientX, y: e.clientY, far: 0, hold: paper ? [W, e.clientY - r.top - top < (H * size) / 2 ? 0 : H] : null }; };
   const along = (dx, dy) => (turned && Math.abs(dy) > Math.abs(dx) ? dy : dx); // with the book turned its pages go over the top, so a finger going up turns one too; across still does
-  const move = (e) => { point(e); const q = press.current; if (!q) return; const dx = e.clientX - q.x; const dy = e.clientY - q.y; q.far = Math.max(q.far, Math.hypot(dx, dy)); if (q.hold && q.far >= 8 && !swinging()) { const [fold, v] = fingerFold(q.hold, [W + (2 * dx) / size, q.hold[1] + (2 * dy) / size]); sides[at].set(q.hold[1] ? 1 : -1); slants[at].set(0); grip.set(fold); pull.set(-180 * v); } else if (at <= last && !q.hold) pull.set(Math.max(-110, Math.min(0, (along(dx, dy) / (W * size * (turned ? fitK : 1))) * 120))); };
+  const move = (e) => { point(e); const q = press.current; if (!q) return; const dx = e.clientX - q.x; const dy = e.clientY - q.y; q.far = Math.max(q.far, Math.hypot(dx, dy)); if (q.hold && q.far >= 8 && !swinging()) { const [fold, v] = fingerFold(q.hold, [W + (2 * dx) / size, q.hold[1] + (2 * dy) / size]); sides[at].set(q.hold[1] ? 1 : -1); slants[at].set(0); grip.set(fold); pull.set(-180 * v); } else if (at <= last && !q.hold && !(summary && at === last)) pull.set(Math.max(-110, Math.min(0, (along(dx, dy) / (W * size * (turned ? fitK : 1))) * 120))); };
   const up = (e) => {
     const q = press.current; press.current = null; if (!q) return;
     const dx = e.clientX - q.x; const dy = e.clientY - q.y; const r = stage.current.getBoundingClientRect();
@@ -429,7 +440,7 @@ export default function PassbookGame({ onClose, opts }) {
       if (dx < -48 || v > 0.4) go(1, air); else runs.current[at] = { to: 0, run: animate(angles[at], 0, { duration: 0.2 + 0.5 * v, ease: [0.3, 0, 0.2, 1] }) };
       return;
     }
-    if (swipe > 0 && at <= last && !air) { angles[at].set(pull.get()); runs.current[at] = null; pull.set(0); } else animate(pull, 0, { type: 'spring', stiffness: 260, damping: 28 }); // a turn carries on from where the finger left the leaf; anything else lets it settle back
+    if (swipe > 0 && at <= last && !air && !(summary && at === last)) { angles[at].set(pull.get()); runs.current[at] = null; pull.set(0); } else animate(pull, 0, { type: 'spring', stiffness: 260, damping: 28 }); // a turn carries on from where the finger left the leaf; anything else lets it settle back
     if (q.far < 8 && q.hold) { sides[at].set(q.hold[1] ? 1 : -1); slants[at].set(0); } // a tap turns the page from the corner nearer to it, too
     if (q.far < 8) go((at > 0 || air) && (q.x - r.left) / r.width < 0.3 ? -1 : 1, air); // on the shut front cover any tap opens it; while that cover is still swinging shut, a tap on the left is one more "back", and is not kept to open the book again
     else if (swipe) go(swipe, air);
@@ -472,9 +483,15 @@ export default function PassbookGame({ onClose, opts }) {
     runs.current.forEach((r) => r?.run.stop()); runs.current = []; queued.current = 0; angles.forEach((m) => m.set(0));
     setAt(0); setFlipping(false); spin.set(0); flipLock.current = false;
   };
+  toCoverRef.current = toCover;
+  const closeBook = () => {
+    if (flipLock.current || closing.current || swinging()) return;
+    tick(12); queued.current = 0; setAt(end);
+    if (calm) setTimeout(() => { if (stage.current) toCoverRef.current(); }, 600); else closing.current = true; // with motion reduced nothing swings, so nothing lands: the back cover is shown for a moment and then the front
+  };
   const closed = at === 0 || shut; const mode = opts.bookGround || 'mix';
   const behind = mode === 'plain' ? '' : mode === 'mix' && closed ? '' : mode === 'grey' ? GREY : wash(closed ? ['#C9B8FF', '#FFB3C7'] : at === last ? ['#FFE0B0', '#FFC9DC'] : WASH[hand[at - 1].id] || WASH.busy); // the wash for the covers: violet into pink; for the ledger: its paper, warmer
-  const hint = at === 0 ? 'Tap or swipe to open the passbook' : at === 1 ? 'Tap or swipe to turn the page' : at === last && summary ? 'Tap or swipe to close the book' : ''; // said on the cover and the first page; after that the reader knows
+  const hint = at === 0 ? 'Tap or swipe to open the passbook' : at === 1 ? 'Tap or swipe to turn the page' : ''; // said on the cover and the first page; after that the reader knows
 
   return (
     <div ref={stage} style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: 'var(--page-bg)', fontFamily: FONT, userSelect: 'none', WebkitUserSelect: 'none' }}>
@@ -484,7 +501,7 @@ export default function PassbookGame({ onClose, opts }) {
       <div role="button" tabIndex={0} aria-label={at === 0 ? 'Open the passbook' : at === end ? 'The back of the passbook' : 'Turn the page'} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { press.current = null; pull.set(0); grip.set(null); }} onKeyDown={key} onPointerLeave={(e) => { if (e.pointerType === 'mouse' && !gyro.current) { rawX.set(0); rawY.set(0); } }} style={{ ...fill, outline: 'none', cursor: 'pointer', touchAction: 'none' }}>
         {flipping && <div style={{ position: 'absolute', left: '50%', top, width: W * size, height: H * size, marginLeft: -(W * size) / 2, pointerEvents: 'none' }}>
           <PassbookFlip spin={spin} lean={lean} size={size} edge={cover.edge} board={cover.board}
-            back={<BackCover cover={cover} lean={lean} />} front={<>{coverArt(cover, 0)}<Shine lean={lean} /></>} />
+            back={<BackCover cover={cover} lean={lean} />} front={<>{coverArt(cover, 0, name)}<Shine lean={lean} /></>} />
         </div>}
         {/* closed, the book is a touch smaller; it comes up to full size as it opens and settles back as it shuts */}
         <motion.div data-passbook-body initial={false} animate={{ scale: closed ? 0.94 : 1 }} transition={calm ? { duration: 0 } : { type: 'spring', stiffness: 110, damping: 20 }} style={{ position: 'absolute', left: '50%', top, width: W * size, height: H * size, marginLeft: -(W * size) / 2, visibility: flipping ? 'hidden' : 'visible', transformPerspective: EYE, rotateX: lean.x, rotateY: lean.y }}>
@@ -499,9 +516,10 @@ export default function PassbookGame({ onClose, opts }) {
               <motion.div style={{ ...fill, zIndex: -2, borderRadius: RIGHT, boxShadow: '0 10px 22px rgba(0,0,0,0.18)', opacity: shadeR }} />
               <motion.div style={{ ...fill, left: -W, right: W, zIndex: -2, borderRadius: LEFT, boxShadow: '0 10px 22px rgba(0,0,0,0.18)', opacity: shadeL }} />
               {/* the edges of the pages still to come, at the right and the foot: one fewer as the last ones are turned. Shut, the
-                  whole block shows at the left and the foot instead, once the back board is down on it. */}
-              {[3, 2, 1].map((k) => <div key={k} style={{ ...fill, zIndex: -1, borderRadius: RIGHT, background: PAPER, boxShadow: 'inset 0 0 0 0.5px rgba(26,11,51,0.18)', transform: `translate(${k * 1.6 + 1.5}px, ${k * 1.6 + 1.5}px)`, opacity: k < last - at ? 1 : 0 }} />)}
-              {[3, 2, 1].map((k) => <motion.div key={-k} style={{ ...fill, zIndex: -1, borderRadius: LEFT, background: PAPER, boxShadow: 'inset 0 0 0 0.5px rgba(26,11,51,0.18)', x: -W - k * 1.6 - 1.5, y: k * 1.6 + 1.5, opacity: edgesL }} />)}
+                  whole block shows at the left and the foot instead, once the back board is down on it. Neither while the
+                  whole book is turned over: its fore-edge is drawn in the round then (BookEdge), and these flat ones stood out past it. */}
+              {[3, 2, 1].map((k) => <div key={k} style={{ ...fill, zIndex: -1, borderRadius: RIGHT, background: PAPER, boxShadow: 'inset 0 0 0 0.5px rgba(26,11,51,0.18)', transform: `translate(${k * 1.6 + 1.5}px, ${k * 1.6 + 1.5}px)`, opacity: !flipping && k < last - at ? 1 : 0 }} />)}
+              {!flipping && [3, 2, 1].map((k) => <motion.div key={-k} style={{ ...fill, zIndex: -1, borderRadius: LEFT, background: PAPER, boxShadow: 'inset 0 0 0 0.5px rgba(26,11,51,0.18)', x: -W - k * 1.6 - 1.5, y: k * 1.6 + 1.5, opacity: edgesL }} />)}
               {Array.from({ length: last + 1 }, (_, j) => {
                 const board = j === last; const near = j - at <= 1 && at - j <= 2; // drawn: the open leaf, the one under it (shown as soon as a turn starts), the one just turned (the left-hand page) and the one under that (the left-hand page while the last one is turned back, or forward again)
                 return (
@@ -510,8 +528,8 @@ export default function PassbookGame({ onClose, opts }) {
                   <Leaf key={j} j={j} count={last + 1} top={j === at} prev={j === at - 1} stiff={j === 0 || board} rear={board} under={j === 1} angle={angles[j]} above={j ? angles[j - 1] : flat} below={angles[j + 1]} pull={pull} side={sides[j]} slant={slants[j]} grip={j === at ? grip : NONE} lean={lean} full={near} lift={Math.abs(j - at) <= 1} film={j === 0}
                     ground={j === 0 ? cover.board : board ? PAPER : CARD_SETS.cut.ground[hand[j - 1].id]} edge={cover.edge}
                     backGround={board ? cover.board : hand[j] ? CARD_SETS.cut.ground[hand[j].id] : PAPER}
-                    reverse={board ? (near ? (tilt) => <BackCover cover={cover} lean={tilt} /> : null) : wide.has(j + 1) ? (tilt) => <Sideways>{j + 1 === last ? <Summary hand={hand} name={name} /> : <Entry card={hand[j]} lean={tilt} wide lead={opts.lead} />}</Sideways> : null}>
-                    {(tilt) => (j === 0 ? coverArt(cover, 0) : board ? summary && <Sideways><Summary hand={hand} name={name} lower /></Sideways> : wide.has(j) ? <Sideways><StreakDays card={hand[j - 1]} lean={tilt} /></Sideways> : <Entry card={hand[j - 1]} lean={tilt} lead={opts.lead} />)}
+                    reverse={board ? (near ? (tilt) => <BackCover cover={cover} lean={tilt} /> : null) : wide.has(j + 1) ? (tilt) => <Sideways>{j + 1 === last ? <Summary hand={hand} name={name} lean={tilt} /> : <StreakDays card={hand[j]} lean={tilt} />}</Sideways> : null}>
+                    {(tilt) => (j === 0 ? coverArt(cover, 0, name) : board ? summary && <Sideways><Summary hand={hand} name={name} lean={tilt} lower /></Sideways> : wide.has(j) ? <Sideways><Entry card={hand[j - 1]} lean={tilt} wide lead={opts.lead} /></Sideways> : <Entry card={hand[j - 1]} lean={tilt} lead={opts.lead} />)}
                   </Leaf>
                 );
               })}
@@ -528,7 +546,15 @@ export default function PassbookGame({ onClose, opts }) {
           Its words, his notes, 9 Dec: first "Back to the cover", then "should just say 'Flip'", then "can be 'Flip Passbook.' 'Flip' also looks weird there".
           The label is centred by the box itself (flex), not by padding that has to add up to its height. */}
       <AnimatePresence>
-        {shut && (
+        {/* The end of the book, on the summary: DLS button group, Secondary and Primary side by side, 16 apart, Regular (48 tall,
+            pill). They come up once the book has turned sideways. */}
+        {summary && at === last && (
+          <motion.div key="end" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: calm ? 0 : 0.35, ease: [0.22, 1, 0.36, 1], delay: calm ? 0 : 1.3 }} style={{ position: 'absolute', left: 24, right: 24, bottom: 'max(40px, calc(env(safe-area-inset-bottom, 0px) + 16px))', zIndex: 10, display: 'flex', gap: 16 }}>
+            <button type="button" onClick={closeBook} style={{ ...CTA, border: '1px solid var(--outline-bold)', background: 'transparent', color: V_500 }}>Close passbook</button>
+            <button type="button" onClick={share} style={{ ...CTA, border: 0, background: V_500, color: WHITE }}>{copied ? 'Copied' : 'Share'}</button>
+          </motion.div>
+        )}
+        {shut && !summary && (
           <motion.button key="cover" type="button" onClick={toCover} disabled={flipping} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: calm ? 0 : 0.35, ease: [0.22, 1, 0.36, 1], delay: calm ? 0 : BOARD.duration + (summary ? 0 : LAG) }} style={{ position: 'absolute', left: '50%', x: '-50%', bottom: 'max(40px, calc(env(safe-area-inset-bottom, 0px) + 16px))', zIndex: 10, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 48, padding: '0 24px', borderRadius: 100, border: '1px solid var(--outline-bold)', background: 'transparent', color: '#D30AD7', fontFamily: FONT, fontWeight: 500, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px', whiteSpace: 'nowrap', cursor: 'pointer' }}>
             Flip passbook
           </motion.button>

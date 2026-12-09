@@ -5,8 +5,11 @@
 // Passbook vertical".
 // So the book opens upward: the spine lies across the middle of the screen, one page above it and one below, both in view. One
 // entry takes the whole opening: the top page is the back of the leaf just turned, the bottom page the front of the next.
-// The leaves: 0 the front board (its inside is the holder's page), 1 to N + 1 paper, N + 2 the back board. Leaf 1's front opens
-// the statement; leaf k's back is entry k's top page and leaf k + 1's front its bottom page.
+// The leaves: 0 the front board, then paper, then the back board (last). Opening k (at = k) is the back of leaf k - 1 above the
+// spine and the front of leaf k below it: entry k, from the first opening on (his note, 9 Dec: "the vertical one has an extra
+// page on the start and an extra one at the end.. please remove both": the holder's page and the first page, and the term and
+// the last line, are gone). After entry N comes the summary, on the back of the last paper leaf and the front of the back board;
+// without it, entry N's bottom page is on the back board's front.
 // The turn is the upright passbook's own (his note, 9 Dec: "the page turning needs to be smooth, like the other Passbook"): the
 // book is drawn in its own frame, spine at the left, exactly as PassbookGame.jsx draws it, and the whole of it is laid a quarter
 // turn round, so its fold, its shading and its boards are the same code; what is on a page is turned back the other way (Side).
@@ -14,18 +17,17 @@
 // ponytail: Leaf below is PassbookGame.jsx's, copied with a wider page; fold the two into one file once a direction is picked.
 // The look, after two notes of 9 Dec ("too generic.. the visuals are not gelling.. the stamps also look very traditional.. we
 // need these things, but we need it in a more modern way", then "too chunky.. doesn't feel as modern"): a passbook's things
-// without its materials. No paper, no ink, no rubber stamp: the security print is a fine line pattern round the object, the
-// bank's stamp is a small hologram patch that moves with the tilt (on the holder's page), the page number is punched through
-// the page. Pages are a slim 370 x 272. Which pages carry the entry's colour is a choice (debug panel, Passbook vertical:
-// pages): the top one (the default), both, or neither.
+// without its materials. No paper, no ink, no rubber stamp. Pages are a slim 370 x 259, the shape of his frames (PassbookVerticalPage.jsx), and an entry's two pages are one
+// of his frames, its upper half above the spine and its lower half below.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, motionValue, useMotionValue, useMotionValueEvent, useReducedMotion, useSpring, useTransform } from 'framer-motion';
 import AppBar from '../../components/AppBar.jsx';
 import { tick } from '../../utils/haptics.js';
 import { USERS, deal } from './wrap.js';
 import { CARD_SETS, CloseGlyph, WASH, wash } from './PackGame.jsx';
-import { Back, Bottom, COVER, Cover, FONT, H, Holder, Intro, Last, Side, Terms, Top, W, fill } from './PassbookVerticalPage.jsx';
+import { Back, COVER, Cover, Entry, FONT, H, Recap, Side, W, fill } from './PassbookVerticalPage.jsx';
 
+const CTA = { flex: 1, boxSizing: 'border-box', height: 48, padding: '0 16px', borderRadius: 100, fontFamily: 'Rubik, sans-serif', fontWeight: 500, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px', whiteSpace: 'nowrap', cursor: 'pointer' }; // a DLS button, Regular
 const TURN = { duration: 0.85, ease: [0.4, 0, 0.2, 1] }; const BOARD = { duration: 1.05, ease: [0.4, 0, 0.15, 1] }; // a page; a cover, which is heavier
 const RIGHT = '4px 14px 14px 4px'; const LEFT = '14px 4px 4px 14px'; // a page's corners, right of the spine and left of it (in the book's frame)
 
@@ -166,12 +168,15 @@ function EdgePiece({ spin, at, style }) {
 export default function PassbookVerticalGame({ onClose, opts }) {
   const calm = useReducedMotion();
   const user = USERS[opts.user] || USERS.heavy;
-  const hand = useMemo(() => deal(user), [user]);
-  const pages = opts.vbookPages || 'split'; // which pages carry the entry's colour: 'split' the top one, 'colour' both, 'white' neither
+  const hand = useMemo(() => deal(user), [user]); const name = user.first_name;
   // at: the leaf on top of the lower pile. end: every leaf over, which is the book shut on its back.
-  const N = hand.length; const last = N + 2; const end = last + 1;
+  // With the summary (opts.bookSummary, 'on' by default) the book ends at it (his note, 9 Dec: "The vertical Passbook should also
+  // end at the summary page, where the bottom CTA becomes Share (primary one), and Close Passbook is the secondary one"): it is
+  // the last opening, and no tap or swipe goes past it (stop); only Close passbook shuts the book (closeBook). Without it the
+  // book ends at its last entry, and a tap on that shuts it, with Flip passbook to turn it over.
+  const summary = opts.bookSummary === 'on'; const N = hand.length; const last = summary ? N + 1 : N; const end = last + 1; const stop = summary ? last : end;
   const [at, setAt] = useState(0); const shut = at === end;
-  const step = (a, d) => Math.max(0, Math.min(end, a + d));
+  const step = (a, d) => Math.max(0, Math.min(stop, a + d));
   useEffect(() => { setAt(0); }, [opts.user]);
   useEffect(() => { if (import.meta.env.DEV) window.__vbook = { at, last, end, hold: (j, a) => angles[j].set(a), flip: () => toCover() }; }); // hold: put leaf j at angle a, to look at a turn standing still
   // Every leaf's angle, eased to where it belongs whenever the open leaf changes (0 flat on the lower pile, -180 over on the upper).
@@ -194,8 +199,15 @@ export default function PassbookVerticalGame({ onClose, opts }) {
   // What goes with a cover follows the cover's own angle, not a timer beside it (PassbookGame.jsx, 9 Dec): the book's half-page
   // slide as it opens and shuts, the two shadows under it and the shut book's page edges. Timed, they fell out of step with a
   // board whenever a tap was queued or a board turned back, and a shadow left with no book over it showed as a blank page.
-  const slide = useTransform([angles[0], angles[last]], ([a, b]) => (W / 2) * (-1 - a / 180 - b / 180)); // shut on its front the book sits half a page up, open the spine is in the middle, shut on its back it comes half a page down
-  const shadeR = useTransform(angles[last], [0, -60], [1, 0]); const shadeL = useTransform(angles[0], [-120, -180], [0, 1]); const edgesL = useTransform(angles[last], [-170, -180], [0, 1]);
+  // A board's angle here is where it is on screen: its own angle and, while a finger holds it (pull), how far it has been drawn
+  // over, as its Leaf turns it. Read off its own angle alone, a board drawn up by hand rose while the book stayed where it was and
+  // its shadow stayed at full strength under nothing (a pale page-sized ring under the lifted board), and when the finger let go
+  // the book jumped to catch up (on the last opening, the back board).
+  const pull = useMotionValue(0); const atNow = useRef(at); atNow.current = at; // pull: how far over the top leaf has been dragged, degrees
+  const held = (j) => ([a, p]) => Math.max(-180, atNow.current === j ? a + p : a);
+  const front0 = useTransform([angles[0], pull], held(0)); const backN = useTransform([angles[last], pull], held(last));
+  const slide = useTransform([front0, backN], ([a, b]) => (W / 2) * (-1 - a / 180 - b / 180)); // shut on its front the book sits half a page up, open the spine is in the middle, shut on its back it comes half a page down
+  const shadeR = useTransform(backN, [0, -60], [1, 0]); const shadeL = useTransform(front0, [-120, -180], [0, 1]); const edgesL = useTransform(backN, [-170, -180], [0, 1]);
   useEffect(() => { [COVER.art, ...hand.map((c) => `${CARD_SETS.cut.dir}/${c.id}.webp`)].forEach((src) => { const im = new Image(); im.src = src; im.decode?.().catch(() => {}); }); }, [hand]); // every picture decoded before it is turned to, the cover's too, so none comes in late
 
   const stage = useRef(null); const head = useRef(null); const [box, setBox] = useState({ wide: 402, high: 874, under: 118 });
@@ -205,10 +217,11 @@ export default function PassbookVerticalGame({ onClose, opts }) {
   const spine = box.under + room / 2; // the spine lies across the middle of the room
 
   // The lean: towards the pointer on a desktop, with the phone on a phone. The whole book leans with it, a little (it fills the
-  // screen, so it has little room to), and the lean moves the light on every page and board, the film on the objects and the
-  // hologram patch (his note, 9 Dec: "There is no tilt motion action going on").
+  // screen, so it has little room to), and the lean moves the light on every page and board, and the film on the
+  // objects (his note, 9 Dec: "There is no tilt motion action going on").
   const rawX = useMotionValue(0); const rawY = useMotionValue(0);
-  const lean = { x: useSpring(rawX, { stiffness: 90, damping: 16 }), y: useSpring(rawY, { stiffness: 90, damping: 16 }) };
+  const leanX = useSpring(rawX, { stiffness: 90, damping: 16 }); const leanY = useSpring(rawY, { stiffness: 90, damping: 16 });
+  const lean = useMemo(() => ({ x: leanX, y: leanY }), [leanX, leanY]); // one object for the life of the game, so a page that is handed it is not drawn again on every step (Entry is memo)
   useEffect(() => {
     let zero = null;
     const on = (e) => { if (e.beta == null) return; zero ||= [e.beta, e.gamma]; const x = Math.max(-8, Math.min(8, -(e.beta - zero[0]) * 0.5)); const y = Math.max(-10, Math.min(10, (e.gamma - zero[1]) * 0.6)); if (Math.abs(x - rawX.get()) > 0.4) rawX.set(x); if (Math.abs(y - rawY.get()) > 0.4) rawY.set(y); }; // under 0.4 of a degree is the sensor's jitter in a still hand: ignored, or the films would be painted again on every reading
@@ -217,18 +230,18 @@ export default function PassbookVerticalGame({ onClose, opts }) {
   }, [rawX, rawY]);
   const point = (e) => { if (e.pointerType !== 'mouse') return; const r = stage.current.getBoundingClientRect(); rawY.set(((e.clientX - r.left) / r.width - 0.5) * 16); rawX.set(-((e.clientY - r.top) / r.height - 0.5) * 10); };
 
-  const go = (d, air = swinging()) => { if (air) { queued.current = d; return; } const next = step(at, d); if (next === at) return; tick(d > 0 ? 12 : 8); setAt(next); };
+  const go = (d, air = swinging()) => { if (flipLock.current) return; if (air) { queued.current = d; return; } const next = step(at, d); if (next === at) return; tick(d > 0 ? 12 : 8); setAt(next); };
   // A tap on the lower page turns it; a tap on the upper page turns back. A swipe up turns too, the leaf coming over with the
   // finger; a swipe down turns back.
-  const press = useRef(null); const pull = useMotionValue(0); // pull: how far over the top leaf has been dragged, degrees
-  const down = (e) => { press.current = { x: e.clientX, y: e.clientY, far: 0 }; };
-  const move = (e) => { point(e); const q = press.current; if (!q) return; const dx = e.clientX - q.x; const dy = e.clientY - q.y; q.far = Math.max(q.far, Math.hypot(dx, dy)); if (at <= last) pull.set(Math.max(-110, Math.min(0, (dy / (W * size)) * 120))); };
+  const press = useRef(null);
+  const down = (e) => { if (flipLock.current) return; press.current = { x: e.clientX, y: e.clientY, far: 0 }; };
+  const move = (e) => { point(e); const q = press.current; if (!q) return; const dx = e.clientX - q.x; const dy = e.clientY - q.y; q.far = Math.max(q.far, Math.hypot(dx, dy)); if (at < stop) pull.set(Math.max(-110, Math.min(0, (dy / (W * size)) * 120))); };
   const up = (e) => {
     const q = press.current; press.current = null; if (!q) return;
     const dx = e.clientX - q.x; const dy = e.clientY - q.y;
     const swipe = q.far >= 8 && Math.abs(dy) > 48 && Math.abs(dy) > Math.abs(dx) * 1.2 ? (dy < 0 ? 1 : -1) : 0;
     const air = swinging();
-    if (swipe > 0 && at <= last && !air) { angles[at].set(pull.get()); runs.current[at] = null; pull.set(0); } else animate(pull, 0, { type: 'spring', stiffness: 260, damping: 28 });
+    if (swipe > 0 && at < stop && !air) { angles[at].set(pull.get()); runs.current[at] = null; pull.set(0); } else animate(pull, 0, { type: 'spring', stiffness: 260, damping: 28 });
     if (q.far < 8) go((at > 0 || air) && q.y < stage.current.getBoundingClientRect().top + spine - 24 && !shut ? -1 : shut ? -1 : 1, air); // on the shut front cover any tap opens it; on the shut back, any tap opens it again
     else if (swipe) go(swipe, air);
   };
@@ -239,27 +252,54 @@ export default function PassbookVerticalGame({ onClose, opts }) {
   // fore-edge shows beside it (FlipEdge), so edge on it keeps its thickness. flipping: -1 back cover up, 1 front cover up, 0 still.
   const spin = useMotionValue(0); const [flipping, setFlipping] = useState(0);
   const offX = useTransform(spin, (a) => Math.sin((a * Math.PI) / 180) * (BOOK_T / 2)); const offZ = useTransform(spin, (a) => (Math.cos((a * Math.PI) / 180) - 1) * (BOOK_T / 2));
+  // While it turns over nothing else moves it (flipLock, as PassbookGame.jsx): a tap in the first half opened the back board
+  // under the turn, one in the second half swung the front cover open while the book was still coming round, and a second press
+  // of the button started a second turn over the first.
+  const flipLock = useRef(false);
   const toCover = async () => {
+    if (flipLock.current || swinging()) return;
+    flipLock.current = true; press.current = null; pull.set(0);
     tick(); setFlipping(-1);
     if (!calm) await animate(spin, 90, { duration: 0.34, ease: [0.4, 0, 1, 1] });
     runs.current.forEach((r) => r?.run.stop()); runs.current = []; queued.current = 0; angles.forEach((m) => m.set(0));
     setAt(0); setFlipping(1);
     if (!calm) { spin.set(-90); await animate(spin, 0, { duration: 0.5, ease: [0, 0, 0.2, 1] }); }
-    setFlipping(0);
+    setFlipping(0); flipLock.current = false;
+  };
+  // Close passbook, on the summary: one run with no more taps (his note, 9 Dec: "the last page flips, the back of the Passbook is
+  // visible, and then the Passbook flips to the front"). The back board turns over, which is the step past the summary that only
+  // this takes; when its own angle is down (not a timer beside it) the back cover is seen for a beat; then the book turns over
+  // to its front (toCover). Each waits for the one before. Taps while it runs are ignored (flipLock), not queued.
+  const closeBook = async () => {
+    if (flipLock.current || swinging()) return;
+    flipLock.current = true; press.current = null; pull.set(0); tick();
+    setAt(end);
+    if (!calm) await new Promise((done) => { const off = angles[last].on('change', (a) => { if (a <= -180) { off(); done(); } }); });
+    await new Promise((done) => setTimeout(done, calm ? 0 : 250)); // the beat: the board's ease already leaves it all but still for a while before its angle is quite down
+    flipLock.current = false; await toCover();
+  };
+  // Share, on the summary: the year's line, as PassbookGame.jsx shares it when no single entry is open. The phone's share sheet
+  // where there is one, else the line is copied (the button says so for a moment).
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    tick(); const line = `My 2026 on slice · ${hand.slice(0, 3).map((c) => c.award).join(' · ')}`;
+    try {
+      if (navigator.share) await navigator.share({ text: line });
+      else { await navigator.clipboard.writeText(line); setCopied(true); setTimeout(() => setCopied(false), 1600); }
+    } catch { /* the share sheet was closed */ }
   };
   const tiltX = useTransform(lean.x, (a) => a * 0.6); const tiltY = useTransform(lean.y, (a) => a * 0.6); // the book's own lean: about 5 degrees at most
   const key = (e) => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); go(1); } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); go(-1); } };
 
   // The screen behind the book: nothing while it is shut on either board (his note, 9 Dec: "Don't need any background color on
   // the cover and the backside of the passbook"; before that it was the cover's own colour); the cover's colour, thinly, on
-  // its first and last openings; behind an entry, that entry's wash, as in the card pack.
-  const entry = at >= 2 && at <= N + 1 ? hand[at - 2] : null;
+  // the summary; behind an entry, that entry's wash, as in the card pack.
+  const entry = at >= 1 && at <= N ? hand[at - 1] : null;
   const behind = at === 0 || shut ? '' : wash(entry ? WASH[entry.id] || WASH.busy : COVER.wash);
-  const hint = at === 0 ? 'Tap or swipe up to open the passbook' : at === 1 ? 'Tap or swipe up to turn the page' : at === last ? 'Tap or swipe up to close the book' : '';
-  const no = (k) => String(k + 1).padStart(2, '0');
-  const rich = opts.vbookText === 'personal'; // the bottom page: a heading and a subheading (the default, his pick of the two on 9 Dec), or the line and a large personal thing
-  const front = (j) => (j === 0 ? <Cover lean={lean} /> : j === last ? <Last count={N} lean={lean} /> : j === 1 ? <Intro count={N} lean={lean} /> : <Bottom c={hand[j - 2]} lean={lean} white={pages !== 'colour'} rich={rich} lead={opts.lead} />);
-  const back = (j) => (j === 0 ? <Holder lean={lean} /> : j === last ? <Back lean={lean} /> : j === N + 1 ? <Terms lean={lean} /> : <Top c={hand[j - 1]} no={no(j - 1)} lean={lean} white={pages === 'white'} />);
+  const pattern = opts.vbookName === 'pattern'; // the entry's name: the small label ('label', the default, also when a stored setting lacks the key) or run across a page behind the object ('pattern', his variant)
+  const hint = at === 0 ? 'Tap or swipe up to open the passbook' : at === 1 ? 'Tap or swipe up to turn the page' : at === last && !summary ? 'Tap or swipe up to close the book' : '';
+  const front = (j) => (j === 0 ? <Cover lean={lean} name={name} /> : summary && j === last ? <Recap hand={hand} name={name} lower /> : <Entry c={hand[j - 1]} low lean={lean} lead={opts.lead} pattern={pattern} />);
+  const back = (j) => (j === last ? <Back lean={lean} /> : summary && j === last - 1 ? <Recap hand={hand} name={name} /> : <Entry c={hand[j]} lean={lean} lead={opts.lead} pattern={pattern} />);
 
   return (
     <div ref={stage} style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: 'var(--page-bg)', fontFamily: FONT, userSelect: 'none', WebkitUserSelect: 'none' }}>
@@ -300,15 +340,27 @@ export default function PassbookVerticalGame({ onClose, opts }) {
         <div style={{ height: 'var(--status-reserve, 54px)' }} />
         <AppBar variant="standard" title="Year in slice" leading={<CloseGlyph />} onBack={onClose} actions={[]} />
       </div>
-      {/* Flip passbook: PassbookGame.jsx's button (DLS Button, Secondary, Regular), up once the back board has landed */}
+      {/* Flip passbook: PassbookGame.jsx's button (DLS Button, Secondary, Regular), up once the back board has landed. Only without
+          the summary: with it the book is shut only by Close passbook, which turns it over by itself */}
       <AnimatePresence>
-        {shut && (
+        {shut && !summary && (
           <motion.button key="cover" type="button" onClick={toCover} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: calm ? 0 : 0.35, ease: [0.22, 1, 0.36, 1], delay: calm ? 0 : BOARD.duration }} style={{ position: 'absolute', left: '50%', x: '-50%', bottom: 'max(40px, calc(env(safe-area-inset-bottom, 0px) + 16px))', zIndex: 10, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 48, padding: '0 24px', borderRadius: 100, border: '1px solid var(--outline-bold)', background: 'transparent', color: '#D30AD7', fontFamily: FONT, fontWeight: 500, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px', whiteSpace: 'nowrap', cursor: 'pointer' }}>
             Flip passbook
           </motion.button>
         )}
       </AnimatePresence>
-      {hint && !flipping && <p key={hint} style={{ position: 'absolute', left: 24, right: 24, bottom: 'max(60px, calc(env(safe-area-inset-bottom, 0px) + 26px))', margin: 0, textAlign: 'center', fontFamily: FONT, fontSize: 14, lineHeight: '20px', letterSpacing: '0.28px', color: 'var(--text-tertiary)', pointerEvents: 'none' }}>{hint}</p>}
+      {/* On the summary: Close passbook (DLS Secondary, as Flip passbook) and Share (DLS Primary, as QuizGame.jsx draws it), side by
+          side, Share on the right. They go as soon as Close passbook is pressed (at moves past the summary) */}
+      <AnimatePresence>
+        {summary && at === last && (
+          <motion.div key="end" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: calm ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }} style={{ position: 'absolute', left: 24, right: 24, bottom: 'max(40px, calc(env(safe-area-inset-bottom, 0px) + 16px))', zIndex: 10, display: 'flex', gap: 12 }}>
+            <button type="button" onClick={closeBook} style={{ ...CTA, border: '1px solid var(--outline-bold)', background: 'transparent', color: '#D30AD7' }}>Close passbook</button>
+            <button type="button" onClick={share} style={{ ...CTA, border: 'none', background: '#D30AD7', color: '#FFFFFF' }}>{copied ? 'Copied' : 'Share'}</button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {/* the hint comes in after the Flip passbook button has gone (0.15s), so the two are never on top of each other */}
+      {hint && !flipping && <motion.p key={hint} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: calm ? 0 : 0.2, delay: calm ? 0 : 0.15 }} style={{ position: 'absolute', left: 24, right: 24, bottom: 'max(60px, calc(env(safe-area-inset-bottom, 0px) + 26px))', margin: 0, textAlign: 'center', fontFamily: FONT, fontSize: 14, lineHeight: '20px', letterSpacing: '0.28px', color: 'var(--text-tertiary)', pointerEvents: 'none' }}>{hint}</motion.p>}
     </div>
   );
 }

@@ -41,16 +41,47 @@ export function Entry({ card, lean, wide, lead }) {
   return wide ? <StreakHeading card={card} lean={lean} lead={lead} /> : <EntryArt card={card} lean={lean} lead={lead} />;
 }
 
-// Only the regular passbook's two-page streak: the words get the whole upper page.
+// The type on a page, his Figma frames of 9 Dec (wrapped file, section 151:1223: "Normal passbook and cards should become
+// like this"): the line is DLS Header/H3, the number under it Paragraph/Caption, 8 apart; the entry's name keeps its size.
+const H3 = { margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 20, lineHeight: '24px', letterSpacing: '0.4px', color: WHITE };
+const CAPTION = { margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 12, lineHeight: '16px', letterSpacing: '0.24px', color: WHITE };
+const NAME = { margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', color: WHITE };
+
+// The glass object and the film on it, as on the card (Card in PackGame.jsx): the object floats a little above the page and
+// slides with the lean, and each film layer is masked by the picture, so the flat colour behind the words stays flat (his
+// note on the cards: "The shine seems to be reducing the legibility of text"). Nothing moves by itself: every value is read
+// off the lean. box: where the picture is on the page. turn: a transform of the picture's own, if its frame turns it.
+function Glass({ id, lean, box, turn }) {
+  const face = `${CARD_SETS.cut.dir}/${id}.webp`;
+  const x = useTransform(lean.y, (a) => a * 0.12); const y = useTransform(lean.x, (b) => -b * 0.12); // the card's 0.12px a degree (it was 0.45: "way too much.. make it very subtle")
+  const at = useTransform([lean.y, lean.x], ([a, b]) => `${within(50 + a * 2.2)}% ${within(50 + b * 3)}%`); // the film: a few degrees is a new colour
+  const back = useTransform([lean.y, lean.x], ([a, b]) => `${within(50 - a * 2)}% ${within(50 - b * 3)}%`); // its ribbon of light, the other way
+  const up = useTransform([lean.y, lean.x], ([a, b]) => Math.min(0.62, 0.39 + (Math.abs(a) + Math.abs(b)) * 0.013)); // the card's irisUp: always there, stronger leaning
+  const glare = useTransform([lean.y, lean.x], ([a, b]) => { const k = Math.min(0.5, 0.1 + (Math.abs(a) + Math.abs(b)) * 0.022); return `radial-gradient(75% 55% at ${50 - a * 2.4}% ${40 - b * 2.6}%, rgba(255,255,255,${k.toFixed(3)}) 0%, rgba(255,255,255,${(k * 0.3).toFixed(3)}) 40%, rgba(255,255,255,0) 72%)`; });
+  const onObject = { ...fill, WebkitMaskImage: `url(${face})`, maskImage: `url(${face})`, WebkitMaskSize: 'cover', maskSize: 'cover', WebkitMaskPosition: 'center', maskPosition: 'center', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat' };
+  return (
+    <motion.div style={{ position: 'absolute', ...box, x, y, isolation: 'isolate' /* the films blend with the picture alone, moved or not */ }}>
+      <div style={{ ...fill, transform: turn }}>
+        <img src={face} alt="" draggable={false} style={{ ...fill, width: '100%', height: '100%', maxWidth: 'none' /* wider than the page */, objectFit: 'cover' }} />
+        <motion.div style={{ ...IRIS, ...onObject, opacity: up, backgroundPosition: at }} />
+        <motion.div style={{ ...IRIS_LIGHT, ...onObject, backgroundPosition: back }} />
+        <motion.div style={{ ...onObject, background: glare }} /> {/* white, so no blend is needed: screened white is white */}
+      </div>
+    </motion.div>
+  );
+}
+
+// The hot streak's lower page (his Figma frame 155:6278; the upper page is its calendar, StreakDays): the entry's name, its
+// line in Header/H3 across the page, and the beads laid along the foot, turned and flipped as he has them.
 function StreakHeading({ card, lean, lead }) {
   const copy = copyFor(card, lead);
   return (
-    <div data-passbook-streak="heading" style={{ ...fill, background: CARD_SETS.cut.ground[card.id], color: WHITE, fontFamily: FONT }}>
+    <div data-passbook-streak="heading" style={{ ...fill, background: CARD_SETS.cut.ground[card.id] }}>
       <Foil lean={lean} />
-      <span style={{ position: 'absolute', left: 32, top: 32, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px' }}>{card.name}</span>
-      <div style={{ position: 'absolute', inset: '72px 32px 32px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
-        <p style={{ margin: 0, fontWeight: 500, fontSize: 26, lineHeight: '33px', letterSpacing: '0.35px' }}>{copy.heading.replace(/\s+/g, ' ')}</p>
-        <p style={{ margin: 0, fontSize: 14, lineHeight: '20px', letterSpacing: '0.22px' }}>{copy.subtext}</p>
+      <Glass id={card.id} lean={lean} box={{ left: 94.04, top: 19.65, width: 285.72, height: 399.54 }} turn="rotate(-54.92deg) scaleY(-1)" />
+      <div style={{ position: 'absolute', left: 32, top: 32, width: 280, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <span style={NAME}>{card.name}</span>
+        <p style={H3}>{copy.heading.replace(/\s+/g, ' ')}</p>
       </div>
     </div>
   );
@@ -59,26 +90,16 @@ function StreakHeading({ card, lean, lead }) {
 function EntryArt({ card, lean, lead }) {
   const copy = copyFor(card, lead);
   const set = CARD_SETS.cut; const look = { ...(CUT_LOOKS[set.look[card.id]] || CUT_LOOKS.corner), ...set.spot?.[card.id] }; // the card's own rule (Card in PackGame.jsx): its layout, then its own place for the object. His note, 8 Dec: "Position of the object in the card game has improved. Let's use the same positioning for our passbook"
-  const face = `${set.dir}/${card.id}.webp`; const pic = cutBox(look, set.nudge[card.id]);
-  const x = useTransform(lean.y, (a) => a * 0.12); const y = useTransform(lean.x, (b) => -b * 0.12); // the card's 0.12px a degree (it was 0.45: "way too much.. make it very subtle")
-  const at = useTransform([lean.y, lean.x], ([a, b]) => `${within(50 + a * 2.2)}% ${within(50 + b * 3)}%`); // the film: a few degrees is a new colour
-  const back = useTransform([lean.y, lean.x], ([a, b]) => `${within(50 - a * 2)}% ${within(50 - b * 3)}%`); // its ribbon of light, the other way
-  const up = useTransform([lean.y, lean.x], ([a, b]) => Math.min(0.62, 0.39 + (Math.abs(a) + Math.abs(b)) * 0.013)); // the card's irisUp: always there, stronger leaning
-  const glare = useTransform([lean.y, lean.x], ([a, b]) => { const k = Math.min(0.5, 0.1 + (Math.abs(a) + Math.abs(b)) * 0.022); return `radial-gradient(75% 55% at ${50 - a * 2.4}% ${40 - b * 2.6}%, rgba(255,255,255,${k.toFixed(3)}) 0%, rgba(255,255,255,${(k * 0.3).toFixed(3)}) 40%, rgba(255,255,255,0) 72%)`; });
-  const onObject = { position: 'absolute', inset: 'auto', ...pic, x, y, WebkitMaskImage: `url(${face})`, maskImage: `url(${face})`, WebkitMaskSize: 'cover', maskSize: 'cover', WebkitMaskPosition: 'center', maskPosition: 'center', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat' };
-  const small = { margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', color: WHITE };
+  const pic = cutBox(look, set.nudge[card.id]);
   return (
     <div style={{ ...fill, background: set.ground[card.id] }}>
       <Foil lean={lean} />
-      <motion.img src={face} alt="" draggable={false} style={{ position: 'absolute', ...pic, x, y, maxWidth: 'none' /* wider than the page */, objectFit: 'cover' }} />
-      <motion.div style={{ ...IRIS, ...onObject, opacity: up, backgroundPosition: at }} />
-      <motion.div style={{ ...IRIS_LIGHT, ...onObject, backgroundPosition: back }} />
-      <motion.div style={{ ...onObject, background: glare }} /> {/* white, so no blend is needed: screened white is white */}
-      <div style={{ position: 'absolute', left: 25.2, ...(look.words === 'foot' ? { bottom: 20 } : { top: look.name === 'tl' ? 46 : 28.4 }), width: 192.5, display: 'flex', flexDirection: 'column', gap: 3.15 }}>
-        <p style={{ margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 17.45, lineHeight: '23.27px', letterSpacing: '0.35px', color: WHITE }}>{copy.heading}</p>
-        <p style={small}>{copy.subtext}</p>
+      <Glass id={card.id} lean={lean} box={pic} />
+      <div style={{ position: 'absolute', left: 25.2, ...(look.words === 'foot' ? { bottom: 20 } : { top: look.name === 'tl' ? 46 : 28.4 }), width: 192.5, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <p style={H3}>{copy.heading}</p>
+        <p style={CAPTION}>{copy.subtext}</p>
       </div>
-      <span style={{ ...small, position: 'absolute', ...(look.name === 'tl' ? { left: 25.2, top: 22 } : look.name === 'br' ? { right: 23.25, bottom: 15.8 } : { left: 23.25, bottom: 15.8 }) }}>{card.name}</span>
+      <span style={{ ...NAME, position: 'absolute', ...(look.name === 'tl' ? { left: 25.2, top: 22 } : look.name === 'br' ? { right: 23.25, bottom: 15.8 } : { left: 23.25, bottom: 15.8 }) }}>{card.name}</span>
     </div>
   );
 }
@@ -89,42 +110,52 @@ function EntryArt({ card, lean, lead }) {
 // both sides for that", and of the hot streak, "it's only taking one page, even in the vertical. It can actually be on both
 // pages". Nothing is put across the spine itself, where the fold would cut it.
 
-// A dot per day, spread across the lower page with the same 32px inset as the heading.
+// The hot streak's upper page (his Figma frame 155:6232): the days it ran from and to, a rule under them, and a dot a day,
+// seven to a row like weeks. The places left over in the last row are drawn faint. His rows are 28 apart for five of them;
+// a longer run closes them up to stay on the page, and past six rows gets more dots to a row.
 export function StreakDays({ card, lean }) {
   const days = Math.max(1, parseInt(card.short[0], 10) || 1);
-  const cols = Math.min(days, Math.max(7, Math.ceil(days / 6))); const rows = Math.ceil(days / cols);
-  const dot = Math.min(24, 280 / (cols * 1.5), 182 / (rows * 1.4));
+  const cols = Math.max(7, Math.ceil(days / 6)); const rows = Math.ceil(days / cols); const dot = Math.min(12, 196 / cols); const pitch = rows > 1 ? Math.min(28, (124 - dot) / (rows - 1)) : 0;
   return (
     <div data-passbook-streak="days" style={{ ...fill, background: CARD_SETS.cut.ground[card.id] }}>
       <Foil lean={lean} />
-      <div role="img" aria-label={`${days} consecutive days · ${card.more}`} style={{ position: 'absolute', inset: 32, display: 'grid', gridTemplateColumns: `repeat(${cols}, ${dot}px)`, gridTemplateRows: `repeat(${rows}, ${dot}px)`, justifyContent: 'space-between', alignContent: 'space-between' }}>
-        {Array.from({ length: days }, (_, k) => <i key={k} style={{ width: dot, height: dot, borderRadius: '50%', background: WHITE, opacity: 0.92 }} />)}
+      <p style={{ position: 'absolute', left: 32, top: 32, width: 280, margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 17.45, lineHeight: '23.27px', letterSpacing: '0.35px', color: WHITE }}>{card.more}</p>
+      <div style={{ position: 'absolute', left: 32, top: 69.5, width: 280, height: 1, background: 'rgba(255,255,255,0.24)' }} />
+      <div role="img" aria-label={`${days} consecutive days · ${card.more}`} style={{ position: 'absolute', left: 32, top: 90, width: 280, height: (rows - 1) * pitch + dot }}>
+        {Array.from({ length: rows * cols }, (_, k) => <i key={k} style={{ position: 'absolute', left: (k % cols) * ((280 - dot) / (cols - 1)), top: Math.floor(k / cols) * pitch, width: dot, height: dot, borderRadius: '50%', background: WHITE, opacity: k < days ? 0.92 : 0.22 }} />)}
       </div>
     </div>
   );
 }
 
-// The summary: every entry's object as a sticker (public/recap/stickers, a white die-cut edge and a soft shadow on each),
-// stuck round the reader's own picture, with one line under it. His note, 9 Dec: "summary page can have all the stickers
-// together with the user's profile pic in the center maybe with a caption \"Anirudh's year in slice\" or \"Anirudh's 2026\"".
-// No tally: the ledger of every entry that was here is gone. Each sticker: where its middle is on its own page (x, y), its
-// long side, how it is turned, and whether it is wider than tall. The picture and the line are on the lower page, just
-// under the spine, so the stickers of both pages are round them.
-const STUCK = {
-  upper: { busy: [62, 66, 86, -8], milestone: [172, 56, 80, 5], regular: [282, 70, 84, 9], bestie: [70, 176, 96, 6, 1], quick: [172, 156, 84, -5], streak: [270, 182, 100, -9, 1] },
-  lower: { interest: [52, 62, 76, -10], catch: [292, 58, 84, 8], lucky: [48, 178, 80, 7], slab: [128, 196, 72, -6], glowup: [214, 194, 78, 10, 1], vibe: [300, 174, 80, -7] },
-};
-export function Summary({ hand, name, lower }) {
-  const at = STUCK[lower ? 'lower' : 'upper'];
+// The summary: every entry's object as a sticker (public/recap/stickers, a white die-cut edge and a soft shadow on each)
+// with the entry's name under it, in the book's own order, three to a row, two rows to a page, across both pages; and one
+// line over them. His notes, 9 Dec: first "summary page can have all the stickers together with the user's profile pic in the
+// center maybe with a caption", then "lets make the summary spread cleaner, no profile picture, need sticker names, for
+// each". So it is a plain grid: every sticker the same size on the same lines, turned only a few degrees so it still reads
+// as stuck on, and no picture. Half the entries go on each page, so a short year is spread over both.
+// It is a page like the others, not a sheet of paper: one deep slice violet across both pages with the pages' own foil on
+// it, the names in the entry-name style and the line in Header/H3, all white (his note, 9 Dec: "take the other pages as a
+// sample space and the design language, and figure out how best we can use all that real estate for both these pages").
+const SUMMARY_GROUND = '#2A1466';
+const STICKER = 58; const ACROSS = 280 / 3; const DOWN = 88; // a sticker's box; a column's width inside the 32px margins; a row: the sticker, 6, its name, 8
+const TURNS = [-4, 3, -3, 4, -3, 4]; // how each place's sticker is turned, degrees
+export function Summary({ hand, name, lower, lean }) {
+  const half = Math.ceil(hand.length / 2); const mine = lower ? hand.slice(half) : hand.slice(0, half);
+  const top = lower ? (246 - (Math.ceil(mine.length / 3) * DOWN - 8)) / 2 : 62; // under the line on the upper page; in the middle of the lower one
   return (
-    <div style={{ ...fill, background: PAPER, color: INK, fontFamily: FONT }}>
-      {hand.filter((c) => at[c.id]).map((c) => { const [x, y, long, turn, across] = at[c.id]; return <img key={c.id} src={`/recap/stickers/${c.id}.webp`} alt="" draggable={false} style={{ position: 'absolute', left: x, top: y, [across ? 'width' : 'height']: long, maxWidth: 'none', transform: `translate(-50%, -50%) rotate(${turn}deg)` }} />; })}
-      {lower && (
-        <>
-          <img src="/assets/avatar_only.webp" alt="" draggable={false} style={{ position: 'absolute', left: 130, top: 26, width: 84, height: 84, borderRadius: 42, objectFit: 'cover', border: `3px solid ${WHITE}`, boxSizing: 'border-box', boxShadow: '0 2px 6px rgba(26,11,51,0.18)' }} />
-          <p style={{ position: 'absolute', left: 60, right: 60, top: 118, margin: 0, textAlign: 'center', fontWeight: 500, fontSize: 17.45, lineHeight: '23.27px', letterSpacing: '0.35px' }}>{name}&rsquo;s 2026</p>
-        </>
-      )}
+    <div style={{ ...fill, background: SUMMARY_GROUND, color: WHITE, fontFamily: FONT }}>
+      <Foil lean={lean} quiet />
+      {!lower && <p style={{ ...H3, position: 'absolute', left: 32, top: 26 }}>{name}&rsquo;s 2026</p>}
+      {mine.map((c, k) => {
+        const row = Math.floor(k / 3); const inRow = Math.min(3, mine.length - row * 3); // a short last row sits in the middle
+        return (
+          <figure key={c.id} data-summary-sticker={c.id} style={{ position: 'absolute', left: 172 + ((k % 3) - (inRow - 1) / 2) * ACROSS, top: top + row * DOWN, width: ACROSS, margin: 0, transform: 'translateX(-50%)', textAlign: 'center' }}>
+            <img src={`/recap/stickers/${c.id}.webp`} alt="" draggable={false} style={{ display: 'block', width: STICKER, height: STICKER, margin: '0 auto', objectFit: 'contain', transform: `rotate(${TURNS[k % 6]}deg)` }} />
+            <figcaption style={{ ...NAME, marginTop: 6 }}>{c.name}</figcaption>
+          </figure>
+        );
+      })}
     </div>
   );
 }
