@@ -489,7 +489,7 @@ function loadBack() {
 
 // Foil. holo: bands of slice's own hues. glare: one bar of light. Neither moves by itself:
 // each takes its position from a motion value.
-const HOLO = { ...fill, background: 'linear-gradient(115deg, transparent 16%, rgba(255,70,225,0.55) 33%, rgba(140,115,255,0.5) 42%, rgba(70,205,255,0.5) 50%, rgba(255,220,250,0.5) 59%, transparent 78%)', backgroundSize: '300% 300%', mixBlendMode: 'color-dodge' }; // one sweep of slice's hues, soft at both edges: no stripes
+const HOLO = { ...fill, backgroundRepeat: 'no-repeat', background: 'linear-gradient(115deg, transparent 16%, rgba(255,70,225,0.55) 33%, rgba(140,115,255,0.5) 42%, rgba(70,205,255,0.5) 50%, rgba(255,220,250,0.5) 59%, transparent 78%)', backgroundSize: '300% 300%', mixBlendMode: 'color-dodge' }; // one sweep of slice's hues, soft at both edges: no stripes
 const SHEEN = { ...fill, background: 'linear-gradient(115deg, transparent 34%, rgba(255,255,255,0.06) 41%, rgba(255,255,255,0.8) 48%, rgba(255,255,255,0.14) 52%, rgba(255,255,255,0.38) 55%, transparent 62%)', backgroundSize: '300% 300%', mixBlendMode: 'overlay' }; // the gloss: a soft band of light with a bright core and a fainter second edge beside it (the way a lamp reflects in a glossy card), riding in the middle of the colour sweep. It lifts the art under it instead of covering it (overlay). It replaced a grid of sparkle points, which read as dots on the card.
 // The other shine (debug panel, Card pack: shine): iridescent. No band of light: a film of colour over the whole face that
 // changes hue as the card turns, like a soap bubble or the inside of a shell. Two layers of the same hues slide opposite ways
@@ -504,7 +504,8 @@ const SHEEN = { ...fill, background: 'linear-gradient(115deg, transparent 34%, r
 // smooth.. it should work smoothly on low end devices as well"; "the gyro tilts should not apply to last page, but they should
 // still have a subtle shine to them"; "the gyro tilt should not apply to the skewed cards at the bottom".
 const QUIET = { ...fill, background: 'linear-gradient(118deg, rgba(255,255,255,0) 32%, rgba(255,255,255,0.26) 47%, rgba(255,255,255,0.06) 58%, rgba(255,255,255,0) 70%), linear-gradient(125deg, rgba(217,79,196,0.12), rgba(74,134,240,0.1) 35%, rgba(53,194,207,0.1) 60%, rgba(232,136,79,0.12))', backgroundSize: '220% 100%, 100% 100%' };
-const IRIS = { ...fill, background: 'linear-gradient(125deg, #d94fc4, #8a5cf0, #4a86f0, #35c2cf, #4fd08a, #d8c24a, #e8884f, #d94fc4)', backgroundSize: '450% 450%', mixBlendMode: 'overlay' }; // the film: it shifts the art's hue. Its colours are strong but mid-bright on purpose: in overlay a mid-bright colour pushes some channels up and others down, so the art changes colour and keeps its light, dark and detail. (The first version used pale pastels, which only push up: the illustration faded toward white.)
+const INK = 'linear-gradient(115deg, #ffffff 0%, #ffc4f2 14%, #d6c4ff 28%, #b3ecff 42%, #c8ffd9 56%, #fff2b0 70%, #ffc9d9 84%, #ffffff 100%)'; // the words' film: slice's hues, pale (see inkFilm)
+const IRIS = { ...fill, backgroundRepeat: 'no-repeat', background: 'linear-gradient(125deg, #d94fc4, #8a5cf0, #4a86f0, #35c2cf, #4fd08a, #d8c24a, #e8884f, #d94fc4)', backgroundSize: '450% 450%', mixBlendMode: 'overlay' }; // the film: it shifts the art's hue. Its colours are strong but mid-bright on purpose: in overlay a mid-bright colour pushes some channels up and others down, so the art changes colour and keeps its light, dark and detail. (The first version used pale pastels, which only push up: the illustration faded toward white.)
 const IRIS_LIGHT = { ...fill, background: 'linear-gradient(55deg, transparent 36%, rgba(255,122,217,0.5) 43%, rgba(255,245,154,0.55) 50%, rgba(94,230,224,0.5) 57%, transparent 64%)', backgroundSize: '300% 300%', mixBlendMode: 'overlay' }; // its light: one narrow ribbon of pink, lemon and aqua that crosses the other way. Light is added only inside the ribbon, never over the whole face.
 
 // Colours that depend on the app's theme. pk-on: a card's stage colour is up, so everything on it is white.
@@ -637,12 +638,12 @@ function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from 
   // The cut-out set's object is a layer of its own, a little above the card: as the card leans, it slides the way the near side
   // of something 26px off the card would (0.45px a degree, about 10px at the most the card leans). Its shine goes with it (onObject).
   const floatX = useTransform([tilt.y, on], ([lean, o]) => lean * o * 0.12); const floatY = useTransform(rotX, (b) => -b * 0.12); // from the lean alone, not the flip: off the whole turn it slid 40px as the card came over. 0.12px a degree: about 3px at the card's fullest lean (26 degrees). It was 0.45, near 12px. His note, 8 Dec: "The parallax effect on the objects is way too much. We need to reduce it and make it very subtle."
-  const holoAt = useTransform([rotY, rotX], ([a, b]) => `${34 + (Math.abs(a) - 180) * 3.5}% ${42 + b * 4.8}%`);
+  const within = (v) => Math.max(0, Math.min(100, v));
+  const holoAt = useTransform([rotY, rotX], ([a, b]) => `${within(34 + (Math.abs(a) - 180) * 3.5)}% ${within(42 + b * 4.8)}%`); // kept inside 0 to 100: past it the repeating film showed its seam as a hard-edged rectangle at a steep tilt (his note, 10 Dec: "when I tilt it to the extreme.. there are the rectangle things")
   const holoUp = useTransform([rotY, rotX], ([a, b]) => Math.min(0.42, 0.14 + (Math.abs(Math.abs(a) - 180) + Math.abs(b)) * 0.022)); /* the film answers the tilt about 1.6 times as much as before, in where it lies and how bright it gets, with the same ceilings (his note, 10 Dec: "make the holographic effect a little more sensitive to the gyro so that it's more prominent") */ // brighter the more it is turned, never enough to wash the art out
   const sheenUp = useTransform(holoUp, (v) => Math.min(0.9, v * 2.2)); // faint with the card flat, clear once it is turned
   // iridescent: the film slides a long way for a small turn (a few degrees is a new colour), its light the other way
   // Both stay inside 0 to 100%: past that the gradient would repeat, and a slanted gradient does not tile (a hard edge shows).
-  const within = (v) => Math.max(0, Math.min(100, v));
   const irisAt = useTransform([rotY, rotX], ([a, b]) => `${within(50 + (Math.abs(a) - 180) * 3.5)}% ${within(50 + b * 4.8)}%`);
   const irisBack = useTransform([rotY, rotX], ([a, b]) => `${within(50 - (Math.abs(a) - 180) * 3.2)}% ${within(50 - b * 4.8)}%`);
   const irisUp = useTransform(holoUp, (v) => Math.min(0.62, 0.26 + v * 0.9)); // always there, stronger once it is turned, never enough to bury the art
@@ -672,7 +673,12 @@ function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from 
   // object's blend: color-dodge or overlay over white letters gives white, so nothing would show. His note, 10 Dec: "we should
   // add the holographic effect on the text of each card as well, matching the object."
   const inked = ink && still == null; // ink: the debug panel's holographic text
-  const inkFilm = { ...(iris ? IRIS : HOLO), mixBlendMode: 'normal', color: 'transparent', WebkitBackgroundClip: 'text', backgroundClip: 'text', opacity: iris ? irisUp : holoUp, backgroundPosition: iris ? irisAt : holoAt };
+  // The film in the words. It was the object's film at the object's strength, but that film is a blend (color-dodge / overlay) and
+  // text cannot blend, so in plain colour at 0.42 it barely tinted white letters. The letters now take an opaque pastel rainbow of
+  // their own, light enough to keep white's contrast on every ground, that slides with the tilt as the object's film does and is
+  // always there (his note, 10 Dec: "The holographic text is not evident. It should be as evident as it is in the object").
+  const inkUp = useTransform(holoUp, (v) => Math.min(1, 0.72 + v * 0.7)); // clear when flat, full once turned
+  const inkFilm = { ...fill, background: INK, backgroundSize: '400% 400%', color: 'transparent', WebkitBackgroundClip: 'text', backgroundClip: 'text', opacity: inkUp, backgroundPosition: iris ? irisAt : holoAt };
   // softFilm: the faint film over the whole face; film(on): the full film (colour, its light, the glare) over a picture (on: its box and mask)
   const softFilm = iris ? { ...IRIS, opacity: softIris, backgroundPosition: irisAt } : { ...HOLO, opacity: softHolo, backgroundPosition: holoAt };
   const film = (on) => <>
