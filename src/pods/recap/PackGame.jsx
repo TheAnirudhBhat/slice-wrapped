@@ -967,7 +967,7 @@ export default function PackGame({ onClose }) {
   const paint = () => { const c = cutNow.current; setCut({ line: [...c.line], gone: [...c.gone], chips: c.chips }); };
   useEffect(() => subscribeSettings((v) => { setCards(v.cardSet); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress !== 'off'); setBackKind(v.cardBack); setLayout(v.cardLayout); setWho(v.user); setPackKind(v.packLook); }), []);
   const [endPage, setEndPage] = useState(() => loadSettings().end); useEffect(() => subscribeSettings((v) => setEndPage(v.end)), []);
-  const [rowKind, setRowKind] = useState(() => loadSettings().row); useEffect(() => subscribeSettings((v) => setRowKind(v.row)), []); // how the cards under the main card lie: under the big card while flipping ('Words in card') and under the summary card (debug panel, Card pack: cards below)
+  const [rowKind, setRowKind] = useState(() => loadSettings().cardRow); useEffect(() => subscribeSettings((v) => setRowKind(v.cardRow)), []); // how the cards under the main card lie: under the big card while flipping ('Words in card') and under the summary card (debug panel, Card pack: cards below)
   const cols = endPage === 'two' ? 2 : 3; // the grid: three across, or two with each card's name on it
   const summary = endPage !== 'grid' && endPage !== 'two'; // the last page: one summary card over a row of the cards (SummaryCard.jsx), or the grid of every card (debug panel, Card pack: last page)
   const set = CARD_SETS[cards] || CARD_SETS.named;

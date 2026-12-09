@@ -18,7 +18,9 @@ const SETTINGS_KEY = 'slice.recap2026.settings';
 // wash behind the pages), 'grey' throughout, 'wash' throughout, or 'plain' (the app's background). His note, 8 Dec, on the pearl cover: "if we
 // keep this we might wanna go for a grey background, so it stays legible.. have other options available too in the debug panel".
 // vbookName: how a page of the vertical passbook says its entry's name: 'label' (the default: the small label) or 'pattern' (his variant of 9 Dec, Figma section "name is the BG": the name repeated across the lower page, behind the object). He asked for it as a debug-panel option "so I can revert", saw it as the default and wrote "revert", so it is there to try, not on.
-// row: how the card pack's small cards lie under its main card, while flipping ('Words in card') and under the summary card: 'fan' (as it was, the default), 'arc' (a held hand), 'shelf' (a straight row) or 'rows' (two rows). rowLooks.js.
+// cardRow: how the card pack's small cards lie under its main card, while flipping ('Words in card') and under the summary card: 'shelf' (a straight row,
+// the default since 9 Dec: "lets do the fan but straigh...", and of the two rows, "Both rows"), 'fan' (as it was), 'arc' (a held hand) or 'rows' (two rows). rowLooks.js.
+// (It was called `row`, with the fan as its default; renamed for the same reason as packLook.)
 // bookStock (it was bookPaper): what a page of either passbook is made of: 'none' (the foil film) or a paper, 'grain', 'fibre' or 'laid' (his note, 9 Dec: "explore page texture like paper as well"). To try; not on until he picks one.
 // vbookRecap: the vertical passbook's summary: 'light' (his frame 167:6621, every sticker named, the default) or 'dark' (167:6929, with two characters).
 // vbookTone: its colour: 'own' (the look's own, white or night: the default) or one of PassbookVerticalPage.jsx's TONES.
@@ -26,7 +28,7 @@ const SETTINGS_KEY = 'slice.recap2026.settings';
 // bookStock: laid paper by default since 9 Dec (his note: "make laid paper default.."); the key was bookPaper, with the foil as its default.
 // cardLayout: where a card's words sit: 'inside' (Words in card, the default since 9 Dec. His note: "words in card default") or 'corner'
 // (Words on top). (It was called `layout`, with Words on top as its default; renamed for the same reason as tableTop.)
-const DEFAULTS = { pageTexture: 'none', vbookRecap: 'light', vbookTone: 'own', bookStock: 'laid', row: 'fan', vbookName: 'label', bookGround: 'mix', bookSummary: 'on', bookCover: 'valentino', end: 'two', packLook: 'tuck', cardLayout: 'inside', user: 'heavy', cardBack: 'simple', progress: 'dots', cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cardSet: 'cut', game: 'pack' };
+const DEFAULTS = { pageTexture: 'none', vbookRecap: 'light', vbookTone: 'own', bookStock: 'laid', cardRow: 'shelf', vbookName: 'label', bookGround: 'mix', bookSummary: 'on', bookCover: 'valentino', end: 'summary', packLook: 'tuck', cardLayout: 'inside', user: 'heavy', cardBack: 'simple', progress: 'dots', cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cardSet: 'cut', game: 'pack' };
 
 export function loadSettings() {
   try { const s = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; if (s.game === 'town' || s.game === 'quiz') s.game = DEFAULTS.game; return s; } catch { return { ...DEFAULTS }; } // a browser that was last on an archived game opens the card pack

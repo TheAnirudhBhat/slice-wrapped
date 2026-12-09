@@ -17,7 +17,7 @@ const OPTIONS = [
   ['Card pack: shine', 'shine', [['iris', 'Iridescent'], ['gloss', 'Gloss']], ['pack']],
   ['Card pack: pack', 'packLook', [['tuck', 'Tuck box'], ['lockup', 'slice wrapped 2026'], ['wrapped', 'With S guy'], ['sguy', 'First S guy'], ['gem', 'Gem'], ['fan', 'Card fan'], ['box', 'Lidded box']], ['pack']],
   ['Card pack: card back', 'cardBack', [['simple', 'Simple'], ['weave', 'Weave'], ['rosette', 'Rosette'], ['prism', 'Prism'], ['satin', 'Satin']], ['pack']],
-  ['Card pack: cards below (words in card, summary card)', 'row', [['fan', 'Fan'], ['arc', 'Hand'], ['shelf', 'Straight row'], ['rows', 'Two rows']], ['pack']],
+  ['Card pack: cards below (words in card, summary card)', 'cardRow', [['fan', 'Fan'], ['arc', 'Hand'], ['shelf', 'Straight row'], ['rows', 'Two rows']], ['pack']],
   ['Card pack: last page', 'end', [['summary', 'Summary card'], ['grid', 'Grid'], ['two', 'Two columns']], ['pack']],
   ['Card pack: art', 'cardSet', [['cut', 'Object in the corner'], ['named', 'Name in the art'], ['personal', 'Personal headline'], ['app', 'In-app style']], ['pack']],
   ['Passbook: summary page', 'bookSummary', [['off', 'Off'], ['on', 'On']], ['book']],
