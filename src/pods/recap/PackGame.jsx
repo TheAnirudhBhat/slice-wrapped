@@ -16,7 +16,7 @@ import { loadSettings, subscribeSettings } from './data.js';
 import { IPHONE, tick } from '../../utils/haptics.js';
 import { askMotion } from '../../utils/motion.js';
 import { USERS, deal, tie } from './wrap.js';
-import { copyFor } from './copy.js';
+import { copyFor, togetherCopy } from './copy.js';
 import { TUCK_NOTCH, TuckBack, TuckFront, useTuck } from './TuckBox.jsx';
 import SummaryCard, { rowOf } from './SummaryCard.jsx';
 import { rowLook } from './rowLooks.js';
@@ -1145,9 +1145,12 @@ export default function PackGame({ onClose }) {
   // The tuck box opens on a tap, and only that: its flap comes up, the cards come out, the box goes (the beats are in TuckBox.jsx).
   const untuck = () => {
     press.current = null; askTilt(); rawX.set(0); rawY.set(0);
-    if (calm) { tick(36); setPhase('open'); return; }
+    // Out of the box the first card comes straight up face up, with no stop at the stack first; every card after it waits for a
+    // tap (his notes, 9 Dec: "when I click on the tuck box, it should straight go to the first card.. and I should have to tap to
+    // flip the cards", then "go straight to the first card face up").
+    if (calm) { tick(36); setPhase('open'); setFlipped(true); return; }
     tick(BUZZ.tuck); setDir(1); setBoxOn(true); setPhase('cut');
-    tuck.open({ rise: () => setOut(true), grow: () => setPhase('open'), gone: () => setBoxOn(false) });
+    tuck.open({ rise: () => setOut(true), grow: () => { setPhase('open'); setFlipped(true); }, gone: () => setBoxOn(false) });
   };
   const slash = () => {
     if (tucked) { untuck(); return; }
@@ -1303,7 +1306,7 @@ export default function PackGame({ onClose }) {
               goes up with the cards. It fades in as the cards start to gather (0.1s in, done by 0.55s), and the same on the way back from a
               card. It used to wait half a second for them: "last pages heading and subtext appear a little late, i feel". */}
           <AnimatePresence>
-            {done && !picked && summary && <SummaryCard key="summary" hand={hand} art={CARD_SETS.cut} box={cutBox} high={high} foot={foot} wide={wide} under={under} calm={calm} row={rowKind} />}
+            {done && !picked && summary && <SummaryCard key="summary" hand={hand} high={high} foot={foot} wide={wide} under={under} calm={calm} row={rowKind} name={(USERS[who] || USERS.heavy).first_name} line={togetherCopy(USERS[who] || USERS.heavy)} />}
             {done && !picked && !summary && (
               <motion.div key="wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={{ duration: 0.45 * SLOW, ease: 'easeOut', delay: calm ? 0 : 0.1 * SLOW }} style={{ position: 'absolute', left: 24, right: 24, top: under + 16, pointerEvents: 'none' }}>
                 {/* measured here, not on the motion.div: a ref on AnimatePresence's own child makes React 18 warn */}
