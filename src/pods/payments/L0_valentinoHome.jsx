@@ -467,7 +467,7 @@ export default function L0ValentinoHome({ onScrollChange }) {
       }}
     >
       <AppBar onAvatarTap={() => push('profile')} />
-      <ActionPills upiId={UPI_ID} onRecap={() => { if (['pack', 'book'].includes(loadSettings().game)) askMotion(); push('recap'); }} /> {/* the card pack leans with the phone: iOS wants that asked from a tap, and this is the first one */}
+      <ActionPills upiId={UPI_ID} onRecap={() => { if (['pack', 'book', 'vbook'].includes(loadSettings().game)) askMotion(); push('recap'); }} /> {/* the card pack leans with the phone: iOS wants that asked from a tap, and this is the first one */}
       <AmountHero amount={amount} />
       <div
         style={{

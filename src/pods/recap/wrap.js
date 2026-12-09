@@ -209,8 +209,14 @@ export const TEMPLATES = [
 ];
 
 // One user's pack: the cards they qualify for, with the words already filled in.
+// No line of copy ends on one word by itself: the last two words are tied with a no-break space, so if the line wraps they go
+// down together. His note, 9 Dec: "make sure that the copy never has orphan text, and there should never be one word hanging".
+// Two-word lines are left alone (tied, they could not wrap at all).
+export const tie = (s) => (typeof s === 'string' && s.trim().split(/\s+/).length > 2 ? s.replace(/\s+(\S+)\s*$/, '\u00A0$1') : s);
+if (import.meta.env.DEV) console.assert(tie('Tap one for a closer look.') === 'Tap one for a closer\u00A0look.' && tie('Out of office') === 'Out of\u00A0office' && tie('Hot streak') === 'Hot streak' && tie('') === '', 'tie');
+
 export function deal(user) {
-  return TEMPLATES.filter((t) => t.when(user)).map(({ when, name, art, hero, logos, foot, say, stat, more, award, short, ...card }) => ({ ...card, short: short(user), art: art ? art(user) : card.id, hero: hero(user), logos: logos ? logos(user) : [], foot: foot ? foot(user) : [stat(user), more(user)], name: typeof name === 'function' ? name(user) : name, say: say(user), stat: stat(user), more: more(user), award: award(user) }));
+  return TEMPLATES.filter((t) => t.when(user)).map(({ when, name, art, hero, logos, foot, say, stat, more, award, short, ...card }) => ({ ...card, short: short(user), art: art ? art(user) : card.id, hero: hero(user).map(tie), logos: logos ? logos(user) : [], foot: (foot ? foot(user) : [stat(user), more(user)]).map(tie), name: typeof name === 'function' ? name(user) : name, say: tie(say(user)), stat: tie(stat(user)), more: more(user), award: tie(award(user)) })); // every line that is shown is tied (tie, above); `more` is also read apart (the streak's dates), so it is tied only where it is shown, in foot
 }
 
 if (import.meta.env.DEV) { // the check: a heavy user gets every card, a light one a thin pack, and no template leaks a blank
