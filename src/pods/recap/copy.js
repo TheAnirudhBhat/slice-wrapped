@@ -78,3 +78,10 @@ const COPY = {
 };
 export const insightCopy = (id, user) => COPY[id](user);
 export const copyFor = (card, lead = 'quirk') => card.copy[lead === 'stat' ? 'stat' : 'quirk'];
+// The vertical passbook summary's line (his frames, 9 Dec, wrapped file 167:6621 and 167:6929): how long the person has been with
+// slice, and a wink at when they came. The Ghibli line is his, for someone here since before that trend (late March 2025, about
+// 615 days before the wrap's 30 November cut); the other two are stand-ins in the same voice until the PM writes them.
+export const togetherCopy = (u) => pair(
+  `We’ve spent ${u.days_together.toLocaleString('en-IN')} days together`,
+  u.days_together >= 615 ? 'You were here before everyone turned their photos into Ghibli art' : u.days_together >= 365 ? 'Long enough to have a usual' : 'New here and already off to a good start',
+);

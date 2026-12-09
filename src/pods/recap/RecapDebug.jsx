@@ -9,7 +9,7 @@ import { loadSettings, saveSettings, subscribeSettings } from './data.js';
 const OPTIONS = [
   ['Recap: game', 'game', [['pack', 'Card pack'], ['book', 'Passbook'], ['vbook', 'Passbook vertical']]],
   ['Card pack: user', 'user', [['heavy', 'Power user'], ['regular', 'Regular'], ['light', 'Light']], ['pack', 'book', 'vbook']],
-  ['Card pack: layout', 'layout', [['corner', 'Words on top'], ['inside', 'Words in card']], ['pack']],
+  ['Card pack: layout', 'cardLayout', [['inside', 'Words in card'], ['corner', 'Words on top']], ['pack']],
   ['Insight: text', 'lead', [['quirk', 'Quirk first'], ['stat', 'Stat first']], ['pack', 'book', 'vbook']],
   ['Card pack: cut', 'cut', [['finger', 'Follows your finger'], ['straight', 'Straight']], ['pack']],
   ['Card pack: pagination', 'progress', [['dots', 'On'], ['off', 'Off']], ['pack']],
@@ -23,6 +23,10 @@ const OPTIONS = [
   ['Passbook: summary page', 'bookSummary', [['off', 'Off'], ['on', 'On']], ['book']],
   ['Passbook: cover', 'bookCover', [['valentino', 'Valentino'], ['pearl', 'Pearl'], ['leather', 'Leather'], ['band', 'Foil band'], ['guilloche', 'Guilloche'], ['silver', 'Silver'], ['swirl', 'Neon swirl']], ['book']],
   ['Passbook: background', 'bookGround', [['mix', 'Plain covers, page colours inside'], ['grey', 'Grey'], ['wash', 'Page colours'], ['plain', 'White']], ['book']],
+  ['Passbooks: page texture', 'bookStock', [['laid', 'Laid paper'], ['grain', 'Paper grain'], ['fibre', 'Fibre paper'], ['none', 'Foil']], ['book', 'vbook']],
+  ['Passbook vertical: summary', 'vbookRecap', [['light', 'With names'], ['dark', 'With characters']], ['vbook']],
+  ['Passbook vertical: summary colour', 'vbookTone', [['own', 'As designed'], ['white', 'White'], ['blush', 'Blush'], ['night', 'Night'], ['valentino', 'Valentino'], ['plum', 'Plum'], ['brand', 'Valentino to blue']], ['vbook']],
+  ['Passbooks: glass texture', 'pageTexture', [['none', 'None'], ['frost', 'Frosted grain'], ['reeded', 'Reeded glass'], ['caustics', 'Light caustics'], ['paper', 'Paper'], ['glitter', 'Prism glitter']], ['book', 'vbook']],
   ['Passbook vertical: page name', 'vbookName', [['label', 'Small label'], ['pattern', 'Name as background']], ['vbook']],
 ];
 

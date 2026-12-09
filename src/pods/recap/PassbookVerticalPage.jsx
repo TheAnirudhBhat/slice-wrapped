@@ -3,7 +3,7 @@
 import React from 'react';
 import { copyFor } from './copy.js';
 import { motion, useTransform } from 'framer-motion';
-import { USERS, deal } from './wrap.js';
+import { USERS, deal, tie } from './wrap.js';
 import { CARD_SETS, IRIS, IRIS_LIGHT } from './PackGame.jsx';
 import { Foil } from './PassbookPage.jsx';
 
@@ -122,34 +122,102 @@ const Streak = ({ c, low, lean, lead }) => {
     </div>
   );
 };
-// The summary, the book's last opening (his notes, 9 Dec: "summary page can have all the stickers together", then "lets make the
-// summary spread cleaner, no profile picture, need sticker names, for each"): laid out as the upright passbook's Summary
-// (PassbookPage.jsx), whose two halves are 344 x 246, the hot streak's page here, so each is fitted to its page as the streak's
-// is: the line and half the stickers on the top page, the rest on the bottom one, nothing across the fold, a strict grid three
-// to a row in the book's order. Here it is white, not that book's violet (his note, 9 Dec: "the summary screen on the passbook
-// vertical background should be white"), so it is its own copy: no foil (it would grey the white), the type in ink, and each
-// sticker a soft shadow of its own, as its white die-cut edge is white on white.
-const INK = '#1A0B33';
-const STICKER = 58; const ACROSS = 280 / 3; const DOWN = 88; const TURNS = [-4, 3, -3, 4, -3, 4]; // the upright book's grid: a sticker's box, a column, a row, each place's turn
-const Recap = ({ hand, name, lower }) => {
-  const half = Math.ceil(hand.length / 2); const mine = lower ? hand.slice(half) : hand.slice(0, half);
-  const top = lower ? (246 - (Math.ceil(mine.length / 3) * DOWN - 8)) / 2 : 62; // under the line on the top page; in the middle of the bottom one
+// The summary, the book's last opening: the year's line and every entry's sticker, in two looks and a choice of colours.
+// Its colour (debug panel, Passbook vertical: summary colour; his note, 9 Dec: "lets try to do a few colours for the summary
+// screen"). 'own' is the look's own, as his frames have it: white for the named stickers, night for the characters. The rest are
+// slice's own colours (DLS 2.0 primitives) and its one sanctioned gradient. ink: the type on it, dark or light. The paper grain
+// shows on a pale page only: over a dark one it is invisible.
+const TONES = {
+  white: { ground: '#FFFFFF', ink: 'dark' },
+  blush: { ground: '#FAE2FA', ink: 'dark' }, // Valentino/50
+  night: { ground: '#1A1A1A', ink: 'light' }, // black at 90%, his dark frame
+  valentino: { ground: '#D30AD7', ink: 'light' }, // Valentino/500
+  plum: { ground: '#260227', ink: 'light' }, // Valentino/950
+  brand: { ground: 'linear-gradient(90deg, #D30AD7, #2B6ACF)', ink: 'light' }, // the brand gradient, Valentino/500 to Blue/500
+};
+const INKS = { dark: { text: 'rgba(0,0,0,0.9)', soft: 'rgba(0,0,0,0.7)', mark: '#000000' }, light: { text: '#FFFFFF', soft: 'rgba(255,255,255,0.7)', mark: '#FFFFFF' } }; // DLS text primary and secondary, black or white
+const PAPER = '/recap/paper.webp';
+const Ground = ({ tone, children }) => (
+  <div style={{ ...fill, overflow: 'hidden', background: tone.ground }}>
+    {tone.ink === 'dark' && <img src={PAPER} alt="" draggable={false} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: 'auto', opacity: 0.15 }} />} {/* his frame lays it at 15% in multiply; over a pale page that draws the same as plain, so it is plain (a blend mode on a page that turns costs iPhones a pass of its own) */}
+    <Half w={344} h={246} k={Math.min(H / 344, W / 246)}>{children}</Half>
+  </div>
+);
+const STICKER = 42; const TURNS = [-4, 3, -3, 4, -3, 4]; // a sticker's box; each place's turn
+const MARK = { position: 'absolute', left: 154, bottom: 24, opacity: 0.3 }; // the wordmark, 36 wide, 24 off the bottom page's foot
+
+// With names (his frame 167:6621): on the top page, centred, how long you have been with slice (Header/H4) and a word under it
+// (Caption); then every sticker (42) with its name (10/12) 4 under it, in the book's order, three across for a big year and two
+// across for up to eight. The top page holds the line and the first two rows (a row every 70), the bottom page the rest (a row
+// every 74, as he spaced them) and the wordmark. A short last row sits in the middle; a short year leaves the bottom page's room
+// empty under its rows rather than moving them.
+const H4 = { margin: 0, fontWeight: 500, fontSize: 16, lineHeight: '20px', letterSpacing: '0.32px' };
+const TINY = { margin: 0, fontWeight: 400, fontSize: 10, lineHeight: '12px', letterSpacing: '0.2px' };
+const ACROSS = { 3: 105.33, 2: 130.67 }; // the columns' pitch, by how many there are
+const PAGE = { top: [98, 70], low: [37, 74] }; // where the rows start on each page, and how far apart they are
+const RecapNamed = ({ hand, line, lower, tone }) => {
+  const ink = INKS[tone.ink]; const cols = hand.length > 8 ? 3 : 2; const per = cols * 2;
+  const mine = lower ? hand.slice(per) : hand.slice(0, per); const [top, down] = PAGE[lower ? 'low' : 'top'];
   return (
-    <div style={{ ...fill, overflow: 'hidden', background: '#FFFFFF', color: INK }}>
-      <Half w={344} h={246} k={Math.min(H / 344, W / 246)}>
-        {!lower && <p style={{ ...H3, position: 'absolute', left: 32, top: 26 }}>{name}&rsquo;s 2026</p>}
-        {mine.map((c, k) => {
-          const row = Math.floor(k / 3); const inRow = Math.min(3, mine.length - row * 3); // a short last row sits in the middle
-          return (
-            <figure key={c.id} style={{ position: 'absolute', left: 172 + ((k % 3) - (inRow - 1) / 2) * ACROSS, top: top + row * DOWN, width: ACROSS, margin: 0, transform: 'translateX(-50%)', textAlign: 'center' }}>
-              <img src={`/recap/stickers/${c.id}.webp`} alt="" draggable={false} style={{ display: 'block', width: STICKER, height: STICKER, margin: '0 auto', objectFit: 'contain', transform: `rotate(${TURNS[k % 6]}deg)`, filter: 'drop-shadow(0 1px 2.5px rgba(26,11,51,0.22))' }} />
-              <figcaption style={{ ...SMALL, marginTop: 6 }}>{c.name}</figcaption>
-            </figure>
-          );
-        })}
-      </Half>
-    </div>
+    <Ground tone={tone}>
+      {!lower && (
+        <div style={{ position: 'absolute', left: 24, right: 24, top: 20, textAlign: 'center' }}>
+          <p style={{ ...H4, color: ink.text }}>{tie(line.heading)}</p>
+          <p style={{ ...CAPTION, color: ink.soft, width: 230, margin: '4px auto 0' }}>{tie(line.subtext)}</p>
+        </div>
+      )}
+      {mine.map((c, k) => {
+        const row = Math.floor(k / cols); const inRow = Math.min(cols, mine.length - row * cols);
+        return (
+          <figure key={c.id} data-summary-sticker={c.id} style={{ position: 'absolute', left: 172 + ((k % cols) - (inRow - 1) / 2) * ACROSS[cols], top: top + row * down, width: 93.33, margin: 0, transform: 'translateX(-50%)', textAlign: 'center' }}>
+            <img src={`/recap/stickers/${c.id}.webp`} alt="" draggable={false} style={{ display: 'block', width: STICKER, height: STICKER, margin: '0 auto', objectFit: 'contain', transform: `rotate(${TURNS[k % 6]}deg)` }} />
+            <figcaption style={{ ...TINY, marginTop: 4, color: ink.soft }}>{c.name}</figcaption>
+          </figure>
+        );
+      })}
+      {lower && <Mark width={36} style={{ ...MARK, color: ink.mark }} />}
+    </Ground>
   );
+};
+if (import.meta.env.DEV) { // the check: twelve fill both pages three across, eight both two across; every row clears the page's foot (226 on the top page, the wordmark's top, 207.6, on the bottom one)
+  const fits = (n) => { const cols = n > 8 ? 3 : 2; const rows = (m) => Math.ceil(m / cols); const top = rows(Math.min(n, cols * 2)); const low = rows(Math.max(0, n - cols * 2)); return n <= cols * 4 && PAGE.top[0] + (top - 1) * PAGE.top[1] + 58 <= 226 && (!low || PAGE.low[0] + (low - 1) * PAGE.low[1] + 58 < 207.6); };
+  console.assert([12, 11, 8, 7, 3].every(fits), 'PassbookVerticalPage: RecapNamed grid');
+}
+
+// With characters (his frame 167:6929): on the top page the line, left-aligned, 32 in (Header/H3, 182 wide, over Caption, 8
+// apart), and two of slice's characters waving under it (public/recap/summary-characters.svg, from his frame, mirrored as he
+// placed it). On the bottom page every sticker, no names, four across (a column every 84.67, a row every 58), the block centred
+// 12 above the page's middle (his frame 167:6964, "update layout of the bottom aprt of teh summary screen"; it was 20), so twelve
+// start 32 down; the wordmark at its foot. A short last row sits in the middle.
+const CHARS = '/recap/summary-characters.svg';
+const GRID4 = { across: 84.67, down: 58, mid: 111 };
+const RecapCharacters = ({ hand, line, lower, tone }) => {
+  const ink = INKS[tone.ink]; const rows = Math.ceil(hand.length / 4); const top = GRID4.mid - (rows * 42 + (rows - 1) * 16) / 2;
+  return (
+    <Ground tone={tone}>
+      {!lower && (
+        <>
+          <div style={{ position: 'absolute', left: 32, top: 32, width: 280, display: 'flex', flexDirection: 'column', gap: 8, color: ink.text }}>
+            <p style={{ ...H3, width: 182 }}>{tie(line.heading)}</p>
+            <p style={CAPTION}>{tie(line.subtext)}</p>
+          </div>
+          <img src={CHARS} alt="" draggable={false} style={{ position: 'absolute', left: 141, top: 67, width: 188.17, height: 188.17, maxWidth: 'none', transform: 'scaleX(-1)' }} />
+        </>
+      )}
+      {lower && hand.map((c, k) => {
+        const row = Math.floor(k / 4); const inRow = Math.min(4, hand.length - row * 4);
+        return <img key={c.id} data-summary-sticker={c.id} src={`/recap/stickers/${c.id}.webp`} alt={c.name} draggable={false} style={{ position: 'absolute', left: 172 + ((k % 4) - (inRow - 1) / 2) * GRID4.across - 21, top: top + row * GRID4.down, width: 42, height: 42, objectFit: 'contain', transform: `rotate(${TURNS[k % 6]}deg)` }} />;
+      })}
+      {lower && <Mark width={36} style={{ ...MARK, color: ink.mark }} />}
+    </Ground>
+  );
+};
+if (import.meta.env.DEV) console.assert([12, 11, 7, 3].every((n) => { const rows = Math.ceil(n / 4); const h = rows * 42 + (rows - 1) * 16; return rows <= 3 && GRID4.mid - h / 2 >= 0 && GRID4.mid + h / 2 < 207.6; }), 'PassbookVerticalPage: RecapCharacters grid'); // twelve at most, clear of the wordmark
+
+// look: 'light' (with names) or 'dark' (with characters), the debug panel's Passbook vertical: summary. tone: one of TONES, or 'own'.
+const Recap = ({ look, tone, ...page }) => {
+  const t = TONES[tone] || TONES[look === 'dark' ? 'night' : 'white'];
+  return look === 'dark' ? <RecapCharacters {...page} tone={t} /> : <RecapNamed {...page} tone={t} />;
 };
 // The boards' outsides: the material, and white foil on it. The spine runs along the top of the front and the foot of the back.
 const foil = { filter: 'drop-shadow(0 0.6px 0 rgba(255,255,255,0.18)) drop-shadow(0 -0.5px 0 rgba(0,0,0,0.35))' };

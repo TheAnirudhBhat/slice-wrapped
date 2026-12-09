@@ -18,6 +18,7 @@ import { number as num, money as inr, date as day, milestone as stone, growth, M
 export const USERS = {
   // pays with slice every day: qualifies for everything
   heavy: {
+    days_together: 1240, // days with slice, to the wrap's 30 November cut: the vertical passbook summary's line (copy.js, togetherCopy)
     first_name: 'Anirudh', // the reader's own first name, for the passbook summary's line
     payments: 1284, payment_days: 318,
     top_brand: 'Starbucks', top_brand_logo: '/assets/brand_c.png', top_brand_visits: 214, top_brand_percentile: 1, top_brand_slicers: 4200, // a brand the proto has a logo for (it was Third Wave), so the logo slot shows a real one
@@ -33,6 +34,7 @@ export const USERS = {
   },
   // a few payments a week: misses the brand rank and the Spark haul
   regular: {
+    days_together: 486, // days with slice, to the wrap's 30 November cut: the vertical passbook summary's line (copy.js, togetherCopy)
     first_name: 'Anirudh',
     payments: 312, payment_days: 141,
     top_brand: 'Zepto', top_brand_visits: 38, top_brand_percentile: 12, top_brand_slicers: 310000,
@@ -47,6 +49,7 @@ export const USERS = {
   },
   // just inside the wrap: a thin pack
   light: {
+    days_together: 112, // days with slice, to the wrap's 30 November cut: the vertical passbook summary's line (copy.js, togetherCopy)
     first_name: 'Anirudh', // the reader's own first name, for the passbook summary's line
     payments: 34, payment_days: 21,
     top_brand: 'Swiggy', top_brand_visits: 6, top_brand_percentile: 48, top_brand_slicers: 520000,
@@ -71,7 +74,8 @@ export const TEMPLATES = [
     more: (u) => u.payments >= 300 ? `One payment every ${Math.round((334 * 24) / u.payments)} hours` : '',
   },
   {
-    id: 'milestone', name: 'History maker', at: 50, glow: '#E0A23B',
+    // the name is the club of the milestone the card marks (his note, 9 Dec: "Update name History Maker to 1000 club"; it was History maker)
+    id: 'milestone', name: (u) => `${stone(u)} club`, at: 50, glow: '#E0A23B',
     short: (u) => [`${num(stone(u))}th`, 'payment'],
     when: (u) => u.payments >= 100 && !!u.milestone_date,
     more: (u) => `Landed on ${day(u.milestone_date)}`,
@@ -148,8 +152,10 @@ export const TEMPLATES = [
 export const tie = (s) => (typeof s === 'string' && s.trim().split(/\s+/).length > 2 ? s.replace(/\s+(\S+)\s*$/, '\u00A0$1') : s);
 if (import.meta.env.DEV) console.assert(tie('Tap one for a closer look') === 'Tap one for a closer\u00A0look' && tie('Out of office') === 'Out of\u00A0office' && tie('Hot streak') === 'Hot streak' && tie('') === '', 'tie');
 
+// Cards out of every pack for now, their templates kept for when they come back. His note, 9 Dec: "lets remove the streak card for now..."
+const OFF = new Set(['streak']);
 export function deal(user) {
-  return TEMPLATES.filter((t) => t.when(user)).map(({ when, name, art, logos, short, more, ...card }) => {
+  return TEMPLATES.filter((t) => !OFF.has(t.id) && t.when(user)).map(({ when, name, art, logos, short, more, ...card }) => {
     const copy = Object.fromEntries(Object.entries(insightCopy(card.id, user)).map(([mode, pair]) => [
       mode, { heading: tie(pair.heading), subtext: tie(pair.subtext) },
     ]));
@@ -167,5 +173,5 @@ export function deal(user) {
 if (import.meta.env.DEV) { // the check: a heavy user gets every card, a light one a thin pack, and no template leaks a blank
   const sizes = Object.values(USERS).map((u) => deal(u).length).join(',');
   const blank = Object.values(USERS).flatMap(deal).some((c) => /undefined|NaN/.test(c.name + c.say + c.stat + c.more + c.award + c.short.join(' ') + c.hero.join(' ') + c.foot.join(' ') + c.logos.map((l) => l.name).join(' ')));
-  console.assert(sizes === `${TEMPLATES.length},8,3` && TEMPLATES.length >= 12 && !blank, 'wrap.js deal()', sizes);
+  console.assert(sizes === `${TEMPLATES.length - OFF.size},7,3` && TEMPLATES.length >= 12 && !blank, 'wrap.js deal()', sizes);
 }

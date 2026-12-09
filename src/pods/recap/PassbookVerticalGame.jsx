@@ -24,8 +24,11 @@ import { AnimatePresence, animate, motion, motionValue, useMotionValue, useMotio
 import AppBar from '../../components/AppBar.jsx';
 import { tick } from '../../utils/haptics.js';
 import { USERS, deal } from './wrap.js';
+import { togetherCopy } from './copy.js';
 import { CARD_SETS, CloseGlyph, WASH, wash } from './PackGame.jsx';
 import { Back, COVER, Cover, Entry, FONT, H, Recap, Side, W, fill } from './PassbookVerticalPage.jsx';
+import { Stock } from './PassbookPage.jsx';
+import { TEXTURES } from './PassbookPage.jsx';
 
 const CTA = { flex: 1, boxSizing: 'border-box', height: 48, padding: '0 16px', borderRadius: 100, fontFamily: 'Rubik, sans-serif', fontWeight: 500, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px', whiteSpace: 'nowrap', cursor: 'pointer' }; // a DLS button, Regular
 const TURN = { duration: 0.85, ease: [0.4, 0, 0.2, 1] }; const BOARD = { duration: 1.05, ease: [0.4, 0, 0.15, 1] }; // a page; a cover, which is heavier
@@ -168,7 +171,7 @@ function EdgePiece({ spin, at, style }) {
 export default function PassbookVerticalGame({ onClose, opts }) {
   const calm = useReducedMotion();
   const user = USERS[opts.user] || USERS.heavy;
-  const hand = useMemo(() => deal(user), [user]); const name = user.first_name;
+  const hand = useMemo(() => deal(user), [user]); const name = user.first_name; const together = togetherCopy(user);
   // at: the leaf on top of the lower pile. end: every leaf over, which is the book shut on its back.
   // With the summary (opts.bookSummary, 'on' by default) the book ends at it (his note, 9 Dec: "The vertical Passbook should also
   // end at the summary page, where the bottom CTA becomes Share (primary one), and Close Passbook is the secondary one"): it is
@@ -293,16 +296,19 @@ export default function PassbookVerticalGame({ onClose, opts }) {
 
   // The screen behind the book: nothing while it is shut on either board (his note, 9 Dec: "Don't need any background color on
   // the cover and the backside of the passbook"; before that it was the cover's own colour); the cover's colour, thinly, on
-  // the summary; behind an entry, that entry's wash, as in the card pack.
+  // the summary; behind an entry, that entry's wash, as in the card pack. Since 9 Dec nothing behind the summary either (his note:
+  // "remove page Bg colour on teh summary page.."): the wash is an entry's alone.
   const entry = at >= 1 && at <= N ? hand[at - 1] : null;
-  const behind = at === 0 || shut ? '' : wash(entry ? WASH[entry.id] || WASH.busy : COVER.wash);
+  const behind = entry ? wash(WASH[entry.id] || WASH.busy) : '';
   const pattern = opts.vbookName === 'pattern'; // the entry's name: the small label ('label', the default, also when a stored setting lacks the key) or run across a page behind the object ('pattern', his variant)
   const hint = at === 0 ? 'Tap or swipe up to open the passbook' : at === 1 ? 'Tap or swipe up to turn the page' : at === last && !summary ? 'Tap or swipe up to close the book' : '';
-  const front = (j) => (j === 0 ? <Cover lean={lean} name={name} /> : summary && j === last ? <Recap hand={hand} name={name} lower /> : <Entry c={hand[j - 1]} low lean={lean} lead={opts.lead} pattern={pattern} />);
-  const back = (j) => (j === last ? <Back lean={lean} /> : summary && j === last - 1 ? <Recap hand={hand} name={name} /> : <Entry c={hand[j]} lean={lean} lead={opts.lead} pattern={pattern} />);
+  const front = (j) => (j === 0 ? <Cover lean={lean} name={name} /> : summary && j === last ? <Recap hand={hand} line={together} look={opts.vbookRecap} tone={opts.vbookTone} lower /> : <Entry c={hand[j - 1]} low lean={lean} lead={opts.lead} pattern={pattern} />);
+  const back = (j) => (j === last ? <Back lean={lean} /> : summary && j === last - 1 ? <Recap hand={hand} line={together} look={opts.vbookRecap} tone={opts.vbookTone} /> : <Entry c={hand[j]} lean={lean} lead={opts.lead} pattern={pattern} />);
 
   return (
-    <div ref={stage} style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: 'var(--page-bg)', fontFamily: FONT, userSelect: 'none', WebkitUserSelect: 'none' }}>
+    <Stock.Provider value={opts.bookStock || 'laid'}>
+    <div ref={stage} data-texture={opts.pageTexture} style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: 'var(--page-bg)', fontFamily: FONT, userSelect: 'none', WebkitUserSelect: 'none' }}>
+      <style>{TEXTURES}</style> {/* the pages' texture (PassbookPage.jsx, TEXTURES) */}
       <AnimatePresence initial={false}>
         {behind && <motion.div key={behind} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: calm ? 0 : 0.7 }} style={{ ...fill, pointerEvents: 'none', background: behind }} />}
       </AnimatePresence>
@@ -362,5 +368,6 @@ export default function PassbookVerticalGame({ onClose, opts }) {
       {/* the hint comes in after the Flip passbook button has gone (0.15s), so the two are never on top of each other */}
       {hint && !flipping && <motion.p key={hint} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: calm ? 0 : 0.2, delay: calm ? 0 : 0.15 }} style={{ position: 'absolute', left: 24, right: 24, bottom: 'max(60px, calc(env(safe-area-inset-bottom, 0px) + 26px))', margin: 0, textAlign: 'center', fontFamily: FONT, fontSize: 14, lineHeight: '20px', letterSpacing: '0.28px', color: 'var(--text-tertiary)', pointerEvents: 'none' }}>{hint}</motion.p>}
     </div>
+    </Stock.Provider>
   );
 }

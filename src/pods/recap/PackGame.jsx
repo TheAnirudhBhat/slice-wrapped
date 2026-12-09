@@ -952,7 +952,7 @@ export default function PackGame({ onClose }) {
   const [back, setBack] = useState(null); // the card back with the generated word painted out; cards wait for it, like the pack waits for its art
   const [backKind, setBackKind] = useState(() => loadSettings().cardBack); // which back the cards wear (the key was `back`; renamed so the simple back shows over an older saved choice)
   useEffect(() => { if (BACKS[backKind]) return; loadBack().then(setBack, () => setBack(BACK_ART)); }, [backKind]); // only the 'weave' back needs this (a canvas pass and a JPEG encode on the main thread); it used to run on every open, in the middle of the page sliding in
-  const [layout, setLayout] = useState(() => loadSettings().layout); // where the card and its words sit: one of LAYOUT
+  const [layout, setLayout] = useState(() => loadSettings().cardLayout); // where the card and its words sit: one of LAYOUT
   const [who, setWho] = useState(() => loadSettings().user); // whose year it is: one of USERS
   const hand = useMemo(() => deal(USERS[who] || USERS.heavy), [who]); const N = hand.length; // this user's pack: 3 to 8 cards
   const backArtNow = BACKS[backKind] || back || BACK_ART;
@@ -965,7 +965,7 @@ export default function PackGame({ onClose }) {
   const [freeCut, setFreeCut] = useState(() => loadSettings().cut !== 'straight'); // does the pack tear along the finger's own path, or straight across under the crimp
   const cutNow = useRef(noCut()); const [cut, setCut] = useState(cutNow.current); // the finger's cut so far: handlers write cutNow, paint() shows it
   const paint = () => { const c = cutNow.current; setCut({ line: [...c.line], gone: [...c.gone], chips: c.chips }); };
-  useEffect(() => subscribeSettings((v) => { setCards(v.cardSet); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress !== 'off'); setBackKind(v.cardBack); setLayout(v.layout); setWho(v.user); setPackKind(v.packLook); }), []);
+  useEffect(() => subscribeSettings((v) => { setCards(v.cardSet); setVary(v.open === 'varied'); setStatFirst(v.lead === 'stat'); setIris(v.shine === 'iris'); setFreeCut(v.cut !== 'straight'); setProgress(v.progress !== 'off'); setBackKind(v.cardBack); setLayout(v.cardLayout); setWho(v.user); setPackKind(v.packLook); }), []);
   const [endPage, setEndPage] = useState(() => loadSettings().end); useEffect(() => subscribeSettings((v) => setEndPage(v.end)), []);
   const [rowKind, setRowKind] = useState(() => loadSettings().row); useEffect(() => subscribeSettings((v) => setRowKind(v.row)), []); // how the cards under the main card lie: under the big card while flipping ('Words in card') and under the summary card (debug panel, Card pack: cards below)
   const cols = endPage === 'two' ? 2 : 3; // the grid: three across, or two with each card's name on it

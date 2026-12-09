@@ -3,7 +3,7 @@
 // Edge to edge: a page is its colour right to its edges, with no outline, frame or rounding of its own (the Leaf clips the corners).
 // His note, 8 Dec: "in the book, it doesn't really apply. The pages should look edge-to-edge and silky smooth."
 import { copyFor } from './copy.js';
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import { motion, useTransform } from 'framer-motion';
 import { WHITE } from '../../tokens.js';
 import { CARD_SETS, CUT_LOOKS, IRIS, IRIS_LIGHT, cutBox } from './PackGame.jsx';
@@ -26,11 +26,40 @@ const within = (v) => Math.round(Math.max(0, Math.min(100, v)) * 2) / 2; // a sl
 // the strength, so a page lying still keeps a sheen you can only just see (his note, 9 Dec: "they have to look smoother..
 // There should be a subtle vibe that it's still there").
 const RIBBON = { ...fill, background: 'linear-gradient(55deg, transparent 22%, rgba(255,122,217,0.07) 29%, rgba(255,150,205,0.18) 37%, rgba(255,210,170,0.26) 44%, rgba(255,245,154,0.3) 50%, rgba(170,238,190,0.26) 56%, rgba(94,230,224,0.18) 63%, rgba(94,230,224,0.07) 71%, transparent 78%)', backgroundSize: '300% 300%', mixBlendMode: 'overlay' };
+// Or the page is paper, not foil (debug panel, Passbooks: page texture; his note, 9 Dec: "explore page texture like paper
+// as well.., all these look trash"): then the film and its ribbon are left off and the page's colour takes a paper's tooth
+// instead, one small grey tile repeated in overlay, so it lightens and darkens the colour evenly and the colour stays the
+// page's own. grain: an uncoated sheet. fibre: handmade paper with hairs in it. laid: fine ribs and chain lines. The tiles
+// are made by a script, not pictures of paper (public/recap/paper). Still: nothing here moves or is painted again.
+// Stock: which, for every page under a game (both passbooks set it from the same option).
+export const Stock = createContext('none');
+const PAPERS = { grain: ['grain', 128, 0.62], fibre: ['fibre', 256, 0.75], laid: ['laid', 128, 0.6] }; // each: its tile, the tile's size on the page (half its pixels, so it is sharp on a phone) and its strength
+// The pages' glass texture (debug panel, Passbooks: glass texture; a paper, Passbooks: page texture, takes the foil's place and so this layer's too). Each is one layer at the bottom of the foil, so it is on the page's
+// colour and under the film, the words and the glass object, which stay clean. The game puts the choice on its root
+// (data-texture) with these rules (TEXTURES), so a page draws nothing for it while it is 'none'. --tx and --ty: how far the
+// lean moves a texture that catches light (reeded glass, caustics, glitter), px; grain and paper are part of the page and stay put.
+//  frost:    sandblasted glass, a fine grain (public/recap/textures/frost.webp, generated in Figma, wrapped file section
+//            "Passbook page textures"), tiled, in overlay: it frosts the colour without greying it.
+//  reeded:   fluted glass: soft vertical ribs, 8px apart, drawn here; they slide a little with the lean, as ribs refract.
+//  caustics: light through thick glass (textures/caustics.webp, generated), in screen, faint: a net of light that drifts with the lean.
+//  paper:    paper fibre (textures/paper.webp, generated in mid grey: the summary page's own paper is near white, and over a
+//            coloured page it only lightened it), tiled, in overlay: the page reads as stock, the objects as glass on it.
+//  glitter:  holographic dust (textures/glitter.webp, generated), in screen: points of light that move against the lean.
+export const TEXTURES = `.pb-tex{position:absolute;inset:0;pointer-events:none;display:none}
+[data-texture="frost"] .pb-tex{display:block;background:url(/recap/textures/frost.webp) 0 0/256px 256px repeat;mix-blend-mode:overlay;opacity:.55}
+[data-texture="reeded"] .pb-tex{display:block;background:repeating-linear-gradient(90deg,rgba(255,255,255,.16) 0,rgba(255,255,255,0) 2.5px,rgba(0,0,0,.14) 5px,rgba(255,255,255,0) 6.5px,rgba(255,255,255,.16) 8px);background-position:calc(var(--tx,0) * 1px) 0;mix-blend-mode:overlay;opacity:.8}
+[data-texture="caustics"] .pb-tex{display:block;background:url(/recap/textures/caustics.webp) calc(50% + var(--tx,0) * 2px) calc(50% + var(--ty,0) * 2px)/cover;mix-blend-mode:screen;opacity:.2}
+[data-texture="paper"] .pb-tex{display:block;background:url(/recap/textures/paper.webp) 0 0/384px 384px repeat;mix-blend-mode:overlay;opacity:.6}
+[data-texture="glitter"] .pb-tex{display:block;background:url(/recap/textures/glitter.webp) calc(var(--tx,0) * -2px) calc(var(--ty,0) * -2px)/360px 360px repeat;mix-blend-mode:screen;opacity:.9}`;
 export function Foil({ lean, quiet }) {
+  const paper = PAPERS[useContext(Stock)];
   const at = useTransform([lean.y, lean.x], ([a, b]) => `${within(50 + a * 2.2)}% ${within(50 + b * 3)}%`);
   const back = useTransform([lean.y, lean.x], ([a, b]) => `${within(50 - a * 2)}% ${within(50 - b * 3)}%`);
+  const tx = useTransform(lean.y, (a) => Math.round(a * 6) / 10); const ty = useTransform(lean.x, (b) => Math.round(-b * 6) / 10); // the texture's shift with the lean (TEXTURES), to a tenth of a px
+  if (paper) return <div style={{ ...fill, backgroundImage: `url(/recap/paper/${paper[0]}.png)`, backgroundSize: `${paper[1]}px ${paper[1]}px`, mixBlendMode: 'overlay', opacity: paper[2] }} />;
   return (
     <>
+      <motion.div className="pb-tex" style={{ '--tx': tx, '--ty': ty }} />
       <motion.div style={{ ...IRIS, opacity: quiet ? 0.16 : 0.2, backgroundPosition: at }} />
       <motion.div style={{ ...RIBBON, opacity: quiet ? 0.55 : 0.9, backgroundPosition: back }} />
     </>
