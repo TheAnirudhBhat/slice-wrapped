@@ -1145,7 +1145,13 @@ export default function PackGame({ onClose }) {
   const page = (p) => { const q = Math.max(0, Math.min(N - 1, p)); const f = q === N - 1 ? null : q; if (f === seen.current) return; seen.current = f; tick(BUZZ.zip); changed(); setFocus(f); if (f != null) { setLastFocus(f); setLastHome(true); } };
   const places = strip ? Array.from({ length: N }, (_, p) => rowPlace(p, N, fit.row, wide, rowKind)) : [];
   const rowTop = strip ? Math.min(...places.map((r) => r.y - (CARD_H * r.scale * r.scaleY) / 2)) - 10 : 0; const rowFoot = strip ? Math.max(...places.map((r) => r.y + (CARD_H * r.scale * r.scaleY) / 2)) : 0; // px from the centre; the raised place included
-  const scrub = (e) => { if (e.type === 'pointerdown') { try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the scrub still works over the row */ } } else if (!e.buttons) return; const x = local(e)[0] - wide / 2; page(places.reduce((b, r, p) => (Math.abs(r.x - x) < Math.abs(places[b].x - x) ? p : b), 0)); };
+  // A finger on the row picks the card whose visible part it is on, not the one whose middle is nearest: the cards overlap, the
+  // first on top, so what shows of a card is the strip from the right edge of the card before it to its own right edge (the
+  // first card shows whole). His note, 10 Dec: "the tap area should be the visible area of the card, not the center of the card".
+  // The pointer is not captured: on iPhone the tick comes from a switch laid in this layer (haptics.js), and a captured pointer
+  // takes the tap off it. So a tap ticks on iPhone; a drag along the row ticks per card on Android only (Safari gives a page no
+  // haptic without a tap). His note: "the pagination should have haptics so that the user feels that something is selected".
+  const scrub = (e) => { if (e.type !== 'pointerdown' && !e.buttons && e.pointerType === 'mouse') return; const x = local(e)[0] - wide / 2; const at = places.findIndex((r) => x <= r.x + (CARD_W * r.scale) / 2); page(at < 0 ? places.length - 1 : at); };
   const big = { x: 0, y: fit.from + (CARD_H * fit.size) / 2 - high / 2, scale: fit.size, rotate: 0 }; // the card shown: where the card in play was
   // A switch in place (stepKind 'swap'): the real card in play is hidden in its place and its copy shows in the middle, coming
   // and going like the last page's items. unswap: a full move right after one; the copy goes at once and the real card, in the
@@ -1516,7 +1522,7 @@ export default function PackGame({ onClose }) {
           {/* the strip's end, two see-through layers: over the middle (a swipe or a tap goes to the next or the one before) and over
               the row (a finger down shows the nearest place, and dragging along scrubs through them, like the Photos strip) */}
           {done && strip && <div role="button" tabIndex={0} data-haptic="off" aria-label={picked ? `${picked.name}: swipe or tap for the next` : 'Summary: swipe or tap the left side to go back'} onPointerDown={(e) => { swipe.current = local(e); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* still a tap */ } }} onPointerUp={flick} onPointerCancel={() => { swipe.current = null; }} onKeyDown={(e) => { const at = seen.current ?? N - 1; if (e.key === 'ArrowLeft') page(at - 1); else if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); page(at + 1); } }} style={{ position: 'absolute', left: 0, right: 0, top: under, height: Math.max(0, high / 2 + rowTop - 12 - under), zIndex: 50, touchAction: 'none', outline: 'none' }} />}
-          {done && strip && <div data-haptic="off" aria-hidden="true" onPointerDown={scrub} onPointerMove={scrub} style={{ position: 'absolute', left: 0, right: 0, top: high / 2 + rowTop - 12, height: rowFoot - rowTop + 24, zIndex: 50, touchAction: 'none' }} />}
+          {done && strip && <div data-haptic="" aria-hidden="true" onPointerDown={scrub} onPointerMove={scrub} style={{ position: 'absolute', left: 0, right: 0, top: high / 2 + rowTop - 12, height: rowFoot - rowTop + 24, zIndex: 50, touchAction: 'none' }} />}
         </div>
       )}
 
