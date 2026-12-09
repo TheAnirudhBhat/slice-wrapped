@@ -23,7 +23,7 @@ import AppBar from '../../components/AppBar.jsx';
 import { tick } from '../../utils/haptics.js';
 import { USERS, deal } from './wrap.js';
 import { CARD_SETS, CloseGlyph, ShareAction, WASH, wash } from './PackGame.jsx';
-import { Entry, Foil, Ledger, PAPER } from './PassbookPage.jsx';
+import { Entry, Foil, StreakDays, Summary, PAPER } from './PassbookPage.jsx';
 
 const W = 246; const H = 344; // a page, in the card's own units: the cut-out layouts are written for this size
 const FONT = 'Rubik, sans-serif';
@@ -162,8 +162,15 @@ const BAND = { position: 'absolute', left: 0, top: -30, width: 150, height: H + 
 function Board({ total, t, count, rear, ground, edge, front, back }) {
   const order = useTransform(t, (v) => (rear ? (v < 0.5 ? 1 : 3 * count) : v > 0.998 ? 1 : 3 * count)); // the back board is under every page until it is past upright, then over them all; the front cover is over them all until it lies turned, at the foot of the left-hand pile
   const [air, setAir] = useState(false); useMotionValueEvent(total, 'change', (a) => setAir(mid(a))); // swinging: the only time its edge can be seen
-  const swingF = useTransform(total, (a) => `${SEEN}rotateY(${a.toFixed(2)}deg) translateZ(${rear ? 0 : THICK}px)`);
-  const swingB = useTransform(total, (a) => `${SEEN}rotateY(${a.toFixed(2)}deg) translate3d(${W}px,0,${rear ? -THICK : 0}px) rotateY(180deg)`); // the back is the front's place seen from behind
+  // Lying on either pile a board has nothing 3D in its transform at all: it is a flat picture where it lies, ordered by
+  // z-index like the pages. Only in the air is it a 3D piece, and its outside face comes up off the pages' plane over the
+  // first degrees of the swing (lift), so nothing jumps as it leaves or lands. His phone recording, 9 Dec, iPhone Safari, the
+  // book shut and the phone tilted: "on certain tilts, the cover and the back disappear". Safari orders layers that are
+  // moved in depth by their depth, whatever their z-index, and a face resting 5px off the pages was such a layer. I cannot
+  // run Safari here, so this is the likeliest cause removed, not a fix seen to work.
+  const lift = (a) => Math.min(1, -a / 8, (180 + a) / 8);
+  const swingF = useTransform(total, (a) => (mid(a) ? `${SEEN}rotateY(${a.toFixed(2)}deg) translateZ(${((rear ? 0 : THICK) * lift(a)).toFixed(2)}px)` : 'none'));
+  const swingB = useTransform(total, (a) => (mid(a) ? `${SEEN}rotateY(${a.toFixed(2)}deg) translate3d(${W}px,0,${((rear ? -THICK : 0) * lift(a)).toFixed(2)}px) rotateY(180deg)` : a < -90 ? `translateX(${-W}px)` : 'none')); // the back is the front's place seen from behind: turned, it lies a page's width left of the spine
   const seeF = useTransform(total, (a) => (-a < EDGE_ON ? 1 : 0)); const seeB = useTransform(seeF, (v) => 1 - v);
   const sweep = (u) => W * (1.2 - 1.4 * u) - 75; // the band goes from past the fore-edge to past the spine
   const bandFx = useTransform(t, (v) => sweep(Math.min(1, v * 2))); const bandF = useTransform(t, (v) => Math.sin(Math.PI * Math.min(1, v * 2)) * 0.26); // over the front while the board lifts, gone as it stands edge on
@@ -231,14 +238,24 @@ const crease = (v, side = 1, lean = 0) => { const f = side * TILT * (1 - v) ** 1
 // whole spectrum you could move it. If you pull them down, the page will turn from the top, and basic page dynamics.. should
 // all apply"). The page is held by the corner nearer the finger, corner = [W, 0] or [W, H], and that corner is carried to
 // `to`; a sheet folded so that one point lands on another creases along the line half-way between them and square to it.
-// The corner cannot go further from the spine than the page is wide, or the paper would have to stretch. Returns the crease
-// and how far over that is as a turn, 0 to 1, read where the crease meets the edge the page is held by.
+// The page is joined to the book all down the spine, so a crease may never cross the spine: it did, and the page came away
+// from the book (his notes, 9 Dec: "When I pull down, it tears the page from the left.. It comes off from the spine", then "If
+// I swipe from the bottom right corner and then pull down, the page pulls down, and it is not attached to the spine anymore").
+// Three things keep it joined. The corner stays between the page's own head and foot: a finger cannot carry the bottom
+// corner down past the foot, or the top one up past the head (that turned the crease the wrong way, across the spine).
+// Paper does not stretch, so the corner stays as near the spine as it lies on the flat page. And a slanted crease keeps
+// SPINE off the spine (less as it straightens, none upright, so a page can still be taken right over): a crease that
+// starts at the very corner of the spine is still joined, but looks torn off.
+// Returns the crease and how far over that is as a turn, 0 to 1, read where the crease meets the edge the page is held by.
+const SPINE = 0.3 * W;
 const fingerFold = (corner, to) => {
   let [px, py] = to; const [cx, cy] = corner;
-  px = Math.min(cx, px); const far = Math.hypot(px, py - cy); if (far > W) { px *= W / far; py = cy + (py - cy) * (W / far); } // in reach of the spine, at the corner's own height
+  px = Math.min(cx, px); py = Math.max(0, Math.min(H, py)); // on the page's side of the fore-edge, between its head and foot
+  const far = Math.hypot(px, py - cy); if (far > W) { px *= W / far; py = cy + (py - cy) * (W / far); } // in reach of the spine, at the corner's own height
   const dx = cx - px; const dy = cy - py; if (dx < 0.5) return [null, 0];
   const f = Math.max(-FREE, Math.min(FREE, (Math.atan2(dy, dx) * 180) / Math.PI)); const tan = Math.tan((f * Math.PI) / 180);
-  const mx = (cx + px) / 2; const my = (cy + py) / 2; const b = mx + (my - H) * tan; // the crease goes through the middle of corner and finger
+  const mx = (cx + px) / 2; const my = (cy + py) / 2; let b = mx + (my - H) * tan; // the crease goes through the middle of corner and finger
+  const short = (SPINE * Math.abs(f)) / FREE - (cy ? b : b + H * tan); if (short > 0) b += short; // and no nearer the spine than that, at the edge it is held by
   return [[b, f], Math.max(0, Math.min(1, 1 - (cy ? b : b + H * tan) / W))];
 };
 const NONE = motionValue(null); // no finger on this leaf
@@ -302,7 +319,7 @@ function BackCover({ cover, lean }) {
 
 export default function PassbookGame({ onClose, opts }) {
   const calm = useReducedMotion();
-  const hand = useMemo(() => deal(USERS[opts.user] || USERS.heavy), [opts.user]);
+  const hand = useMemo(() => deal(USERS[opts.user] || USERS.heavy), [opts.user]); const name = (USERS[opts.user] || USERS.heavy).first_name;
   // The leaves: 0 the front cover, 1 to N the entries, and last the back board, with the back cover outside it.
   // at: the leaf on top. end: every leaf over, which is the book shut on its back.
   // summary: the year's ledger is printed inside the back board, and the book stops there before it shuts. It is a choice and
@@ -442,7 +459,7 @@ export default function PassbookGame({ onClose, opts }) {
   // The block turns about its own middle, which is half its depth behind the face you see: the face is moved by that much as
   // it turns (off), so the block stays where it is and its edge does not jump across as one face gives way to the other.
   const spin = useMotionValue(0); const turnOver = useTransform([lean.y, spin], ([a, b]) => a + b); const [flipping, setFlipping] = useState(0);
-  const half = (BOOK_T / 2) * size * 0.94; const offX = useTransform(turnOver, (a) => Math.sin((a * Math.PI) / 180) * half); const offZ = useTransform(turnOver, (a) => (Math.cos((a * Math.PI) / 180) - 1) * half);
+  const half = (BOOK_T / 2) * size * 0.94; const offX = useTransform(turnOver, (a) => Math.sin((a * Math.PI) / 180) * half); // sideways only: moved in depth as well it would be a layer Safari could put behind its neighbours, and half the block's depth further off is not a difference you can see
   const toCover = async () => {
     tick(); setFlipping(-1);
     if (!calm) await animate(spin, 90, { duration: 0.34, ease: [0.4, 0, 1, 1] });
@@ -464,7 +481,7 @@ export default function PassbookGame({ onClose, opts }) {
         {/* the shut book's fore-edge while it turns over, under the book, in the book's own box */}
         {flipping !== 0 && <div style={{ position: 'absolute', left: '50%', top, width: W * size, height: H * size, marginLeft: -(W * size) / 2, pointerEvents: 'none' }}><BookEdge lean={lean} turn={turnOver} side={flipping} size={size} edge={cover.edge} /></div>}
         {/* closed, the book is a touch smaller; it comes up to full size as it opens and settles back as it shuts */}
-        <motion.div initial={false} animate={{ scale: closed ? 0.94 : 1 }} transition={calm ? { duration: 0 } : { type: 'spring', stiffness: 110, damping: 20 }} style={{ position: 'absolute', left: '50%', top, width: W * size, height: H * size, marginLeft: -(W * size) / 2, transformPerspective: EYE, x: offX, z: offZ, rotateX: lean.x, rotateY: turnOver }}>
+        <motion.div initial={false} animate={{ scale: closed ? 0.94 : 1 }} transition={calm ? { duration: 0 } : { type: 'spring', stiffness: 110, damping: 20 }} style={{ position: 'absolute', left: '50%', top, width: W * size, height: H * size, marginLeft: -(W * size) / 2, transformPerspective: EYE, x: offX, rotateX: lean.x, rotateY: turnOver }}>
           {/* the quarter turn, for a sideways page: the spine goes to the top and the open page comes down half its height, so the two pages, one above the other, sit where the upright page did. It starts as the leaf that brings it on is nearly down (a page, or the back board on the way back from the shut book, which takes longer) */}
           <motion.div initial={false} animate={{ rotate: turned ? 90 : 0, scale: turned ? fitK : 1, y: turned ? (W * size * fitK) / 2 : 0 }} transition={calm ? { duration: 0 } : { type: 'spring', stiffness: 120, damping: 20, delay: turned ? (was.current === end ? 0.85 : 0.6) : 0 }} onUpdate={(v) => { if (typeof v.rotate === 'number') quarter.current = v.rotate; }} style={fill}>
           <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transform: `scale(${size})`, transformOrigin: '0 0' }}>
@@ -482,9 +499,11 @@ export default function PassbookGame({ onClose, opts }) {
               {Array.from({ length: last + 1 }, (_, j) => {
                 const board = j === last; const near = j - at <= 1 && at - j <= 2; // drawn: the open leaf, the one under it (shown as soon as a turn starts), the one just turned (the left-hand page) and the one under that (the left-hand page while the last one is turned back, or forward again)
                 return (
+                  // reverse: what is on the leaf's back if not the page's own colour: the back cover, on the back board; and on the leaf before a sideways one, the upper half of that one's spread
                   <Leaf key={j} j={j} count={last + 1} top={j === at} prev={j === at - 1} stiff={j === 0 || board} rear={board} under={j === 1} angle={angles[j]} above={j ? angles[j - 1] : flat} below={angles[j + 1]} pull={pull} side={sides[j]} slant={slants[j]} grip={j === at ? grip : NONE} lean={lean} full={near} lift={Math.abs(j - at) <= 1} film={j === 0}
-                    ground={j === 0 ? cover.board : board ? PAPER : CARD_SETS.cut.ground[hand[j - 1].id]} edge={cover.edge} reverse={board && near ? (tilt) => <BackCover cover={cover} lean={tilt} /> : null}>
-                    {(tilt) => (j === 0 ? coverArt(cover, 0) : board ? summary && <Sideways><Ledger hand={hand} /></Sideways> : wide.has(j) ? <Sideways><Entry card={hand[j - 1]} lean={tilt} wide /></Sideways> : <Entry card={hand[j - 1]} lean={tilt} />)}
+                    ground={j === 0 ? cover.board : board ? PAPER : CARD_SETS.cut.ground[hand[j - 1].id]} edge={cover.edge}
+                    reverse={board ? (near ? (tilt) => <BackCover cover={cover} lean={tilt} /> : null) : wide.has(j + 1) ? (tilt) => <Sideways>{j + 1 === last ? <Summary hand={hand} name={name} /> : <Entry card={hand[j]} lean={tilt} wide />}</Sideways> : null}>
+                    {(tilt) => (j === 0 ? coverArt(cover, 0) : board ? summary && <Sideways><Summary hand={hand} name={name} lower /></Sideways> : wide.has(j) ? <Sideways><StreakDays card={hand[j - 1]} lean={tilt} /></Sideways> : <Entry card={hand[j - 1]} lean={tilt} />)}
                   </Leaf>
                 );
               })}
@@ -518,6 +537,8 @@ if (import.meta.env.DEV) { // the check: the streak's page and the ledger are si
   // the fold: pulled straight across, the crease stands upright half-way to the finger; let go, a turn takes over where the finger's fold was; a board's edge keeps to the rounded corner
   const [[fb, ff], fv] = fingerFold([W, H], [W - 100, H]); const [tb, tf] = fingerFold([W, 0], [W - 60, 60])[0];
   console.assert(Math.abs(fb - (W - 50)) < 1e-6 && ff === 0 && Math.abs(fv - 50 / W) < 1e-6 && tf === -45 && Math.abs(tb - H * Math.tan((tf * Math.PI) / 180) * -1 - (W - 60)) < 1e-6, 'PassbookGame fingerFold', fb, ff, fv, tb, tf);
+  const joined = ([fold]) => !fold || Math.min(fold[0], fold[0] + H * Math.tan((fold[1] * Math.PI) / 180)) >= (SPINE * Math.abs(fold[1])) / FREE - 1e-6; // the crease meets the head and the foot on the page, clear of the spine
+  console.assert([[[W, H], [W - 60, H + 150]], [[W, 0], [W, 2000]], [[W, H], [92, 865]], [[W, 0], [W - 60, -300]], [[W, H], [-W, H]]].every(([c, to]) => joined(fingerFold(c, to))) && fingerFold([W, H], [-W, H])[1] === 1, 'PassbookGame fingerFold leaves the spine');
   console.assert(crease(0)[0] === W && crease(1).join() === '0,0' && Math.abs(crease(0.3, -1)[0] + H * Math.tan((crease(0.3, -1)[1] * Math.PI) / 180) - W * 0.7) < 1e-6, 'PassbookGame crease');
   console.assert(WALLS.slice(1).every(([x, y]) => Math.abs(Math.hypot(x - (W - CORNER), Math.min(y, H - y) - CORNER) - CORNER * Math.cos(Math.PI / 16)) < 1e-6), 'PassbookGame WALLS');
 }

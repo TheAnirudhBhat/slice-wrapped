@@ -17,7 +17,7 @@ const within = (v) => Math.round(Math.max(0, Math.min(100, v)) * 2) / 2; // a sl
 // As on the card (Card in PackGame.jsx): the object floats a little above the page and slides with the lean, and the film is on
 // the object only, each layer masked by the picture, so the flat colour behind the words stays flat (his note on the cards:
 // "The shine seems to be reducing the legibility of text"). Nothing moves by itself: every value is read off the lean.
-// wide: the page read sideways (the hot streak, PassbookGame.jsx turns the book for it), drawn 344 x 246: the entry's own words
+// wide: the hot streak's upper page (the book is turned sideways for it, and its run of days is on the lower page, StreakDays), drawn 344 x 246: the entry's own words
 // and object, and along the foot the run itself, a dot a day from its first date to its last, the two dates at the ends.
 // A page's foil, right across it: the film, thin, and its ribbon of light, each placed by the lean. It is under the words on
 // a page's front, so they stay white on a ground that only changes its colour a little (his note, 8 Dec: "these are really
@@ -60,37 +60,54 @@ export function Entry({ card, lean, wide }) {
         <p style={small}>{card.stat}</p>
       </div>
       <span style={{ ...small, position: 'absolute', ...(look.name === 'tl' ? { left: 25.2, top: 22 } : look.name === 'br' ? { right: 23.25, bottom: 15.8 } : { left: 23.25, bottom: 15.8 }) }}>{card.name}</span>
-      {wide && <Run days={parseInt(card.stat, 10)} span={card.more.split(' to ')} small={small} />}
     </div>
   );
 }
 
-// The run along a sideways streak's foot: a dot a day, and its first and last dates under the two ends.
-const Run = ({ days, span, small }) => (
-  <>
-    <div style={{ position: 'absolute', left: 25.2, right: 23.25, bottom: 42, height: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      {days <= 50 ? Array.from({ length: days }, (_, k) => <i key={k} style={{ width: 4, height: 4, borderRadius: 2, background: WHITE, opacity: 0.9 }} />) : <i style={{ flex: 1, height: 2, borderRadius: 1, background: WHITE, opacity: 0.9 }} />} {/* past 50 days the dots would touch: one line */}
-    </div>
-    <div style={{ position: 'absolute', left: 25.2, right: 23.25, bottom: 18, display: 'flex', justifyContent: 'space-between' }}><span style={small}>{span[0]}</span><span style={small}>{span[1]}</span></div>
-  </>
-);
+// The two-page spreads. With the book turned sideways its two open pages lie one above the other, 344 x 246 each, the spine
+// between them, and one thing is laid across both: the upper half on the left-hand page (the back of the leaf before), the
+// lower half on the right-hand one. His notes, 9 Dec: "For the summary page the book can be made horizontal so we can use
+// both sides for that", and of the hot streak, "it's only taking one page, even in the vertical. It can actually be on both
+// pages". Nothing is put across the spine itself, where the fold would cut it.
 
-// The last page, the inside of the back board, read sideways (344 x 246): the book's own ledger, every entry on a ruled line,
-// its stat in full (upright, a line had 198px and the longer stats were cut off). The lines share the room under the heading, 21 apart at most.
-export function Ledger({ hand }) {
-  const row = Math.min(21, 178 / hand.length);
+// The hot streak's lower page (its upper page is the entry itself, Entry wide): the run as a calendar, a dot a day, seven to
+// a row like weeks, with the day it began over the first dot and the day it ended under the last.
+export function StreakDays({ card, lean }) {
+  const days = parseInt(card.stat, 10); const [from, to] = card.more.split(' to ');
+  const cols = Math.max(7, Math.ceil(days / 6)); const pitch = Math.min(30, 220 / cols); const dot = pitch * 0.66; const rows = Math.ceil(days / cols); // six rows at most: a longer run gets more, smaller dots to a row
+  const wide = (cols - 1) * pitch + dot; const high = (rows - 1) * pitch + dot; const left = (344 - wide) / 2; const top = (246 - high) / 2;
+  const small = { position: 'absolute', margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', color: WHITE };
   return (
-    <div style={{ ...fill, background: PAPER, color: INK, fontFamily: FONT, padding: '20px 23px 0 25px' }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 4, marginBottom: 8, whiteSpace: 'nowrap' }}> {/* the heading and the count on one line */}
-        <p style={{ margin: 0, fontWeight: 500, fontSize: 17.45, lineHeight: '23.27px', letterSpacing: '0.35px' }}>That&apos;s a wrap on 2026</p>
-        <p style={{ margin: 0, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', opacity: 0.6 }}>{hand.length} entries, all yours</p>
-      </div>
-      {hand.map((c) => (
-        <div key={c.id} style={{ display: 'flex', alignItems: 'baseline', gap: 8, height: row, borderTop: '1px solid rgba(26,11,51,0.14)' }}>
-          <span style={{ flex: 'none', fontWeight: 500, fontSize: 11, lineHeight: `${row}px`, letterSpacing: '0.22px' }}>{c.name}</span>
-          <span style={{ flex: 1, minWidth: 0, textAlign: 'right', fontSize: 10.5, lineHeight: `${row}px`, opacity: 0.62, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.stat}</span>
-        </div>
-      ))}
+    <div style={{ ...fill, background: CARD_SETS.cut.ground[card.id] }}>
+      <Foil lean={lean} />
+      <span style={{ ...small, left, top: top - 24 }}>{from}</span>
+      {Array.from({ length: days }, (_, k) => <i key={k} style={{ position: 'absolute', left: left + (k % cols) * pitch, top: top + Math.floor(k / cols) * pitch, width: dot, height: dot, borderRadius: dot / 2, background: WHITE, opacity: 0.92 }} />)}
+      <span style={{ ...small, right: 344 - left - wide, top: top + high + 8 }}>{to}</span>
+    </div>
+  );
+}
+
+// The summary: every entry's object as a sticker (public/recap/stickers, a white die-cut edge and a soft shadow on each),
+// stuck round the reader's own picture, with one line under it. His note, 9 Dec: "summary page can have all the stickers
+// together with the user's profile pic in the center maybe with a caption \"Anirudh's year in slice\" or \"Anirudh's 2026\"".
+// No tally: the ledger of every entry that was here is gone. Each sticker: where its middle is on its own page (x, y), its
+// long side, how it is turned, and whether it is wider than tall. The picture and the line are on the lower page, just
+// under the spine, so the stickers of both pages are round them.
+const STUCK = {
+  upper: { busy: [62, 66, 86, -8], milestone: [172, 56, 80, 5], regular: [282, 70, 84, 9], bestie: [70, 176, 96, 6, 1], quick: [172, 156, 84, -5], streak: [270, 182, 100, -9, 1] },
+  lower: { interest: [52, 62, 76, -10], catch: [292, 58, 84, 8], lucky: [48, 178, 80, 7], slab: [128, 196, 72, -6], glowup: [214, 194, 78, 10, 1], vibe: [300, 174, 80, -7] },
+};
+export function Summary({ hand, name, lower }) {
+  const at = STUCK[lower ? 'lower' : 'upper'];
+  return (
+    <div style={{ ...fill, background: PAPER, color: INK, fontFamily: FONT }}>
+      {hand.filter((c) => at[c.id]).map((c) => { const [x, y, long, turn, across] = at[c.id]; return <img key={c.id} src={`/recap/stickers/${c.id}.webp`} alt="" draggable={false} style={{ position: 'absolute', left: x, top: y, [across ? 'width' : 'height']: long, maxWidth: 'none', transform: `translate(-50%, -50%) rotate(${turn}deg)` }} />; })}
+      {lower && (
+        <>
+          <img src="/assets/avatar_only.webp" alt="" draggable={false} style={{ position: 'absolute', left: 130, top: 26, width: 84, height: 84, borderRadius: 42, objectFit: 'cover', border: `3px solid ${WHITE}`, boxSizing: 'border-box', boxShadow: '0 2px 6px rgba(26,11,51,0.18)' }} />
+          <p style={{ position: 'absolute', left: 60, right: 60, top: 118, margin: 0, textAlign: 'center', fontWeight: 500, fontSize: 17.45, lineHeight: '23.27px', letterSpacing: '0.35px' }}>{name}&rsquo;s 2026</p>
+        </>
+      )}
     </div>
   );
 }
