@@ -28,10 +28,11 @@ export const TUCK_NOTCH = [0, TUCK_DY - EYE - H / 2 + EYE * NEAR + 7]; // where 
 export const TUCK_TOP = TUCK_DY - H / 2; // the box's top edge, px from the middle of the screen
 const OPEN = 112; // degrees the flap swings to: past upright, leaning back
 // The outside is the slice wrapped 2026 theme (his note, 10 Dec: "Can we make a Tuck box with the slice wrapped 2026 theming"):
-// its front carries the same art as the cards' backs (ART, his own frame), as a deck's box matches its cards, and every other
-// outside board is that art's violet, plain. (Before: the Passbook cover's Valentino board all round, with a wordmark and
-// "Wrapped / Year in slice 2026" set on the front.) ponytail: no new picture was generated; make one if the box should differ from the backs.
-const OUT = '#5211D6'; const ART = '/recap/cards/back-wrapped.jpg'; const IN = '/recap/box/inside.webp';
+// its front carries art made for it in Figma (ART, public/recap/box/front-wrapped.webp, 960 x 1280), after the foil pack he liked
+// (public/recap/cards/pack-wrapped-2026.jpg: "That visual was good. Maybe you can use that in the tuck box"), and every other
+// outside board is that art's violet, plain. (For an hour the front reused the cards' back: "You should generate the assets for the tuck box and not reuse.") (Before: the Passbook cover's Valentino board all round, with a wordmark and
+// "Wrapped / Year in slice 2026" set on the front.)
+const OUT = '#4A12C4'; const ART = '/recap/box/front-wrapped.webp'; const IN = '/recap/box/inside.webp';
 const FONT = 'Rubik, sans-serif';
 const fill = { position: 'absolute', inset: 0 };
 const board = (src, y = 0) => (src === OUT ? { backgroundColor: OUT } : { backgroundImage: `url(${src})`, backgroundSize: `${W}px ${(W * 4) / 3}px`, backgroundPosition: `50% ${y}px` }); // one grain size on every board, whatever its shape

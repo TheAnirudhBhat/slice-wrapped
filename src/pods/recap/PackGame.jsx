@@ -1596,7 +1596,7 @@ export function packAssets(opts, hand) {
   return [
     ...hand.map((card) => faceOf(set, card)),
     ...hand.flatMap((card) => card.logos.map((brand) => brand.logo)),
-    ...(pack.tuck ? ['/recap/covers/valentino.webp', '/recap/box/inside.webp'] : [pack.src]),
+    ...(pack.tuck ? ['/recap/box/front-wrapped.webp', '/recap/box/inside.webp'] : [pack.src]),
     opts.cardBack === 'simple' ? null : BACKS[opts.cardBack] || BACK_ART,
     '/assets/gen_hand.svg',
     '/recap/summary-characters.svg', // the last card's picture: it was fetched only when that card first showed
