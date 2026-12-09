@@ -211,7 +211,7 @@ export default function ProfileL1({ onClose }) {
               width: '100%',
             }}
           >
-            <Avatar size={128} photo="/assets/avatar_only.png" tone="subtle" ariaLabel="profile photo" />
+            <Avatar size={128} photo="/assets/avatar_only.webp" tone="subtle" ariaLabel="profile photo" />
             <div
               style={{
                 display: 'flex',

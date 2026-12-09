@@ -40,7 +40,7 @@ import {
 function PhotoAvatar() {
   return (
     <img
-      src="/assets/avatar_only.png"
+      src="/assets/avatar_only.webp"
       alt=""
       style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
       aria-label="profile photo"
@@ -82,8 +82,8 @@ const COLORS = {
 //   avatar: { kind:'photo', src } | { kind:'icon', glyph:'trendup'|'recurring' }
 //           | { kind:'mono', letter, fg? }   (fg overrides the grey letter, e.g. brand-red)
 const TXNS = [
-  { id: 't1',  name: 'Aman Saxena',         date: 'Today',      amount: 250,   type: 'sent',      avatar: { kind: 'photo', src: '/assets/avatar_only.png' } },
-  { id: 't2',  name: 'Deepika Jain',        date: '24 Jan ‘26', amount: 1200,  type: 'received',  avatar: { kind: 'photo', src: '/assets/contact_deepika.png' } },
+  { id: 't1',  name: 'Aman Saxena',         date: 'Today',      amount: 250,   type: 'sent',      avatar: { kind: 'photo', src: '/assets/avatar_only.webp' } },
+  { id: 't2',  name: 'Deepika Jain',        date: '24 Jan ‘26', amount: 1200,  type: 'received',  avatar: { kind: 'photo', src: '/assets/contact_deepika.webp' } },
   { id: 't3',  name: 'Dec savings interest',date: '21 Jan ‘26', amount: 0.05,  type: 'received',  avatar: { kind: 'icon',  glyph: 'trendup' } },
   { id: 't4',  name: 'Sunny Shop',          date: '23 Jan ‘26', amount: 18,    type: 'sent',      avatar: { kind: 'mono',  letter: 'S' } },
   { id: 't5',  name: 'Jan fires',           date: '20 Jan ‘26', amount: 129,   type: 'received',  avatar: { kind: 'icon',  glyph: 'recurring' } },

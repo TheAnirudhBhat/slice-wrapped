@@ -447,7 +447,7 @@ export default function BankingL0({ onScrollChange }) {
           ]}
           avatar={
             <img
-              src="/assets/avatar_only.png"
+              src="/assets/avatar_only.webp"
               alt=""
               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
               aria-label="profile photo"

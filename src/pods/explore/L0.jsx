@@ -324,7 +324,7 @@ export default function ExploreL0({ onScrollChange, extraCards = [] }) {
           title="Explore"
           avatar={
             <img
-              src="/assets/avatar_only.png"
+              src="/assets/avatar_only.webp"
               alt="profile"
               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
             />
@@ -368,7 +368,7 @@ export default function ExploreL0({ onScrollChange, extraCards = [] }) {
               title="₹12,487"
               icon={
                 <img
-                  src="/assets/may_spends.png"
+                  src="/assets/may_spends.webp"
                   width={54}
                   height={54}
                   alt=""
@@ -385,7 +385,7 @@ export default function ExploreL0({ onScrollChange, extraCards = [] }) {
               title="Earn ₹150"
               icon={
                 <img
-                  src="/assets/invite_magnet.png"
+                  src="/assets/invite_magnet.webp"
                   width={54}
                   height={54}
                   alt=""

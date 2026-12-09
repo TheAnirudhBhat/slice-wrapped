@@ -27,7 +27,7 @@ import { loadSettings } from '../recap/data.js';
 
 import { BRAND_BG, WHITE, WHITE_05, WHITE_10, WHITE_20, WHITE_70 } from '../../tokens.js';
 
-const USER_AVATAR_URL = '/assets/avatar_only.png';
+const USER_AVATAR_URL = '/assets/avatar_only.webp';
 const UPI_ID = 'rajan@sliceaxis';
 
 const KEYPAD = [

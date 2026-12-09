@@ -22,8 +22,8 @@ import { AnimatePresence, animate, motion, motionValue, useMotionValue, useMotio
 import AppBar from '../../components/AppBar.jsx';
 import { tick } from '../../utils/haptics.js';
 import { USERS, deal } from './wrap.js';
-import { CARD_SETS, CloseGlyph, IRIS, IRIS_LIGHT, WASH, wash } from './PackGame.jsx';
-import { Entry, Ledger, PAPER } from './PassbookPage.jsx';
+import { CARD_SETS, CloseGlyph, ShareAction, WASH, wash } from './PackGame.jsx';
+import { Entry, Foil, Ledger, PAPER } from './PassbookPage.jsx';
 
 const W = 246; const H = 344; // a page, in the card's own units: the cut-out layouts are written for this size
 const FONT = 'Rubik, sans-serif';
@@ -37,134 +37,243 @@ const flatCover = (name, ink, board, edge) => ({ front: `/recap/covers/${name}-f
 const COVERS = {
   pearl: flatCover('pearl', '#2A1466', '#F3F0FA', '#CFCADF'), leather: flatCover('leather', '#FFFFFF', '#3A2459', '#24153B'), band: flatCover('band', '#FFFFFF', '#D30AD7', '#8E0791'),
   guilloche: flatCover('guilloche', '#FFFFFF', '#1A1330', '#0F0A1F'), silver: flatCover('silver', '#2A1466', '#D5D7E2', '#AEB1C0'),
-  swirl: { front: '/recap/cards/passbook.jpg', back: '/recap/cards/passbook.jpg', crop: [{ width: 357.8, left: -57, top: -90 }, { width: 1100, left: -679, top: -103, transform: 'scaleX(-1)' }], ink: '#FFFFFF', board: '#1B0B4B', edge: 'linear-gradient(180deg, #3A1F9A, #1B0B4B)' },
+  // valentino: his pick from the passbook session's board (9 Dec: "the valentino one"): one solid slice colour, its lettering set in
+  // code, white, debossed, over a text-free board (public/recap/covers/valentino.webp, from that session): the slice wordmark top
+  // left, "Passbook" and "Year in slice 2026" at the foot. The back is the same board mirrored, so its spine is on the right.
+  valentino: { front: '/recap/covers/valentino.webp', back: '/recap/covers/valentino.webp', words: true, mirror: true, ink: '#FFFFFF', board: '#D30AD7', edge: '#8E0791' },
+  swirl: { front: '/recap/cards/passbook.jpg', back: '/recap/cards/passbook.jpg', crop: [{ width: 357.8, left: -57, top: -90 }, { width: 1100, left: -679, top: -103, transform: 'scaleX(-1)' }], ink: '#FFFFFF', board: '#1B0B4B', edge: '#2A1573' },
 };
-const coverArt = (cover, side) => <img src={side ? cover.back : cover.front} alt="" draggable={false} style={cover.crop ? { position: 'absolute', maxWidth: 'none', ...cover.crop[side] } : { ...fill, width: '100%', height: '100%', objectFit: 'cover' }} />;
+const DEBOSS = 'drop-shadow(0 0.6px 0 rgba(255,255,255,0.18)) drop-shadow(0 -0.5px 0 rgba(0,0,0,0.35))'; // foil pressed into the board: a lit lower lip, a dark upper one
+const coverArt = (cover, side) => (
+  <>
+    <img src={side ? cover.back : cover.front} alt="" decoding="sync" draggable={false} style={cover.crop ? { position: 'absolute', maxWidth: 'none', ...cover.crop[side] } : { ...fill, width: '100%', height: '100%', objectFit: 'cover', transform: side && cover.mirror ? 'scaleX(-1)' : undefined }} />
+    {cover.words && !side && (
+      <div style={{ ...fill, color: '#FFFFFF', filter: DEBOSS }}>
+        <img src="/assets/splash_logo.svg" alt="slice" draggable={false} style={{ position: 'absolute', left: 26, top: 28, width: 58, height: 23.2 }} />
+        <p style={{ position: 'absolute', left: 26, bottom: 52, margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 32, lineHeight: '40px' }}>Passbook</p>
+        <p style={{ position: 'absolute', left: 26, bottom: 32, margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', opacity: 0.9 }}>Year in slice 2026</p>
+      </div>
+    )}
+  </>
+);
 const GREY = 'rgba(20,20,28,0.14)'; // the grey behind the book: a veil over the app's background, so it is a light grey in the light theme and next to nothing in the dark one, where a pale cover stands out anyway
-const LAG = 0.55; // with no summary the last page and the back board go over on one tap: the board starts this long after the page, once the page is nearly down
+const UNTURN = 0.38; // leaving a sideways page, a leaf waits this long for the book to come back upright
+const LAG = 0.22; // with no summary the last page and the back board go over on one tap, the board this long after the page; opening again, the page this long after the board
 const TURN = { duration: 0.85, ease: [0.4, 0, 0.2, 1] }; const BOARD = { duration: 1.05, ease: [0.4, 0, 0.15, 1] }; // a page; a cover, which is heavier
 const RIGHT = '4px 14px 14px 4px'; const LEFT = '14px 4px 4px 14px'; // a page's corners, right of the spine and left of it
 const fill = { position: 'absolute', inset: 0 };
 const within = (v) => Math.max(0, Math.min(100, v));
 
-// The cards' film on the front cover: the colour film, its ribbon of light and a soft glare, each placed by how the book leans.
-function Film({ lean }) {
-  const at = useTransform([lean.y, lean.x], ([a, b]) => `${within(50 + a * 4)}% ${within(50 + b * 5)}%`);
-  const back = useTransform([lean.y, lean.x], ([a, b]) => `${within(50 - a * 4)}% ${within(50 - b * 5)}%`);
-  const up = useTransform([lean.y, lean.x], ([a, b]) => Math.min(0.6, 0.3 + (Math.abs(a) + Math.abs(b)) * 0.03));
-  const glare = useTransform([lean.y, lean.x], ([a, b]) => `radial-gradient(75% 55% at ${50 - a * 5}% ${40 - b * 5}%, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0.08) 40%, rgba(255,255,255,0) 72%)`);
-  return (
+// The covers' shine: one soft band of light that slides across the board as the book leans, and nothing else. A cover is a
+// board, not the pages' foil (his note, 9 Dec: "We want a very subtle shine on the cover and the back because they will not
+// have the same texture as the pages"; before that the front cover wore the cards' colour film and the back had no shine).
+// It is only moved, never painted again. back: the back board, whose spine is on its right, so the band leans the other way.
+const SHINE = 'linear-gradient(90deg, rgba(42,20,102,0), rgba(42,20,102,0.02) 22%, rgba(255,255,255,0.16) 50%, rgba(42,20,102,0.02) 78%, rgba(42,20,102,0))'; const SHINE_W = 300; // light with a breath of shade either side of it (on a pale cover white alone cannot be seen), wider than the cover itself. His note, 9 Dec, on a band half as wide and twice as strong: "it is still loud. It has to be very faint, and it has to be wider"
+function Shine({ lean, back }) {
+  const x = useTransform([lean.y, lean.x], ([a, b]) => W * (back ? 0.4 : 0.6) - SHINE_W / 2 + a * 11 + b * 3);
+  return <motion.div style={{ ...BAND, width: SHINE_W, skewX: back ? 10 : -10, x, background: SHINE }} />;
+}
+
+// One leaf of the book: a front (what you read, on the right) and a back (what it shows once turned, on the left).
+// angle: how far it has gone over, 0 flat on the right to -180 flat on the left. above, below: the same for the leaves
+// either side of it. pull: the finger's drag, which only the leaf on top takes. full: it is by the open leaf, so it can be
+// seen. lift: it may be the next to move, so it is given layers of its own beforehand.
+// A turned leaf stays where it lands, so the turned pages pile up on the left, the last one turned on top.
+// A page's back is the page's own colour and foil with nothing printed on it, so every spread of the book is a different
+// colour (his note, 9 Dec: "if the card is a certain color, its backside should also be the same color. No text or any
+// object, but just the same vibes"; before that the backs were white). The inside of the front cover is still white and
+// pearly, like an endpaper; a board can carry its own back (reverse).
+// stiff: a board, one of the two covers, which swings over in one piece (Board). Otherwise it is paper and folds over (Paper).
+// What is over what: on the right-hand pile the first leaf is on top, on the left-hand pile the last one turned. A page in
+// mid-turn is in both at once: the part of it still lying flat is in the right-hand pile's order, and the part that has
+// folded over is above every page still lying, in the left-hand pile's order. So a page is two things to stack, not one
+// (Paper). With one place per page, of two pages in the air the later one's flat part covered the fold of the one ahead of
+// it near the spine (his note, 9 Dec: "When I rapidly go through multiple pages.. that feels glitchy too").
+// A leaf that is neither by the open one nor next to a moving one is under other leaves on its pile, so nothing is drawn
+// for it at all: four leaves are in the page at rest, whatever the length of the book (a weak phone has little room for
+// layers). The leaf under a moving one is always drawn: while the right-hand page turns, the left-hand page is two leaves
+// from the open one, and left out it went blank until the turning page landed on it (his note, 9 Dec: "When I am turning
+// the right page, the left page loses the color and turns white again").
+const PEARL = 'linear-gradient(125deg, rgba(217,79,196,0.26), rgba(138,92,240,0.2) 22%, rgba(74,134,240,0.2) 42%, rgba(53,194,207,0.2) 60%, rgba(216,194,74,0.18) 78%, rgba(232,136,79,0.26))';
+const mid = (a) => a < -0.5 && a > -179.5; // in mid-turn
+const STILL = { x: motionValue(0), y: motionValue(0) }; // a lean that never changes
+function Leaf({ j, count, top, prev, stiff, rear, under, angle, above, below, pull, side, slant, grip, lean, ground, edge, full, lift, film, reverse, children }) {
+  const total = useTransform([angle, pull], ([a, p]) => Math.max(-180, top ? a + p : a));
+  const t = useTransform(total, (a) => Math.min(1, Math.abs(a) / 180));
+  const shade = useTransform(above, [0, -12, -90, -180], [0, 0.4, 0.18, 0]); // the board's shadow on the page under it, deepest at the spine as it starts to lift
+  const pearlAt = useTransform([t, (prev || top ? lean : STILL).y], ([v, l]) => `${within(50 + (1 - v) * 46 + l * 4)}% 50%`); // the back's film moves a little as the page comes over, and with the book's lean once it lies flat
+  const [busy, setBusy] = useState(false); // in mid-turn, or a leaf next to it is: it stays drawn until they have landed, however fast the taps come
+  const moving = () => setBusy(mid(total.get()) || mid(above.get()) || mid(below.get()));
+  useMotionValueEvent(total, 'change', moving); useMotionValueEvent(above, 'change', moving); useMotionValueEvent(below, 'change', moving);
+  if (!full && !busy) return null;
+  // Which faces follow the book's lean: the two you can see, and any in mid-turn. The rest are given a lean that never
+  // changes, so tilting the phone does not paint a film again on a face that is covered or turned away. A face changes over
+  // while it is out of sight: a front as its page becomes the open one, under the page turning off it; a back as its page
+  // starts to lift. Measured on the committed book, CPU slowed 6x, a phone's tilt jittering: 16 film layers painted again on
+  // every frame with one page open, most of them on faces nobody could see.
+  const seenF = top || busy ? lean : STILL; const seenB = prev || busy ? lean : STILL;
+  const front = (
     <>
-      <motion.div style={{ ...IRIS, opacity: up, backgroundPosition: at }} />
-      <motion.div style={{ ...IRIS_LIGHT, backgroundPosition: back }} />
-      <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glare }} />
+      {children(seenF)}
+      {film && <Shine lean={seenF} />}
+      {under && <motion.div style={{ ...fill, opacity: shade, background: 'linear-gradient(90deg, #000 0%, rgba(0,0,0,0.5) 30%, rgba(0,0,0,0) 80%)' }} />}
+      <div style={{ ...fill, background: 'linear-gradient(90deg, rgba(0,0,0,0.22) 0, rgba(0,0,0,0.06) 4%, rgba(0,0,0,0) 10%)' }} /> {/* the gutter: the page dips into the spine */}
     </>
+  );
+  const back = reverse?.(seenB) || (
+    <>
+      {stiff ? <motion.div style={{ ...fill, background: PEARL, backgroundSize: '260% 100%', backgroundPosition: pearlAt }} /> : <Foil lean={seenB} quiet />}
+      <div style={{ ...fill, background: 'linear-gradient(270deg, rgba(26,11,51,0.16) 0, rgba(26,11,51,0.04) 5%, rgba(26,11,51,0) 12%)' }} /> {/* its gutter is on its right */}
+      {stiff && <div style={{ ...fill, borderRadius: LEFT, boxShadow: 'inset 0 0 0 0.5px rgba(26,11,51,0.14)' }} />} {/* a hairline, so the white inside of a cover has an edge on a white screen */}
+    </>
+  );
+  const Kind = stiff ? Board : Paper;
+  return <Kind total={total} t={t} j={j} count={count} lift={lift || busy} rear={rear} side={side} slant={slant} grip={grip} ground={ground} edge={edge} front={front} back={back} />;
+}
+
+// A cover is a board: it swings over on the spine in one piece. It is drawn as flat pieces, each one swung by itself and
+// carrying its own perspective (SEEN: the eye in front of the middle of the page): the face that can be seen (the other is
+// hidden), and while the board is in the air its cut fore-edge. The fore-edge is a straight wall between the two rounded corners and four
+// short walls round each corner, so the edge follows the corners (his note, 9 Dec, on one straight strip that stood clear
+// of them: "the corners of the book cover and back has some artifacting"). The head and the foot have no wall: from in front
+// of the book they face away. Flat on, no edge can be seen at all, so the outside face has a board's bevel instead: a lit
+// line along its head and spine side, a line of the edge's colour along its fore-edge and foot.
+// The pieces share no 3D scene with each other or with the pages: no preserve-3d, no backface-visibility and no perspective
+// on a parent anywhere in the book. The book was five such scenes one inside the other, which is the dearest thing for a
+// weak phone to put together, and a browser that paints a page without its compositor (a snapshot, say) flattens them and
+// shows the wrong face. A piece with its whole transform on itself is drawn the same either way.
+// The light: one band crosses the face you can see while the board is in the air. It is moved and faded, never painted again.
+// The outside face is THICK off the pages' plane: over them on the front cover, under them on the back board.
+const THICK = 5; // a cover is a board this thick
+const BOOK_T = 16; // the shut book, both boards and the pages between them: how deep its fore-edge is when it turns over (BookEdge)
+const EYE = 1400; const EDGE_ON = (Math.atan2(EYE, W / 2) * 180) / Math.PI; // how far the eye is from the page; and how far over a board is when it is edge on to that eye, about 85 degrees
+const SEEN = `translate(${W / 2}px,${H / 2}px) perspective(${EYE}px) translate(${-W / 2}px,${-H / 2}px) `; // the start of every piece's transform: seen from in front of the page's middle
+const CORNER = 14; // a page's rounded corners (RIGHT, LEFT)
+const WALLS = [[W, H / 2, H - 2 * CORNER, 0], ...[-1, 1].flatMap((s) => [0, 1, 2, 3].map((k) => { // each wall: the middle of it (x, y), its length, and how far it is turned from the fore-edge, degrees
+  const f = ((k + 0.5) * Math.PI) / 8; const r = CORNER * Math.cos(Math.PI / 16); // a quarter circle in four chords
+  return [W - CORNER + r * Math.cos(f), (s < 0 ? CORNER : H - CORNER) + s * r * Math.sin(f), 2 * CORNER * Math.sin(Math.PI / 16) + 0.6, (s * f * 180) / Math.PI];
+}))];
+function Wall({ total, at: [x, y, long, turn], z, edge }) {
+  const transform = useTransform(total, (a) => `${SEEN}rotateY(${a.toFixed(2)}deg) translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,${z}px) rotateZ(${turn.toFixed(2)}deg) rotateY(90deg) translate(-50%,-50%)`);
+  const dim = (0.3 * (1 - Math.cos((turn * Math.PI) / 180))).toFixed(3); // round the corner it turns out of the light
+  return <motion.div style={{ position: 'absolute', left: 0, top: 0, width: THICK, height: long, transformOrigin: '0 0', transform, background: `linear-gradient(rgba(10,4,40,${dim}), rgba(10,4,40,${dim})), ${edge}` }} />;
+}
+const BAND = { position: 'absolute', left: 0, top: -30, width: 150, height: H + 60, skewX: -10, background: 'linear-gradient(90deg, rgba(255,255,255,0), #fff 50%, rgba(255,255,255,0))', willChange: 'transform, opacity' };
+function Board({ total, t, count, rear, ground, edge, front, back }) {
+  const order = useTransform(t, (v) => (rear ? (v < 0.5 ? 1 : 3 * count) : v > 0.998 ? 1 : 3 * count)); // the back board is under every page until it is past upright, then over them all; the front cover is over them all until it lies turned, at the foot of the left-hand pile
+  const [air, setAir] = useState(false); useMotionValueEvent(total, 'change', (a) => setAir(mid(a))); // swinging: the only time its edge can be seen
+  const swingF = useTransform(total, (a) => `${SEEN}rotateY(${a.toFixed(2)}deg) translateZ(${rear ? 0 : THICK}px)`);
+  const swingB = useTransform(total, (a) => `${SEEN}rotateY(${a.toFixed(2)}deg) translate3d(${W}px,0,${rear ? -THICK : 0}px) rotateY(180deg)`); // the back is the front's place seen from behind
+  const seeF = useTransform(total, (a) => (-a < EDGE_ON ? 1 : 0)); const seeB = useTransform(seeF, (v) => 1 - v);
+  const sweep = (u) => W * (1.2 - 1.4 * u) - 75; // the band goes from past the fore-edge to past the spine
+  const bandFx = useTransform(t, (v) => sweep(Math.min(1, v * 2))); const bandF = useTransform(t, (v) => Math.sin(Math.PI * Math.min(1, v * 2)) * 0.26); // over the front while the board lifts, gone as it stands edge on
+  const bandBx = useTransform(t, (v) => sweep(Math.max(0, v * 2 - 1))); const bandB = useTransform(t, (v) => Math.sin(Math.PI * Math.max(0, v * 2 - 1)) * 0.22); // over the back as it comes down
+  const face = { position: 'absolute', left: 0, top: 0, width: W, height: H, overflow: 'hidden', transformOrigin: '0 0', willChange: 'transform, opacity' };
+  const bevel = (round, sx) => <div style={{ ...fill, borderRadius: round, boxShadow: `inset ${sx}px 1px 0 rgba(255,255,255,0.3), inset ${-sx}px -1.5px 0 ${edge}` }} />;
+  return (
+    <motion.div style={{ ...fill, zIndex: order, pointerEvents: 'none' }}>
+      {air && WALLS.map((w, k) => <Wall key={k} total={total} at={w} z={(rear ? -THICK : THICK) / 2} edge={edge} />)}
+      <motion.div style={{ ...face, borderRadius: RIGHT, background: ground, transform: swingF, opacity: seeF }}>{front}{rear ? null : bevel(RIGHT, 1)}<motion.div style={{ ...BAND, x: bandFx, opacity: bandF }} /></motion.div>
+      <motion.div style={{ ...face, borderRadius: LEFT, background: '#FCFBFE', transform: swingB, opacity: seeB }}>{back}{rear ? bevel(LEFT, -1) : null}<motion.div style={{ ...BAND, x: bandBx, opacity: bandB }} /></motion.div>
+    </motion.div>
   );
 }
 
-// A band of light across a board, at x% of its width and of strength k.
-const band = (x, k) => `linear-gradient(100deg, rgba(255,255,255,0) ${x - 24}%, rgba(255,255,255,${k.toFixed(3)}) ${x}%, rgba(255,255,255,0) ${x + 24}%)`;
+// The shut book's fore-edge, there while the whole book is turned over to its cover (toCover): the block of pages with a
+// board's edge either side of it, BOOK_T deep. It is made as a board's edge is (WALLS): a straight wall and four short ones
+// round each rounded corner, each a flat piece with its whole transform on itself, the same turn as the book's and about the
+// same middle. Two straight strips stood behind the book's long edges before, in a 3D scene of the book's own, and stood
+// clear of the rounded corners (his note, 9 Dec: "Flipping the book at the end is not the cleanest experience.. There are
+// still those corner issues"). Only the fore-edge is drawn: the spine faces away the whole way round.
+// side: which long edge is the fore-edge, -1 the left (back cover up), 1 the right (front cover up).
+function BookEdge({ lean, turn, side, size, edge }) {
+  const pose = useTransform([lean.x, turn], ([x, y]) => `perspective(${EYE}px) scale(0.94) rotateX(${x.toFixed(2)}deg) rotateY(${y.toFixed(2)}deg)`);
+  const deep = BOOK_T * size; const lip = 3 * size; // a board's edge at each face of the block
+  return WALLS.map(([x, y, long, turnBy], k) => {
+    const dim = (0.3 * (1 - Math.cos((turnBy * Math.PI) / 180))).toFixed(3);
+    return <EdgePiece key={k} pose={pose} at={`translate3d(${(side * (x - W / 2) * size).toFixed(2)}px,${((y - H / 2) * size).toFixed(2)}px,0) rotateZ(${(side * turnBy).toFixed(2)}deg) rotateY(90deg)`}
+      style={{ width: deep, height: long * size, marginLeft: -deep / 2, marginTop: (-long * size) / 2, background: `linear-gradient(rgba(10,4,40,${dim}), rgba(10,4,40,${dim})), linear-gradient(90deg, ${edge} 0 ${lip}px, transparent ${lip}px calc(100% - ${lip}px), ${edge} calc(100% - ${lip}px)), repeating-linear-gradient(90deg, ${PAPER} 0 1.4px, rgba(26,11,51,0.16) 1.4px 1.9px)` }} />;
+  });
+}
+function EdgePiece({ pose, at, style }) {
+  const transform = useTransform(pose, (p) => `${p} ${at}`);
+  return <motion.div style={{ position: 'absolute', left: '50%', top: '50%', ...style, transform }} />;
+}
 
-// One leaf of the book: a front (what you read, on the right) and a back (what it shows once turned, on the left).
-// angle: how far it has gone over, 0 flat on the right to -180 flat on the left. above: the same for the leaf over it.
-// pull: the finger's drag, which only the leaf on top takes. full: draw what is on it (the leaves near the open one).
-// A turned leaf stays where it lands, so the turned pages pile up on the left, the last one turned on top.
-// Every page's back is white with a pearly film that answers the book's lean (his note, 8 Dec: "All the left pages in the
-// book should be white, but they should still have that shiny feel"); a board can carry its own back (reverse).
-//
-// stiff: a board (the two covers). It swings over on the spine in one piece, in 3D.
-// Otherwise it is paper, and turns like paper: it comes up from its bottom-right corner, folds along a slanted crease, and the
-// crease travels to the spine, standing up straight as it gets there, so the page ends flat on the other side (his note,
-// 8 Dec: "It should come in from the corner, and the page should fold and go to the other side"). It is drawn flat, with
-// transforms only: one clip whose right edge is the crease holds the front (kept where it is) and the back (the page mirrored
-// in the crease); what is past the crease is cut off, and the next page shows there. Everything that shades the fold is
-// drawn inside the page or inside the folded part, so none of it can run off the book.
+// Paper turns like paper: it comes up from its bottom-right corner, folds along a slanted crease, and the crease travels to
+// the spine, standing up straight as it gets there, so the page ends flat on the other side (his note, 8 Dec: "It should
+// come in from the corner, and the page should fold and go to the other side"). It is drawn flat, with transforms only: one
+// clip whose right edge is the crease holds the front (kept where it is) and the back (the page mirrored in the crease);
+// what is past the crease is cut off, and the next page shows there. Everything that shades the fold is drawn inside the
+// page or inside the folded part, so none of it can run off the book.
 // Turned back, a page does exactly that the other way round: it comes back over the spine folded, opens out across the page,
 // and its corner is the last thing to lie down (his note, 8 Dec: "it should turn the same way it turned in the initial place,
 // but just opposite"). Nothing is drawn outside the page and the folded part: no shadow around the fold, which showed over the
 // top of the book (his note, 8 Dec: "There should be no artifacting or shadows when I turn pages").
-const PEARL = 'linear-gradient(125deg, rgba(217,79,196,0.26), rgba(138,92,240,0.2) 22%, rgba(74,134,240,0.2) 42%, rgba(53,194,207,0.2) 60%, rgba(216,194,74,0.18) 78%, rgba(232,136,79,0.26))';
-const RISE = 'linear-gradient(270deg, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.04) 12%, rgba(255,255,255,0) 18%, rgba(255,255,255,0.42) 34%, rgba(255,170,235,0.2) 48%, rgba(140,225,255,0.16) 62%, rgba(255,255,255,0) 100%)'; // the front, coming up to the crease: dark where it goes over, then the foil's glare where it rises, with a little of its colour after it
-const ROLL = 'linear-gradient(270deg, rgba(26,11,51,0.26) 0%, rgba(26,11,51,0.07) 11%, rgba(255,255,255,0) 16%, rgba(255,255,255,0.95) 30%, rgba(255,160,232,0.42) 42%, rgba(150,190,255,0.42) 54%, rgba(130,240,222,0.3) 66%, rgba(255,255,255,0) 100%)'; // the back, coming away from the crease: the underside of the roll, then a glare where the roll faces the light, and the foil's colours after it
+// The light on a turning page: one wide, soft swell each side of the crease, mostly white with a breath of the foil's colour,
+// and never bright. His note, 9 Dec: "the shine on the backside of the page is way too loud.. the shines that are used are
+// very short. Maybe we can make them fatter or maybe add a little blur.. they have to look smoother". They were a hard
+// white line (the back's at 0.95) with bands of colour after it; a gradient with many close stops is as soft as a blurred
+// one and costs nothing to draw, where a blur filter is one of the dearest things on a weak phone.
+const RISE = 'linear-gradient(270deg, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0.03) 7%, rgba(255,255,255,0) 12%, rgba(255,255,255,0.05) 20%, rgba(255,255,255,0.13) 30%, rgba(255,255,255,0.2) 40%, rgba(255,252,255,0.22) 47%, rgba(255,240,252,0.19) 56%, rgba(240,246,255,0.12) 68%, rgba(230,248,255,0.05) 82%, rgba(255,255,255,0) 100%)'; // the front, coming up to the crease: dark where it goes over, then the light where it rises
+const ROLL = 'linear-gradient(270deg, rgba(26,11,51,0.22) 0%, rgba(26,11,51,0.06) 7%, rgba(255,255,255,0) 12%, rgba(255,255,255,0.07) 20%, rgba(255,255,255,0.18) 30%, rgba(255,255,255,0.28) 40%, rgba(255,252,255,0.32) 47%, rgba(255,238,250,0.27) 56%, rgba(238,244,255,0.17) 68%, rgba(228,246,255,0.07) 82%, rgba(255,255,255,0) 100%)'; // the back, coming away from the crease: the underside of the roll, then the light where the roll faces it
 const CAST = 'linear-gradient(90deg, rgba(0,0,0,0.12), rgba(0,0,0,0))'; // the page under the fold is a touch darker right beside it, inside the page only
-const THICK = 5; // a cover is a board this thick
 const WW = 3 * W; const PAD = 2 * H; // the clip's box: far wider and taller than a page, so only its right edge (the crease) ever cuts
-const OVER = 90; const FOOT = `${OVER + H}px`; // a strip along the crease runs this far past the page's head and foot, so that leaning 34 degrees it still covers the page; FOOT is the page's foot from the strip's top
-const crease = (v) => [W * (1 - v), 34 * (1 - v) ** 1.5]; // where the crease meets the page's foot, px from the spine, and its slant, degrees: from the corner, leaning, to the spine, upright
-function Leaf({ j, count, top, stiff, rear, under, angle, above, pull, lean, ground, edge, full, film, reverse, children }) {
-  const total = useTransform([angle, pull], ([a, p]) => Math.max(-180, top ? a + p : a));
-  const t = useTransform(total, (a) => Math.min(1, Math.abs(a) / 180));
-  const order = useTransform(t, (v) => (v < 0.002 ? count - j : v > 0.998 ? j + 1 : count + 2 + (v < 0.5 ? count - j : j + 1))); // on the right the first leaf is on top; on the left, the last one turned; a leaf in mid-turn is over both, and of two in mid-turn the one nearer its pile is on top (quick taps back)
-  const sheen = useTransform(t, (v) => { const u = Math.min(1, v * 2); return band(118 - u * 136, Math.sin(Math.PI * u) * 0.4); }); // a board's front: the light crosses it while it lifts, and is gone as it stands edge on
-  const land = useTransform(t, (v) => { const u = Math.max(0, v * 2 - 1); return band(118 - u * 136, Math.sin(Math.PI * u) * 0.34); }); // a board's back: the same light, as it comes down
-  const shade = useTransform(above, [0, -12, -90, -180], [0, 0.4, 0.18, 0]); // the board's shadow on the page under it, deepest at the spine as it starts to lift
-  const pearlAt = useTransform([t, lean.y], ([v, l]) => `${within(50 + (1 - v) * 46 + l * 4)}% 50%`); // the back's film moves a little as the page comes over, and with the book's lean once it lies flat
-  const mid = (a) => a < -0.5 && a > -179.5; const [busy, setBusy] = useState(false); // in mid-turn, or the leaf over it is: what is on it stays drawn until both have landed, however fast the taps come
-  useMotionValueEvent(total, 'change', (a) => setBusy(mid(a) || mid(above.get()))); useMotionValueEvent(above, 'change', (a) => setBusy(mid(a) || mid(total.get())));
-  const show = full || busy;
-  const place = (sx, turn) => (x) => { const [b, f] = crease(x); return turn ? `rotate(${(sx * f).toFixed(3)}deg) translateX(${(sx * b).toFixed(2)}px)` : `translateX(${(sx * b).toFixed(2)}px) rotate(${(sx * f).toFixed(3)}deg)`; };
-  const edgeF = useTransform(t, place(1, false)); const edgeB = useTransform(t, place(-1, false)); // put a strip's edge on the crease, as the front sees it (which is also the clip itself) and as the back does
-  const keepF = useTransform(t, place(-1, true)); const keepB = useTransform(t, place(1, true)); // where the front and the back are in the clip: the front stays put, the back is the page mirrored in the crease
-  const curl = useTransform(t, (x) => Math.min(1, x * 10) * Math.min(1, (1 - x) * 10)); // the fold's shading: there only while there is a fold
-  const swung = useTransform(t, (x) => (x > 0.002 && x < 0.998 ? 1 : 0)); // a board's cut edge, only while it swings: lying flat it cannot be seen, and with the book turned sideways it showed as a line over the top
-  const front = (
-    <>
-      {show && children}
-      {show && film && <Film lean={lean} />}
-      {show && stiff && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: sheen }} />}
-      {show && under && <motion.div style={{ ...fill, opacity: shade, background: 'linear-gradient(90deg, #000 0%, rgba(0,0,0,0.5) 30%, rgba(0,0,0,0) 80%)' }} />}
-      <div style={{ ...fill, background: 'linear-gradient(90deg, rgba(0,0,0,0.22) 0, rgba(0,0,0,0.06) 4%, rgba(0,0,0,0) 10%)' }} /> {/* the gutter: the page dips into the spine */}
-    </>
-  );
-  const back = reverse || (
-    <>
-      {show && <motion.div style={{ ...fill, background: PEARL, backgroundSize: '260% 100%', backgroundPosition: pearlAt }} />}
-      <div style={{ ...fill, background: 'linear-gradient(270deg, rgba(26,11,51,0.16) 0, rgba(26,11,51,0.04) 5%, rgba(26,11,51,0) 12%)' }} /> {/* its gutter is on its right */}
-      <div style={{ ...fill, borderRadius: LEFT, boxShadow: 'inset 0 0 0 0.5px rgba(26,11,51,0.14)' }} /> {/* a hairline, so a white page has an edge on a white screen */}
-    </>
-  );
-  if (stiff) {
-    // A board lies on the far side of the pages from the spine's point of view: the front cover's outside is THICK above them
-    // while it is shut, the back board's outside THICK under them until it comes over. So each has its inside face in the
-    // pages' own plane and its outside face THICK away, with its cut fore-edge between them: that is the edge you see as a
-    // board swings. It runs the board's full height: stopped 12px short of the rounded corners, it left the top and bottom of an
-    // edge-on cover empty (his note, 8 Dec: "the thickness of the book cover is odd on the top and bottom when the cover is 90°"). The head and the foot have no drawn edge: from in front of the
-    // book you never see them, and drawn they showed as stray lines above and below the cover (his note, 8 Dec: "Something
-    // wrong with the top and bottom part of the thick cover"). Flat on, no edge can be seen at all, so the outside face has
-    // a board's bevel instead: a lit line along its head and spine side, a dark one along its fore-edge and foot.
-    const face = { ...fill, overflow: 'hidden', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
-    const bevel = (round, sx) => <div style={{ ...fill, borderRadius: round, boxShadow: `inset ${sx}px 1px 0 rgba(255,255,255,0.3), inset ${-1.5 * sx}px -2px 0 rgba(10,4,40,0.55)` }} />;
-    return (
-      <motion.div style={{ ...fill, zIndex: order, transformOrigin: '0% 50%', rotateY: total, transformStyle: 'preserve-3d', pointerEvents: 'none', willChange: show ? 'transform' : undefined }}>
-        <div style={{ ...face, borderRadius: RIGHT, background: ground, ...(rear ? null : { transform: `translateZ(${THICK}px)` }) }}>{front}{rear ? null : bevel(RIGHT, 1)}</div>
-        <div style={{ ...face, borderRadius: LEFT, transform: `rotateY(180deg)${rear ? ` translateZ(${THICK}px)` : ''}`, background: '#FCFBFE' }}>
-          {back}
-          {show && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: land }} />}
-          {rear ? bevel(LEFT, -1) : null}
-        </div>
-        <motion.div style={{ position: 'absolute', left: W - THICK / 2, top: 0, width: THICK, height: H, borderRadius: THICK / 2, opacity: swung, background: edge, transform: `translateZ(${(rear ? -THICK : THICK) / 2}px) rotateY(90deg)` }} />
-      </motion.div>
-    );
-  }
+const OVER = 200; const FOOT = `${OVER + H}px`; // a strip along the crease runs this far past the page's head and foot, so that leaning 50 degrees it still covers the page; FOOT is the page's foot from the strip's top
+// The crease is a line across the page: [where it meets the page's foot, px from the spine; its slant, degrees, its head
+// leaning away from the spine]. Everything a turn draws is placed from those two numbers (Paper), so any fold can be drawn.
+// A turn left to itself (a tap, or a page let go of) runs from the corner it began at, leaning 34 degrees, to the spine,
+// upright: side 1 is the bottom corner, -1 the top, where the crease is counted from the page's head and leans the other way.
+// lean: a slant on top of that, which is what is left of a finger's own fold when it lets go; it dies away as the turn goes on.
+const TILT = 34; const FREE = 50; // the slant a turn starts with; the most a finger may give it
+const crease = (v, side = 1, lean = 0) => { const f = side * TILT * (1 - v) ** 1.5 + lean; const x = W * (1 - v); return [side > 0 ? x : x - H * Math.tan((f * Math.PI) / 180), f]; };
+// The fold a finger makes (his note, 9 Dec: "I notice there is only one way to turn it.. in other apps like iBooks, there was a
+// whole spectrum you could move it. If you pull them down, the page will turn from the top, and basic page dynamics.. should
+// all apply"). The page is held by the corner nearer the finger, corner = [W, 0] or [W, H], and that corner is carried to
+// `to`; a sheet folded so that one point lands on another creases along the line half-way between them and square to it.
+// The corner cannot go further from the spine than the page is wide, or the paper would have to stretch. Returns the crease
+// and how far over that is as a turn, 0 to 1, read where the crease meets the edge the page is held by.
+const fingerFold = (corner, to) => {
+  let [px, py] = to; const [cx, cy] = corner;
+  px = Math.min(cx, px); const far = Math.hypot(px, py - cy); if (far > W) { px *= W / far; py = cy + (py - cy) * (W / far); } // in reach of the spine, at the corner's own height
+  const dx = cx - px; const dy = cy - py; if (dx < 0.5) return [null, 0];
+  const f = Math.max(-FREE, Math.min(FREE, (Math.atan2(dy, dx) * 180) / Math.PI)); const tan = Math.tan((f * Math.PI) / 180);
+  const mx = (cx + px) / 2; const my = (cy + py) / 2; const b = mx + (my - H) * tan; // the crease goes through the middle of corner and finger
+  return [[b, f], Math.max(0, Math.min(1, 1 - (cy ? b : b + H * tan) / W))];
+};
+const NONE = motionValue(null); // no finger on this leaf
+function Paper({ t, j, count, lift, side, slant, grip, ground, front, back }) {
+  const fold = useTransform([t, side, slant, grip], ([v, s, k, g]) => g || crease(v, s, k));
+  const place = (sx, turn) => ([b, f]) => (turn ? `rotate(${(sx * f).toFixed(3)}deg) translateX(${(sx * b).toFixed(2)}px)` : `translateX(${(sx * b).toFixed(2)}px) rotate(${(sx * f).toFixed(3)}deg)`);
+  const edgeF = useTransform(fold, place(1, false)); const edgeB = useTransform(fold, place(-1, false)); // put a strip's edge on the crease, as the front sees it (which is also the clip itself) and as the back does
+  const keepF = useTransform(fold, place(-1, true)); const keepB = useTransform(fold, place(1, true)); // where the front and the back are in the clip: the front stays put, the back is the page mirrored in the crease
+  const curl = useTransform(t, (x) => { const up = Math.min(1, x * 8); const down = Math.min(1, (1 - x) * 3.5); return up * down * down * (3 - 2 * down); }); // the fold's light and shade: there only while there is a fold, and let go slowly over the last third as the page lies down, so it settles into the page's own sheen and is not switched off ("the shines.. feel like, 'Go away,' once you flip the page")
   const strip = (wide) => ({ position: 'absolute', top: -OVER, width: wide, height: H + 2 * OVER, opacity: curl });
-  const layer = show ? 'transform' : undefined; // the clip, the front and its highlight are layers of their own, so a turn only moves them: nothing on a page is painted again
+  const layer = lift ? 'transform' : undefined; const fade = lift ? 'opacity' : undefined; // everything a turn moves or fades is a layer of its own (the clips, both faces, the light on each, the shade), so a turn only moves layers about: nothing on a page is painted again. Measured, 9 Dec, CPU slowed 4x: with the back and its light left in one layer the back, foil and all, was drawn again on every frame of a turn
+  const clip = { position: 'absolute', left: -WW, top: -PAD, width: WW, height: H + 2 * PAD, overflow: 'hidden', pointerEvents: 'none', transformOrigin: `${WW}px ${PAD + H}px`, transform: edgeF, willChange: layer };
   return (
-    <motion.div style={{ ...fill, zIndex: order, pointerEvents: 'none' }}>
-      <div style={{ ...fill, overflow: 'hidden', borderRadius: RIGHT }}>
-        <motion.div style={{ ...strip(40), left: 0, transformOrigin: `0px ${FOOT}`, transform: edgeF, background: CAST }} />
-      </div>
-      <motion.div style={{ position: 'absolute', left: -WW, top: -PAD, width: WW, height: H + 2 * PAD, overflow: 'hidden', transformOrigin: `${WW}px ${PAD + H}px`, transform: edgeF, willChange: layer }}>
-        <motion.div style={{ position: 'absolute', left: WW, top: PAD, width: W, height: H, transformOrigin: `0px ${H}px`, transform: keepF, borderRadius: RIGHT, overflow: 'hidden', background: ground, willChange: layer }}>
-          {front}
-          <motion.div style={{ ...strip(72), left: -72, transformOrigin: `72px ${FOOT}`, transform: edgeF, background: RISE, willChange: layer }} /> {/* the one highlight of a turn: it rides with the fold */}
+    <>
+      {/* what still lies on the right */}
+      <div style={{ ...fill, zIndex: count - j, pointerEvents: 'none' }}>
+        <div style={{ ...fill, overflow: 'hidden', borderRadius: RIGHT }}>
+          <motion.div style={{ ...strip(40), left: 0, transformOrigin: `0px ${FOOT}`, transform: edgeF, background: CAST, willChange: layer }} />
+        </div>
+        <motion.div style={clip}>
+          <motion.div style={{ position: 'absolute', left: WW, top: PAD, width: W, height: H, transformOrigin: `0px ${H}px`, transform: keepF, borderRadius: RIGHT, overflow: 'hidden', background: ground, willChange: layer }}>
+            {front}
+            <motion.div style={{ ...strip(150), left: -150, transformOrigin: `150px ${FOOT}`, transform: edgeF, background: RISE, willChange: layer }} /> {/* the light of a turn on the front: it rides with the fold */}
+          </motion.div>
         </motion.div>
-        <motion.div style={{ position: 'absolute', left: WW - W, top: PAD, width: W, height: H, transformOrigin: `${W}px ${H}px`, transform: keepB, borderRadius: LEFT, overflow: 'hidden', background: '#FCFBFE' }}>
+      </div>
+      {/* what has folded over */}
+      <motion.div style={{ ...clip, zIndex: count + 2 + j }}>
+        <motion.div style={{ position: 'absolute', left: WW - W, top: PAD, width: W, height: H, transformOrigin: `${W}px ${H}px`, transform: keepB, borderRadius: LEFT, overflow: 'hidden', background: ground, willChange: layer }}>
           {back}
-          <motion.div style={{ ...fill, opacity: curl, background: 'rgba(52,30,110,0.09)' }} /> {/* off the book the back is out of the light, a shade under white, so the glare on its roll shows */}
-          <motion.div style={{ ...strip(170), left: W - 170, transformOrigin: `170px ${FOOT}`, transform: edgeB, background: ROLL }} />
+          <motion.div style={{ ...fill, opacity: curl, background: 'rgba(52,30,110,0.09)', willChange: fade }} /> {/* off the book the back is out of the light, a shade darker, so the light on its roll shows */}
+          <motion.div style={{ ...strip(230), left: W - 230, transformOrigin: `230px ${FOOT}`, transform: edgeB, background: ROLL, willChange: layer }} />
         </motion.div>
       </motion.div>
-    </motion.div>
+    </>
   );
 }
 
@@ -173,19 +282,19 @@ export const wideLeaves = (hand, summary = true) => new Set([hand.findIndex((c) 
 // A page laid sideways: its matter is drawn 344 x 246 and turned a quarter turn against the book's, so it reads upright once the book has turned.
 const Sideways = ({ children }) => <div style={{ position: 'absolute', left: (W - H) / 2, top: (H - W) / 2, width: H, height: W, transform: 'rotate(-90deg)' }}>{children}</div>;
 
-// The outside of the back board, which is what you are left with once the book has shut: the cover's own foil (the cover
-// picture enlarged until only its foil shows, mirrored so the spine is on the other side) and a line to end on. His note, 8 Dec: "after that, the book should also close, and it should say something like,
-// 'That's all, folks.' And maybe even something else which is delightful.. consistent with the cover and sort of leave you
-// on a good note." The words are a first go; he said he was not sure of the copy.
-function BackCover({ count, cover }) {
+// The outside of the back board, which is what you are left with once the book has shut: the cover's own board (mirrored,
+// so the spine is on the other side) and the slice wordmark in the middle of it, nothing else. His note, 9 Dec: "In the
+// vertical Passbook.. on the last page, we just have a slice written in the center. I think that is the approach we should
+// take in the normal Passbook as well" (it had said "That's all, folks" and a line under it, in a serif that is not ours).
+// The wordmark is cut out of the cover's ink (the file is white), so it shows on a pale cover as on a dark one.
+const MARK = { WebkitMaskImage: 'url(/assets/splash_logo.svg)', maskImage: 'url(/assets/splash_logo.svg)', WebkitMaskSize: '100% 100%', maskSize: '100% 100%', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat' };
+function BackCover({ cover, lean }) {
   return (
-    <div style={{ ...fill, background: cover.board, color: cover.ink }}>
+    <div style={{ ...fill, background: cover.board }}>
       {coverArt(cover, 1)}
-      {cover.crop && <div style={{ ...fill, background: 'linear-gradient(180deg, rgba(27,11,75,0.15) 0%, rgba(27,11,75,0.55) 55%, rgba(27,11,75,0.8) 100%)' }} />} {/* the first cover's foil is busy: it is dimmed under the words */}
-      <div style={{ position: 'absolute', left: 24, right: 24, top: 62, textAlign: 'center' }}>
-        <p style={{ margin: 0, fontFamily: "'Instrument Serif', serif", fontStyle: 'italic', fontSize: 40, lineHeight: '40px', letterSpacing: '-0.6px' }}>That&apos;s all, folks</p>
-        <p style={{ margin: '12px 0 0', fontFamily: FONT, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', opacity: 0.85 }}>{count} entries. One good year.<br />See you in 2027.</p>
-      </div>
+      {cover.crop && <div style={{ ...fill, background: 'linear-gradient(180deg, rgba(27,11,75,0.15) 0%, rgba(27,11,75,0.55) 55%, rgba(27,11,75,0.8) 100%)' }} />} {/* the first cover's foil is busy: it is dimmed under the wordmark */}
+      <Shine lean={lean} back /> {/* under the wordmark */}
+      <div role="img" aria-label="slice" style={{ position: 'absolute', left: '50%', top: '50%', width: 70, height: 28, margin: '-14px 0 0 -35px', background: cover.ink, filter: cover.words ? DEBOSS : undefined, ...MARK }} />
       <div style={{ ...fill, background: 'linear-gradient(270deg, rgba(0,0,0,0.3) 0, rgba(0,0,0,0.08) 4%, rgba(0,0,0,0) 10%)' }} /> {/* the spine is on the right of a back cover */}
     </div>
   );
@@ -200,32 +309,39 @@ export default function PassbookGame({ onClose, opts }) {
   // off unless picked (debug panel, Passbook: summary page; his note, 8 Dec: "lets remove the summary page from the last, have
   // it optional in the debug panel"). Off, the board's inside is bare and the book never rests on it: one tap on the last
   // entry turns that page and brings the back board over after it, and one tap back from the shut book undoes both (step).
-  const summary = opts.bookSummary === 'on'; const cover = COVERS[opts.bookCover] || COVERS.pearl;
+  const summary = opts.bookSummary === 'on'; const cover = COVERS[opts.bookCover] || COVERS.valentino;
   const N = hand.length; const last = N + 1; const end = last + 1;
   const [at, setAt] = useState(0); const shut = at === end;
   const step = (a, d) => { const n = Math.max(0, Math.min(end, a + d)); return !summary && n === last ? (d > 0 ? end : last - 1) : n; };
   useEffect(() => { if (!summary) setAt((a) => (a === last ? last - 1 : a)); }, [summary, last]); // the summary switched off while it was open
   const wide = useMemo(() => wideLeaves(hand, summary), [hand, summary]); const turned = wide.has(at); // the open page is read sideways: the book is turned
   useEffect(() => { setAt(0); }, [opts.user]);
-  useEffect(() => { if (import.meta.env.DEV) window.__book = { at, last, end, hold: (j, a) => angles[j].set(a) }; }); // hold: put leaf j at angle a, to look at a turn standing still
+  useEffect(() => { if (import.meta.env.DEV) window.__book = { at, last, end, hold: (j, a) => angles[j].set(a), pose: (a) => { setFlipping(a > 0 ? -1 : a < 0 ? 1 : 0); spin.set(a); } }; }); // hold: put leaf j at angle a, to look at a turn standing still; pose: the whole book turned a degrees, as in the turn back to the cover
   // Every leaf's angle. A leaf under the open one is flat (0); one that has been turned is right over (-180). They are eased to
   // where they belong whenever the open leaf changes. Shut, the book lies left of its spine, so it slides to the middle as the
   // back board comes over (the slide is on the book itself, below; his note, 8 Dec: "then it should come in the center, like
   // how a real book would behave").
   const angles = useMemo(() => Array.from({ length: 24 }, () => motionValue(0)), []); const flat = useMotionValue(0);
-  // One thing at a time around a cover. A cover is a board swinging through the air in 3D; a page is drawn flat. Asked to move
-  // together they cannot be put in the right order: turned back twice quickly from the shut book, the last page came back
-  // over the spine underneath the back board while it was still swinging, with a blank page showing where it would land, and
-  // jumped on top once the board was down (his note, 8 Dec: "when I flip back from the end of the book, there is some glitchy
-  // behaviour.. it's not clean"). So a step asked for while a cover is swinging waits (queued) and is taken as the cover lands.
+  const sides = useMemo(() => Array.from({ length: 24 }, () => motionValue(1)), []); const slants = useMemo(() => Array.from({ length: 24 }, () => motionValue(0)), []); const grip = useMotionValue(null); // which corner each leaf turns from; what is left of a finger's slant on it; and the fold under the finger now (Paper)
+  // A cover finishes its swing before it takes another step: one asked for while a cover is in the air waits (queued) and is
+  // taken as the cover lands, so a board never turns round in mid-air (his note, 8 Dec: "when I flip back from the end of the
+  // book, there is some glitchy behaviour.. it's not clean").
   const queued = useRef(0);
   const swinging = () => [angles[0], angles[last]].some((m) => { const v = m.get(); return v < -0.5 && v > -179.5; });
   const landed = () => { const d = queued.current; if (!d || swinging()) return; queued.current = 0; setAt((a) => step(a, d)); };
   // runs: each leaf's turn in hand and where it is headed, so one that is still waiting to start can be called off.
-  // With no summary the last page and the back board move on one step, and are kept apart in time for the same reason: shutting,
-  // the board starts LAG after the page (the page is nearly down by then); opening again, the page waits for the board to land.
-  const runs = useRef([]);
+  // With no summary the last page and the back board move on one step, one right behind the other (LAG): the page leads as the
+  // book shuts and the board leads as it opens, each the way round they lie on the pile. They used to be kept right apart (the
+  // board waited for the page to land, and the page for the board), which left the bare inside of the back cover on show for
+  // the best part of a second; boards and pages are now drawn in one order (Leaf), so they can be in the air together.
+  // One motion at a time around a sideways page, too. The book's quarter turn and a leaf's turn used to overlap, so a page
+  // folded while the whole book swung round under it (his note, 9 Dec: "When we turn on the summary page, the flip after the
+  // last page is still glitchy"). Now the leaf comes over first and the book turns once it is nearly down (the wait is on the
+  // quarter turn itself, below), and on the way out the book comes back upright first and the leaf waits for it (UNTURN).
+  // was: the leaf that was open before this one. quarter: how far round the book is at this moment, degrees.
+  const runs = useRef([]); const was = useRef(0); const quarter = useRef(0);
   useEffect(() => {
+    const unturn = Math.abs(quarter.current) > 20 && !wide.has(at) ? UNTURN : 0; // only if the book really is turned: passed through quickly, it never is
     const pageOver = angles[last - 1].get() < -90; const boardOver = angles[last].get() < -90;
     for (let j = 0; j <= last; j++) {
       const to = j < at ? -180 : 0; const board = j === 0 || j === last;
@@ -233,10 +349,21 @@ export default function PassbookGame({ onClose, opts }) {
       const r = runs.current[j]; if (r && r.to === to) continue; // already on its way there, or there
       r?.run.stop(); runs.current[j] = null;
       if (angles[j].get() === to) continue;
-      const wait = summary ? 0 : j === last && to && !pageOver ? LAG : j === last - 1 && !to && boardOver ? BOARD.duration - 0.15 : 0;
-      const run = animate(angles[j], to, { ...(board ? BOARD : TURN), delay: wait }); runs.current[j] = { to, run }; if (board) run.then(landed);
+      const wait = summary ? 0 : j === last && to && !pageOver ? LAG : j === last - 1 && !to && boardOver ? LAG : 0;
+      const run = animate(angles[j], to, { ...(board ? BOARD : TURN), delay: wait + unturn }); runs.current[j] = { to, run }; if (board) run.then(landed);
     }
   }, [at, last, calm, angles, summary]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { was.current = at; }, [at]);
+  // What goes with a cover follows the cover itself. The book's slide to the middle, the two shadows under it and the shut
+  // book's page edges are read off the boards' own angles, not timed beside them, so they cannot fall out of step with a board
+  // however the taps come (his note, 9 Dec: "If you keep going back and forth between the back side and the last page, you
+  // will notice that artifacting": timed, they came late whenever the board had not waited for the page, and the shadow left
+  // behind with no book over it showed as a blank white page, with the book sliding in after it).
+  const rearAt = angles[last]; const slide = useTransform(rearAt, (a) => (-a / 180) * W); // shut on its back the book lies left of its spine: it comes to the middle as the back board comes over
+  const shadeR = useTransform(rearAt, [0, -60], [1, 0]); const shadeL = useTransform(angles[0], [-120, -180], [0, 1]); const edgesL = useTransform(rearAt, [-170, -180], [0, 1]);
+  // every cover, front and back, decoded once the book is on screen: switched in the debug panel, a cover that had not loaded yet
+  // showed its bare board colour first and then its picture (his note, 9 Dec: "There is an image that appears, and then the cover appears")
+  useEffect(() => { const load = (list) => new Set(list.flatMap((c) => [c.front, c.back])).forEach((src) => { const im = new Image(); im.src = src; im.decode?.().catch(() => {}); }); load([cover]); const later = setTimeout(() => load(Object.values(COVERS)), 4000); return () => clearTimeout(later); }, [cover]); // the cover in use at once; the others a few seconds on, out of the way of the book opening (a dozen big pictures decoded in the first second is a lot to ask of a weak phone, and they are only wanted from the debug panel)
   useEffect(() => { hand.forEach((c) => { const im = new Image(); im.src = `${CARD_SETS.cut.dir}/${c.id}.webp`; im.decode?.().catch(() => {}); }); }, [hand]); // every page's picture is decoded before its page is turned to
 
   const stage = useRef(null); const head = useRef(null); const [box, setBox] = useState({ wide: 402, high: 874, under: 118 });
@@ -250,7 +377,7 @@ export default function PassbookGame({ onClose, opts }) {
   const lean = { x: useSpring(rawX, { stiffness: 90, damping: 16 }), y: useSpring(rawY, { stiffness: 90, damping: 16 }) };
   useEffect(() => {
     let zero = null;
-    const on = (e) => { if (e.beta == null) return; zero ||= [e.beta, e.gamma]; rawX.set(Math.max(-8, Math.min(8, -(e.beta - zero[0]) * 0.5))); rawY.set(Math.max(-10, Math.min(10, (e.gamma - zero[1]) * 0.6))); };
+    const on = (e) => { if (e.beta == null) return; zero ||= [e.beta, e.gamma]; const x = Math.max(-8, Math.min(8, -(e.beta - zero[0]) * 0.5)); const y = Math.max(-10, Math.min(10, (e.gamma - zero[1]) * 0.6)); if (Math.abs(x - rawX.get()) > 0.4) rawX.set(x); if (Math.abs(y - rawY.get()) > 0.4) rawY.set(y); }; // under 0.4 of a degree is the sensor's own jitter in a still hand: ignored, or the films would be painted again on every reading
     window.addEventListener('deviceorientation', on);
     return () => window.removeEventListener('deviceorientation', on);
   }, [rawX, rawY]);
@@ -261,16 +388,27 @@ export default function PassbookGame({ onClose, opts }) {
   // finger as it goes left, and past 48px it turns; a swipe to the right turns back. His note, 8 Dec: "that same swiping
   // behavior should also follow in the book".
   const press = useRef(null); const pull = useMotionValue(0); // pull: how far over the top leaf has been dragged, degrees
-  const down = (e) => { press.current = { x: e.clientX, y: e.clientY, far: 0 }; };
+  // On a page the finger folds the paper itself: the page is held by the corner nearer the finger and that corner goes
+  // where the finger goes, twice as far, so a drag across the page turns it right over (hold: the corner held, or null on a
+  // cover, on a sideways page and with reduced motion, where a drag only swings the leaf as before).
+  const down = (e) => { const r = stage.current.getBoundingClientRect(); const paper = at >= 1 && at <= N && !turned && !calm; press.current = { x: e.clientX, y: e.clientY, far: 0, hold: paper ? [W, e.clientY - r.top - top < (H * size) / 2 ? 0 : H] : null }; };
   const along = (dx, dy) => (turned && Math.abs(dy) > Math.abs(dx) ? dy : dx); // with the book turned its pages go over the top, so a finger going up turns one too; across still does
-  const move = (e) => { point(e); const q = press.current; if (!q) return; const dx = e.clientX - q.x; const dy = e.clientY - q.y; q.far = Math.max(q.far, Math.hypot(dx, dy)); if (at <= last) pull.set(Math.max(-110, Math.min(0, (along(dx, dy) / (W * size * (turned ? fitK : 1))) * 120))); };
+  const move = (e) => { point(e); const q = press.current; if (!q) return; const dx = e.clientX - q.x; const dy = e.clientY - q.y; q.far = Math.max(q.far, Math.hypot(dx, dy)); if (q.hold && q.far >= 8 && !swinging()) { const [fold, v] = fingerFold(q.hold, [W + (2 * dx) / size, q.hold[1] + (2 * dy) / size]); sides[at].set(q.hold[1] ? 1 : -1); slants[at].set(0); grip.set(fold); pull.set(-180 * v); } else if (at <= last && !q.hold) pull.set(Math.max(-110, Math.min(0, (along(dx, dy) / (W * size * (turned ? fitK : 1))) * 120))); };
   const up = (e) => {
     const q = press.current; press.current = null; if (!q) return;
     const dx = e.clientX - q.x; const dy = e.clientY - q.y; const r = stage.current.getBoundingClientRect();
     const d = along(dx, dy); const off = d === dx ? dy : dx;
     const swipe = q.far >= 8 && Math.abs(d) > 48 && Math.abs(d) > Math.abs(off) * 1.2 ? (d < 0 ? 1 : -1) : 0;
     const air = swinging(); // read before the leaf is handed its angle below: a cover carried by the finger is not one in mid-swing
+    const held = grip.get();
+    if (held) { // the finger lets go of a fold: the leaf takes over from exactly there (its own turn at the same place, plus whatever slant the finger had given it, which eases away), and either goes on over or lies back down
+      const v = -pull.get() / 180; slants[at].set(held[1] - crease(v, sides[at].get())[1]); animate(slants[at], 0, { duration: 0.35, ease: 'easeOut' });
+      angles[at].set(pull.get()); pull.set(0); grip.set(null); runs.current[at]?.run.stop(); runs.current[at] = null;
+      if (dx < -48 || v > 0.4) go(1, air); else runs.current[at] = { to: 0, run: animate(angles[at], 0, { duration: 0.2 + 0.5 * v, ease: [0.3, 0, 0.2, 1] }) };
+      return;
+    }
     if (swipe > 0 && at <= last && !air) { angles[at].set(pull.get()); runs.current[at] = null; pull.set(0); } else animate(pull, 0, { type: 'spring', stiffness: 260, damping: 28 }); // a turn carries on from where the finger left the leaf; anything else lets it settle back
+    if (q.far < 8 && q.hold) { sides[at].set(q.hold[1] ? 1 : -1); slants[at].set(0); } // a tap turns the page from the corner nearer to it, too
     if (q.far < 8) go((at > 0 || air) && (q.x - r.left) / r.width < 0.3 ? -1 : 1, air); // on the shut front cover any tap opens it; while that cover is still swinging shut, a tap on the left is one more "back", and is not kept to open the book again
     else if (swipe) go(swipe, air);
   };
@@ -282,8 +420,39 @@ export default function PassbookGame({ onClose, opts }) {
   // Which ground is a choice (debug panel, Passbook: background): 'mix' (the default) is grey behind the shut book and the wash
   // behind an open page; 'grey' and 'wash' are one or the other throughout; 'plain' is the app's own background. His note,
   // 8 Dec, on the pearl cover: "if we keep this we might wanna go for a grey background, so it stays legible".
+  // Share, in the app bar on every page (his note, 9 Dec: "we should constantly have the share button on all pages so I can share
+  // those pages"): the open entry's line, else the year's. The phone's share sheet where there is one, else the line is copied.
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    tick();
+    const one = at >= 1 && at <= N ? hand[at - 1] : null;
+    const line = one ? `${one.say} ${one.stat}. My 2026 on slice.` : `My 2026 on slice: ${hand.slice(0, 3).map((c) => c.award).join(', ')}.`;
+    try {
+      if (navigator.share) await navigator.share({ text: line });
+      else { await navigator.clipboard.writeText(line); setCopied(true); setTimeout(() => setCopied(false), 1600); }
+    } catch { /* the share sheet was closed */ }
+  };
+  // Back to the cover, once the book has shut (his note, 9 Dec: "when the book closes.. flip the book back to the cover.. the flip
+  // button at the bottom as the secondary CTA"). The whole book is turned over like a real one: it turns edge on, every leaf is
+  // put back flat at once while it cannot be seen (turning thirteen leaves back one by one would take seconds), and it comes
+  // round to its front cover. The shut book's slide to the middle is undone in the same instant: it follows the back board's angle.
+  // flipping: while it turns the book is a block, not a picture of one: its fore-edge shows beside it (BookEdge), so edge on it
+  // still has its thickness (his note, 9 Dec: "the thickness of the book is getting lost in that animation"). -1 while the
+  // back cover is the face you see and the fore-edge is on the left, 1 once it is the front cover, 0 when it is not turning.
+  // The block turns about its own middle, which is half its depth behind the face you see: the face is moved by that much as
+  // it turns (off), so the block stays where it is and its edge does not jump across as one face gives way to the other.
+  const spin = useMotionValue(0); const turnOver = useTransform([lean.y, spin], ([a, b]) => a + b); const [flipping, setFlipping] = useState(0);
+  const half = (BOOK_T / 2) * size * 0.94; const offX = useTransform(turnOver, (a) => Math.sin((a * Math.PI) / 180) * half); const offZ = useTransform(turnOver, (a) => (Math.cos((a * Math.PI) / 180) - 1) * half);
+  const toCover = async () => {
+    tick(); setFlipping(-1);
+    if (!calm) await animate(spin, 90, { duration: 0.34, ease: [0.4, 0, 1, 1] });
+    runs.current.forEach((r) => r?.run.stop()); runs.current = []; queued.current = 0; angles.forEach((m) => m.set(0));
+    setAt(0); setFlipping(1);
+    if (!calm) { spin.set(-90); await animate(spin, 0, { duration: 0.5, ease: [0, 0, 0.2, 1] }); }
+    setFlipping(0);
+  };
   const closed = at === 0 || shut; const mode = opts.bookGround || 'mix';
-  const behind = mode === 'plain' ? '' : mode === 'grey' || (mode === 'mix' && closed) ? GREY : wash(closed ? ['#C9B8FF', '#FFB3C7'] : at === last ? ['#FFE0B0', '#FFC9DC'] : WASH[hand[at - 1].id] || WASH.busy); // the wash for the covers: violet into pink; for the ledger: its paper, warmer
+  const behind = mode === 'plain' ? '' : mode === 'mix' && closed ? '' : mode === 'grey' ? GREY : wash(closed ? ['#C9B8FF', '#FFB3C7'] : at === last ? ['#FFE0B0', '#FFC9DC'] : WASH[hand[at - 1].id] || WASH.busy); // the wash for the covers: violet into pink; for the ledger: its paper, warmer
   const hint = at === 0 ? 'Tap or swipe to open the passbook' : at === 1 ? 'Tap or swipe to turn the page' : at === last && summary ? 'Tap or swipe to close the book' : ''; // said on the cover and the first page; after that the reader knows
 
   return (
@@ -291,28 +460,31 @@ export default function PassbookGame({ onClose, opts }) {
       <AnimatePresence initial={false}>
         {behind && <motion.div key={behind} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: calm ? 0 : 0.7 }} style={{ ...fill, pointerEvents: 'none', background: behind }} />}
       </AnimatePresence>
-      <div role="button" tabIndex={0} aria-label={at === 0 ? 'Open the passbook' : at === end ? 'The back of the passbook' : 'Turn the page'} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { press.current = null; pull.set(0); }} onKeyDown={key} onPointerLeave={() => { rawX.set(0); rawY.set(0); }} style={{ ...fill, outline: 'none', cursor: 'pointer', perspective: 1400, touchAction: 'none' }}>
+      <div role="button" tabIndex={0} aria-label={at === 0 ? 'Open the passbook' : at === end ? 'The back of the passbook' : 'Turn the page'} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { press.current = null; pull.set(0); grip.set(null); }} onKeyDown={key} onPointerLeave={() => { rawX.set(0); rawY.set(0); }} style={{ ...fill, outline: 'none', cursor: 'pointer', touchAction: 'none' }}>
+        {/* the shut book's fore-edge while it turns over, under the book, in the book's own box */}
+        {flipping !== 0 && <div style={{ position: 'absolute', left: '50%', top, width: W * size, height: H * size, marginLeft: -(W * size) / 2, pointerEvents: 'none' }}><BookEdge lean={lean} turn={turnOver} side={flipping} size={size} edge={cover.edge} /></div>}
         {/* closed, the book is a touch smaller; it comes up to full size as it opens and settles back as it shuts */}
-        <motion.div initial={false} animate={{ scale: closed ? 0.94 : 1 }} transition={calm ? { duration: 0 } : { type: 'spring', stiffness: 110, damping: 20, delay: shut && !summary ? LAG : 0 }} style={{ position: 'absolute', left: '50%', top, width: W * size, height: H * size, marginLeft: -(W * size) / 2, rotateX: lean.x, rotateY: lean.y, transformStyle: 'preserve-3d' }}>
-          {/* the quarter turn, for a sideways page: the spine goes to the top and the open page comes down half its height, so the two pages, one above the other, sit where the upright page did. It starts a beat after the page turn that brings it on */}
-          <motion.div initial={false} animate={{ rotate: turned ? 90 : 0, scale: turned ? fitK : 1, y: turned ? (W * size * fitK) / 2 : 0 }} transition={calm ? { duration: 0 } : { type: 'spring', stiffness: 120, damping: 20, delay: turned ? 0.25 : 0 }} style={{ ...fill, transformStyle: 'preserve-3d' }}>
-          <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transform: `scale(${size})`, transformOrigin: '0 0', transformStyle: 'preserve-3d' }}>
+        <motion.div initial={false} animate={{ scale: closed ? 0.94 : 1 }} transition={calm ? { duration: 0 } : { type: 'spring', stiffness: 110, damping: 20 }} style={{ position: 'absolute', left: '50%', top, width: W * size, height: H * size, marginLeft: -(W * size) / 2, transformPerspective: EYE, x: offX, z: offZ, rotateX: lean.x, rotateY: turnOver }}>
+          {/* the quarter turn, for a sideways page: the spine goes to the top and the open page comes down half its height, so the two pages, one above the other, sit where the upright page did. It starts as the leaf that brings it on is nearly down (a page, or the back board on the way back from the shut book, which takes longer) */}
+          <motion.div initial={false} animate={{ rotate: turned ? 90 : 0, scale: turned ? fitK : 1, y: turned ? (W * size * fitK) / 2 : 0 }} transition={calm ? { duration: 0 } : { type: 'spring', stiffness: 120, damping: 20, delay: turned ? (was.current === end ? 0.85 : 0.6) : 0 }} onUpdate={(v) => { if (typeof v.rotate === 'number') quarter.current = v.rotate; }} style={fill}>
+          <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transform: `scale(${size})`, transformOrigin: '0 0' }}>
             {/* The book. Open, its right-hand page is in the middle of the screen and the turned pages are off to the left. Shut on
                 its back it lies left of its spine, so it slides a page's width to the right as the back board comes over: the
                 board ends where it began, in the middle. */}
-            <motion.div initial={false} animate={{ x: shut ? W : 0 }} transition={calm ? { duration: 0 } : { ...BOARD, delay: shut && !summary ? LAG : 0 }} style={{ ...fill, transformStyle: 'preserve-3d' }}>
-              {/* the book's shadow on the table, under what is there: the pages still to come on the right (gone as the back board lifts), the turned ones on the left (there once the cover has landed) */}
-              <motion.div initial={false} animate={{ opacity: shut ? 0 : 1 }} transition={calm ? { duration: 0 } : shut ? { duration: 0.3, delay: summary ? 0 : LAG } : { delay: 0.7, duration: 0.3 }} style={{ ...fill, zIndex: -2, borderRadius: RIGHT, boxShadow: '0 10px 22px rgba(0,0,0,0.18)' }} />
-              <motion.div initial={false} animate={{ opacity: at > 0 ? 1 : 0 }} transition={calm ? { duration: 0 } : at > 0 ? { delay: 0.8, duration: 0.3 } : { duration: 0.2 }} style={{ ...fill, left: -W, right: W, zIndex: -2, borderRadius: LEFT, boxShadow: '0 10px 22px rgba(0,0,0,0.18)' }} />
+            <motion.div style={{ ...fill, x: slide }}>
+              {/* the book's shadow on the table, under what is there: the pages still to come on the right (gone as the back board lifts), the turned ones on the left (there as the front cover lands) */}
+              <motion.div style={{ ...fill, zIndex: -2, borderRadius: RIGHT, boxShadow: '0 10px 22px rgba(0,0,0,0.18)', opacity: shadeR }} />
+              <motion.div style={{ ...fill, left: -W, right: W, zIndex: -2, borderRadius: LEFT, boxShadow: '0 10px 22px rgba(0,0,0,0.18)', opacity: shadeL }} />
               {/* the edges of the pages still to come, at the right and the foot: one fewer as the last ones are turned. Shut, the
-                  whole block shows at the left and the foot instead. */}
-              {[3, 2, 1].map((k) => <motion.div key={k} initial={false} animate={{ x: shut ? -W - k * 1.6 - 1.5 : k * 1.6 + 1.5, y: k * 1.6 + 1.5, opacity: shut || k < last - at ? 1 : 0 }} transition={{ x: { duration: 0 }, y: { duration: 0 }, opacity: shut && !calm ? { delay: BOARD.duration - 0.1 + (summary ? 0 : LAG), duration: 0.2 } : { duration: 0 } }} style={{ ...fill, zIndex: -1, borderRadius: shut ? LEFT : RIGHT, background: PAPER, boxShadow: 'inset 0 0 0 0.5px rgba(26,11,51,0.18)' }} />)}
+                  whole block shows at the left and the foot instead, once the back board is down on it. */}
+              {[3, 2, 1].map((k) => <div key={k} style={{ ...fill, zIndex: -1, borderRadius: RIGHT, background: PAPER, boxShadow: 'inset 0 0 0 0.5px rgba(26,11,51,0.18)', transform: `translate(${k * 1.6 + 1.5}px, ${k * 1.6 + 1.5}px)`, opacity: k < last - at ? 1 : 0 }} />)}
+              {[3, 2, 1].map((k) => <motion.div key={-k} style={{ ...fill, zIndex: -1, borderRadius: LEFT, background: PAPER, boxShadow: 'inset 0 0 0 0.5px rgba(26,11,51,0.18)', x: -W - k * 1.6 - 1.5, y: k * 1.6 + 1.5, opacity: edgesL }} />)}
               {Array.from({ length: last + 1 }, (_, j) => {
-                const board = j === last; const near = Math.abs(j - at) <= 1 || (!summary && shut && j === last - 1); // drawn in full: the open leaf, the one under it (shown as soon as a turn starts) and the one just turned (shown as soon as it is turned back); with no summary the last page too while the book is shut, since shutting takes it two leaves from the open one before it has begun to move
+                const board = j === last; const near = j - at <= 1 && at - j <= 2; // drawn: the open leaf, the one under it (shown as soon as a turn starts), the one just turned (the left-hand page) and the one under that (the left-hand page while the last one is turned back, or forward again)
                 return (
-                  <Leaf key={j} j={j} count={last + 1} top={j === at} stiff={j === 0 || board} rear={board} under={j === 1} angle={angles[j]} above={j ? angles[j - 1] : flat} pull={pull} lean={lean} full={near} film={j === 0}
-                    ground={j === 0 ? cover.board : board ? PAPER : CARD_SETS.cut.ground[hand[j - 1].id]} edge={cover.edge} reverse={board && near ? <BackCover count={N} cover={cover} /> : null}>
-                    {j === 0 ? coverArt(cover, 0) : board ? summary && <Sideways><Ledger hand={hand} /></Sideways> : wide.has(j) ? <Sideways><Entry card={hand[j - 1]} lean={lean} wide /></Sideways> : <Entry card={hand[j - 1]} lean={lean} />}
+                  <Leaf key={j} j={j} count={last + 1} top={j === at} prev={j === at - 1} stiff={j === 0 || board} rear={board} under={j === 1} angle={angles[j]} above={j ? angles[j - 1] : flat} below={angles[j + 1]} pull={pull} side={sides[j]} slant={slants[j]} grip={j === at ? grip : NONE} lean={lean} full={near} lift={Math.abs(j - at) <= 1} film={j === 0}
+                    ground={j === 0 ? cover.board : board ? PAPER : CARD_SETS.cut.ground[hand[j - 1].id]} edge={cover.edge} reverse={board && near ? (tilt) => <BackCover cover={cover} lean={tilt} /> : null}>
+                    {(tilt) => (j === 0 ? coverArt(cover, 0) : board ? summary && <Sideways><Ledger hand={hand} /></Sideways> : wide.has(j) ? <Sideways><Entry card={hand[j - 1]} lean={tilt} wide /></Sideways> : <Entry card={hand[j - 1]} lean={tilt} />)}
                   </Leaf>
                 );
               })}
@@ -323,8 +495,18 @@ export default function PassbookGame({ onClose, opts }) {
       </div>
       <div ref={head} style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 9 }}>
         <div style={{ height: 'var(--status-reserve, 54px)' }} />
-        <AppBar variant="standard" title="Year in slice" leading={<CloseGlyph />} onBack={onClose} actions={[]} />
+        <AppBar variant="standard" title="Year in slice" leading={<CloseGlyph />} onBack={onClose} actions={[<ShareAction key="share" onShare={share} copied={copied} />]} />
       </div>
+      {/* DLS Button, Secondary, Regular: 48 tall, pill, a hairline border, Valentino label. It comes up once the back cover has landed.
+          Its words, his notes, 9 Dec: first "Back to the cover", then "should just say 'Flip'", then "can be 'Flip Passbook.' 'Flip' also looks weird there".
+          The label is centred by the box itself (flex), not by padding that has to add up to its height. */}
+      <AnimatePresence>
+        {shut && (
+          <motion.button key="cover" type="button" onClick={toCover} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: calm ? 0 : 0.35, ease: [0.22, 1, 0.36, 1], delay: calm ? 0 : BOARD.duration + (summary ? 0 : LAG) }} style={{ position: 'absolute', left: '50%', x: '-50%', bottom: 'max(40px, calc(env(safe-area-inset-bottom, 0px) + 16px))', zIndex: 10, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 48, padding: '0 24px', borderRadius: 100, border: '1px solid var(--outline-bold)', background: 'transparent', color: '#D30AD7', fontFamily: FONT, fontWeight: 500, fontSize: 16, lineHeight: '24px', letterSpacing: '0.32px', whiteSpace: 'nowrap', cursor: 'pointer' }}>
+            Flip passbook
+          </motion.button>
+        )}
+      </AnimatePresence>
       {hint && <p key={hint} style={{ position: 'absolute', left: 24, right: 24, bottom: 'max(60px, calc(env(safe-area-inset-bottom, 0px) + 26px))', margin: 0, textAlign: 'center', fontFamily: FONT, fontSize: 14, lineHeight: '20px', letterSpacing: '0.28px', color: 'var(--text-tertiary)', pointerEvents: 'none' }}>{hint}</p>}
     </div>
   );
@@ -333,4 +515,9 @@ export default function PassbookGame({ onClose, opts }) {
 if (import.meta.env.DEV) { // the check: the streak's page and the ledger are sideways; a pack with no streak turns for the ledger alone
   const of = (u) => [...wideLeaves(deal(USERS[u]))].join(); const heavy = deal(USERS.heavy);
   console.assert(of('heavy') === `${heavy.findIndex((c) => c.id === 'streak') + 1},${heavy.length + 1}` && of('light') === `${deal(USERS.light).length + 1}`, 'PassbookGame wideLeaves', of('heavy'), of('light'));
+  // the fold: pulled straight across, the crease stands upright half-way to the finger; let go, a turn takes over where the finger's fold was; a board's edge keeps to the rounded corner
+  const [[fb, ff], fv] = fingerFold([W, H], [W - 100, H]); const [tb, tf] = fingerFold([W, 0], [W - 60, 60])[0];
+  console.assert(Math.abs(fb - (W - 50)) < 1e-6 && ff === 0 && Math.abs(fv - 50 / W) < 1e-6 && tf === -45 && Math.abs(tb - H * Math.tan((tf * Math.PI) / 180) * -1 - (W - 60)) < 1e-6, 'PassbookGame fingerFold', fb, ff, fv, tb, tf);
+  console.assert(crease(0)[0] === W && crease(1).join() === '0,0' && Math.abs(crease(0.3, -1)[0] + H * Math.tan((crease(0.3, -1)[1] * Math.PI) / 180) - W * 0.7) < 1e-6, 'PassbookGame crease');
+  console.assert(WALLS.slice(1).every(([x, y]) => Math.abs(Math.hypot(x - (W - CORNER), Math.min(y, H - y) - CORNER) - CORNER * Math.cos(Math.PI / 16)) < 1e-6), 'PassbookGame WALLS');
 }

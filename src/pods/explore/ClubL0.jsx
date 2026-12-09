@@ -103,7 +103,7 @@ export default function ClubL0({ onScrollChange, onCibil, onUnlock }) {
           scroll={scrolled}
           variant="l0"
           title="Club"
-          avatar={<img src="/assets/avatar_only.png" alt="profile" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
+          avatar={<img src="/assets/avatar_only.webp" alt="profile" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
           onAvatarTap={() => push('profile')}
         />
 

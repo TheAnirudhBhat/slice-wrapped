@@ -107,7 +107,7 @@ function AvatarEntry() {
         <Avatar
           size={Number(state.size)}
           tone={state.tone}
-          photo={state.content === 'photo' ? '/assets/avatar_only.png' : undefined}
+          photo={state.content === 'photo' ? '/assets/avatar_only.webp' : undefined}
           initial={state.content === 'monogram' ? (state.initial || 'R').slice(0, 1).toUpperCase() : undefined}
         />
       </div>
@@ -131,7 +131,7 @@ function AppBarEntry() {
           title={state.title}
           scroll={state.scroll}
           actions={state.variant === 'l0' && state.eye ? [<EyeOpenGlyph key="eye" />] : []}
-          avatar={state.variant === 'l0' ? <img src="/assets/avatar_only.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : undefined}
+          avatar={state.variant === 'l0' ? <img src="/assets/avatar_only.webp" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : undefined}
           onBack={() => {}}
         />
         <div style={{ padding: 24, fontFamily: 'Rubik, sans-serif', fontSize: 13, color: 'var(--text-tertiary)' }}>

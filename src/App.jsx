@@ -225,7 +225,7 @@ function PhoneFrame({ children, bare = false, height = PHONE_HEIGHT }) {
          buttons baked in. drop-shadow follows the device silhouette (alpha) so
          it floats on the white stage. pointer-events:none → taps pass through. */}
       <img
-        src="/assets/iphone17_bezel.png"
+        src="/assets/iphone17_bezel.webp"
         alt=""
         aria-hidden="true"
         style={{

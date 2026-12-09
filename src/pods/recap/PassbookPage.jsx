@@ -10,7 +10,7 @@ import { CARD_SETS, CUT_LOOKS, IRIS, IRIS_LIGHT, cutBox } from './PackGame.jsx';
 const FONT = 'Rubik, sans-serif';
 export const PAPER = '#F5EFE3'; export const INK = '#1A0B33';
 const fill = { position: 'absolute', inset: 0 };
-const within = (v) => Math.max(0, Math.min(100, v)); // a slanted gradient does not tile: past 0 to 100% a hard edge would show
+const within = (v) => Math.round(Math.max(0, Math.min(100, v)) * 2) / 2; // a slanted gradient does not tile: past 0 to 100% a hard edge would show. To the nearest half a percent, so a lean that has all but settled changes nothing and nothing is painted again
 
 // One entry: the cut-out card as a page. Sizes and places are the cut-out set's (his Figma frame, wrapped file node 140:4925).
 // lean: how the book is leaning, { x, y } motion values in degrees (rotateX about -8 to 8, rotateY about -10 to 10).
@@ -19,6 +19,25 @@ const within = (v) => Math.max(0, Math.min(100, v)); // a slanted gradient does 
 // "The shine seems to be reducing the legibility of text"). Nothing moves by itself: every value is read off the lean.
 // wide: the page read sideways (the hot streak, PassbookGame.jsx turns the book for it), drawn 344 x 246: the entry's own words
 // and object, and along the foot the run itself, a dot a day from its first date to its last, the two dates at the ends.
+// A page's foil, right across it: the film, thin, and its ribbon of light, each placed by the lean. It is under the words on
+// a page's front, so they stay white on a ground that only changes its colour a little (his note, 8 Dec: "these are really
+// cool, shiny pages, they should give off that vibe"), and it is all there is on a page's back, where it is quieter still
+// (quiet): with nothing printed over it, it was the loudest thing on the spread.
+// The ribbon is the passbook's own: the card's (IRIS_LIGHT) made nearly twice as wide, with long soft ends and about half
+// the strength, so a page lying still keeps a sheen you can only just see (his note, 9 Dec: "they have to look smoother..
+// There should be a subtle vibe that it's still there").
+const RIBBON = { ...fill, background: 'linear-gradient(55deg, transparent 22%, rgba(255,122,217,0.07) 29%, rgba(255,150,205,0.18) 37%, rgba(255,210,170,0.26) 44%, rgba(255,245,154,0.3) 50%, rgba(170,238,190,0.26) 56%, rgba(94,230,224,0.18) 63%, rgba(94,230,224,0.07) 71%, transparent 78%)', backgroundSize: '300% 300%', mixBlendMode: 'overlay' };
+export function Foil({ lean, quiet }) {
+  const at = useTransform([lean.y, lean.x], ([a, b]) => `${within(50 + a * 2.2)}% ${within(50 + b * 3)}%`);
+  const back = useTransform([lean.y, lean.x], ([a, b]) => `${within(50 - a * 2)}% ${within(50 - b * 3)}%`);
+  return (
+    <>
+      <motion.div style={{ ...IRIS, opacity: quiet ? 0.16 : 0.2, backgroundPosition: at }} />
+      <motion.div style={{ ...RIBBON, opacity: quiet ? 0.55 : 0.9, backgroundPosition: back }} />
+    </>
+  );
+}
+
 export function Entry({ card, lean, wide }) {
   const set = CARD_SETS.cut; const look = wide ? { name: 'tl' } : { ...(CUT_LOOKS[set.look[card.id]] || CUT_LOOKS.corner), ...set.spot?.[card.id] }; // the card's own rule (Card in PackGame.jsx): its layout, then its own place for the object. His note, 8 Dec: "Position of the object in the card game has improved. Let's use the same positioning for our passbook"
   const face = `${set.dir}/${card.id}.webp`; const pic = wide ? { left: 146.5, top: -71.5, width: 221.4, height: 309.6 } : cutBox(look, set.nudge[card.id]); // sideways, the picture at 85%, its object's middle 255 across and 105 down
@@ -31,13 +50,11 @@ export function Entry({ card, lean, wide }) {
   const small = { margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', color: WHITE };
   return (
     <div style={{ ...fill, background: set.ground[card.id] }}>
-      {/* the page is foil too: the film right across it, thin, and its ribbon of light, both under the words, so the words stay white on a ground that only changes its colour a little (his note, 8 Dec: "these are really cool, shiny pages, they should give off that vibe") */}
-      <motion.div style={{ ...IRIS, opacity: 0.2, backgroundPosition: at }} />
-      <motion.div style={{ ...IRIS_LIGHT, opacity: 0.75, backgroundPosition: back }} />
+      <Foil lean={lean} />
       <motion.img src={face} alt="" draggable={false} style={{ position: 'absolute', ...pic, x, y, maxWidth: 'none' /* wider than the page */, objectFit: 'cover' }} />
       <motion.div style={{ ...IRIS, ...onObject, opacity: up, backgroundPosition: at }} />
       <motion.div style={{ ...IRIS_LIGHT, ...onObject, backgroundPosition: back }} />
-      <motion.div style={{ ...onObject, mixBlendMode: 'screen', background: glare }} />
+      <motion.div style={{ ...onObject, background: glare }} /> {/* white, so no blend is needed: screened white is white */}
       <div style={{ position: 'absolute', left: 25.2, ...(look.words === 'foot' ? { bottom: 20 } : { top: look.name === 'tl' ? 46 : 28.4 }), width: wide ? 180 : 192.5, display: 'flex', flexDirection: 'column', gap: 3.15 }}>
         <p style={{ margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 17.45, lineHeight: '23.27px', letterSpacing: '0.35px', color: WHITE }}>{card.say}</p>
         <p style={small}>{card.stat}</p>

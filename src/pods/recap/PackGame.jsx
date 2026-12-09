@@ -1385,4 +1385,4 @@ export default function PackGame({ onClose }) {
 }
 
 // For the passbook game (PassbookGame.jsx): its pages are the cut-out cards laid as pages, under the same film.
-export { CARD_SETS, CUT_LOOKS, CloseGlyph, IRIS, IRIS_LIGHT, WASH, cutBox, wash };
+export { CARD_SETS, CUT_LOOKS, CloseGlyph, IRIS, IRIS_LIGHT, ShareAction, WASH, cutBox, wash };
