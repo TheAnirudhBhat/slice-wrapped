@@ -27,7 +27,10 @@ const H1 = type(32, 40, 500, 0); // DLS Header/H1
 // below), stay as they are. focus: a card has been picked, so the row steps back. top: the card last picked, kept over the
 // others on its way home.
 export const ROW = 0.26;
-const lookOf = (kind) => (kind === 'arc' || kind === 'rows' ? kind : 'line');
+// The straight row ('shelf', the default) is now the same tight row as the one under the big card while you flip, not this
+// page's own end-to-end one (his note, 9 Dec: "the straight row at the end should match the stack while the cards are leaving,
+// it's too wide on the last page"). 'line' is left for the fan only.
+const lookOf = (kind) => (kind === 'arc' || kind === 'rows' || kind === 'shelf' ? kind : 'line');
 export function rowOf(i, n, h, foot, wide, focus, top, kind = 'fan') {
   const look = lookOf(kind); const pitch = Math.min(W * ROW * 0.62, (wide - 48 - W * ROW) / Math.max(1, n - 1));
   const r = look === 'line' ? { x: (i - (n - 1) / 2) * pitch, dy: 0, rotate: 0, scale: ROW } : rowLook(look, i, n, wide, ROW);
