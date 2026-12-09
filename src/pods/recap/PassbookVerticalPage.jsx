@@ -1,6 +1,7 @@
 // What is on the vertical passbook's pages and boards (PassbookVerticalGame.jsx turns them, and says what the game is).
 // A page's matter is drawn 370 x 272, upright; Side turns it into the book's own frame, where the spine is at the left.
 import React from 'react';
+import { copyFor } from './copy.js';
 import { motion, useTransform } from 'framer-motion';
 import { USERS, deal } from './wrap.js';
 import { CARD_SETS, IRIS, IRIS_LIGHT } from './PackGame.jsx';
@@ -131,38 +132,24 @@ const Top = ({ c, no, lean, white }) => {
 // with a large personal thing was "clean" but had "too much white space" and "too much redundant data"; the page with only a
 // heading and a subheading was "way, way too simple".
 // Put the two side by side as a switch, he picked the first ("Heading and subheading"), so it is the default.
-//   simple    (the default) the line and the stat (Words): nothing else
-//   personal  the line, and at the foot the one thing of the user's own that the entry is about, large, with one
-//             line under it. Which thing is read off the entry's own data (wrap.js), so any user's entry fills it:
-//               logos  the entry names brands (card.logos): their official logos, in circles; a brand with no logo shows its initial
-//               run    the streak: a dot a day (only the streak has a run of days)
-//               big    every other entry: the user's own word or number, set large: the friend's name, the count, the amount
-//             Nothing is said twice: the token is not one the line above already says (the date in "14 March woke up and chose
-//             you" gives way to the number), and the line under it drops the token ("86 payments", under "Rahul").
-const personal = (c) => {
-  if (c.logos.length) return { kind: 'logos', caption: c.stat };
-  if (c.id === 'streak') return { kind: 'run', days: parseInt(c.stat, 10) || 0, caption: [c.stat, c.more].filter(Boolean).join(', ') };
-  const own = c.hero[0] && c.hero[0].length <= 14 && !c.say.includes(c.hero[0]) ? c.hero[0] : c.short[0]; // the hero's first part when it is the user's own thing (a name, a number) and not a sentence, nor already in the line; else the number
-  const caption = c.stat.startsWith(own) ? c.stat.slice(own.length).trim() : c.stat.endsWith(own) ? c.stat.slice(0, -own.length).replace(/\s+(to|at|on|from|in|of)\s*$/, '').trim() : own === c.short[0] ? c.short[1] : c.stat;
-  return { kind: 'big', token: own, caption };
-};
-// The personal thing is sized to fill the page under the line. The token's size by its length: 80/88, then Display/Medium,
-// Display/Small and Header/H1. (80/88 continues the display scale's step; the DLS has a Display/Large whose size is not in the
-// skill's notes, so it wants checking against the library.)
-const BIG = [[5, 80, 88], [7, 64, 72], [9, 48, 56], [99, 32, 40]];
+// Both presentations use the same heading/subtext pair in either copy order.
+// The personal presentation also keeps brand logos or streak dots as visual details.
+const personal = (c) => c.logos.length ? { kind: 'logos' }
+  : c.id === 'streak' ? { kind: 'run', days: parseInt(c.short[0], 10) || 0 }
+    : { kind: 'text' };
 const DOT = [[16, 16, 6], [48, 14, 6], [100, 10, 6], [9999, 8, 5]]; // a run's dots by how many days: up to n days, a dot this wide, this far apart
-const Bottom = ({ c, lean, white, rich }) => {
+const Bottom = ({ c, lean, white, rich, lead }) => {
+  const copy = copyFor(c, lead);
   const g = CARD_SETS.cut.ground[c.id];
-  if (!rich) return <div style={face(white, g, true)}><Light lean={lean} white={white} /><Words head={c.say} sub={c.stat} logos={c.logos} /></div>;
+  if (!rich) return <div style={face(white, g, true)}><Light lean={lean} white={white} /><Words head={copy.heading} sub={copy.subtext} logos={c.logos} /></div>;
   const own = personal(c); const ink = white ? g : '#FFFFFF'; // on a white page the personal thing is in the entry's colour, which ties it to the page above
-  const [, size, line] = BIG.find(([n]) => (own.token || '').length <= n); const [, dot, gap] = DOT.find(([n]) => (own.days || 0) <= n);
+  const [, dot, gap] = DOT.find(([n]) => (own.days || 0) <= n);
   const disc = c.logos.length === 1 ? 96 : c.logos.length <= 3 ? 72 : 64; // one brand's logo is large; several share the row
   return (
     <div style={face(white, g, true)}>
       <Light lean={lean} white={white} />
-      <p style={{ position: 'absolute', left: 24, right: 24, top: 24, ...T.h2 }}>{c.say}</p>
+      <p style={{ position: 'absolute', left: 24, right: 24, top: 24, ...T.h2 }}>{copy.heading}</p>
       <div style={{ position: 'absolute', left: 24, right: 24, bottom: 22 }}>
-        {own.kind === 'big' && <p style={{ margin: 0, fontWeight: 500, fontSize: size, lineHeight: `${line}px`, letterSpacing: size > 32 ? `${-size / 100}px` : 0, color: ink, whiteSpace: 'nowrap' }}>{own.token}</p>}
         {own.kind === 'logos' && (
           <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
             {c.logos.slice(0, 4).map((l) => (
@@ -173,7 +160,7 @@ const Bottom = ({ c, lean, white, rich }) => {
           </div>
         )}
         {own.kind === 'run' && <div style={{ display: 'flex', flexWrap: 'wrap', gap, marginBottom: 12 }}>{Array.from({ length: Math.min(own.days, 125) }, (_, k) => <i key={k} style={{ width: dot, height: dot, borderRadius: dot / 2, background: ink }} />)}</div>} {/* 125 small dots is five rows; a longer run stops there */}
-        <p style={{ ...T.body, opacity: 0.7 }}>{own.caption}</p>
+        <p style={{ ...T.body, opacity: 0.7 }}>{copy.subtext}</p>
       </div>
     </div>
   );
@@ -182,10 +169,10 @@ const Bottom = ({ c, lean, white, rich }) => {
 const HOLDER = 'Aditi Rao';
 const Holder = ({ lean }) => <div style={face(true)}><Light lean={lean} white /><Holo size={44} lean={lean} style={{ right: 24, top: 24 }} /><Words head={HOLDER} sub="Year in slice 2026" /></div>;
 // The first page: the statement begins.
-const Intro = ({ count, lean }) => <div style={face(false, V500)}><Light lean={lean} /><Words head="Your year, on the record." sub={`${count} entries, 1 Jan to 30 Nov 2026`} /></div>;
+const Intro = ({ count, lean }) => <div style={face(false, V500)}><Light lean={lean} /><Words head="Your year on the record" sub={`${count} entries from 1 Jan to 30 Nov 2026`} /></div>;
 // The last opening: a term, as a real one prints inside its back cover, and the book's last line. The words are a first go.
-const Terms = ({ lean }) => <div style={face(true)}><Light lean={lean} white /><Words head="Not transferable." sub="Bragging rights are." /></div>;
-const Last = ({ count, lean }) => <div style={face(false, V500)}><Light lean={lean} /><Words head="That's all, folks." sub={`${count} entries. One good year. See you in 2027.`} /></div>;
+const Terms = ({ lean }) => <div style={face(true)}><Light lean={lean} white /><Words head="Not transferable" sub="Bragging rights are" /></div>;
+const Last = ({ count, lean }) => <div style={face(false, V500)}><Light lean={lean} /><Words head="That's a wrap" sub={`${count} entries from a year worth keeping`} /></div>;
 // The boards' outsides: the material, and white foil on it. The spine runs along the top of the front and the foot of the back.
 const foil = { filter: 'drop-shadow(0 0.6px 0 rgba(255,255,255,0.18)) drop-shadow(0 -0.5px 0 rgba(0,0,0,0.35))' };
 const Material = () => <img src={COVER.art} alt="" draggable={false} style={{ ...fill, width: '100%', height: '100%', objectFit: 'cover' }} />;

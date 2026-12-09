@@ -52,7 +52,7 @@ export default function SummaryCard({ hand, art, box, high, foot, wide, under, c
           <div style={{ position: 'absolute', inset: 0, borderRadius: 16, boxShadow: 'inset 0 0 0 5px rgba(255,255,255,0.28), inset 0 0 0 6px rgba(0,0,0,0.25)' }} />
         </div>
       </motion.div>
-      <p style={{ margin: '20px 24px 0', textAlign: 'center', fontFamily: FONT, fontWeight: 400, fontSize: 14, lineHeight: '20px', letterSpacing: '0.28px', color: 'var(--text-secondary)' }}>{hand.length} cards, all yours. Tap one for a closer look.</p>
+      <p style={{ margin: '20px 24px 0', textAlign: 'center', fontFamily: FONT, fontWeight: 400, fontSize: 14, lineHeight: '20px', letterSpacing: '0.28px', color: 'var(--text-secondary)' }}>Tap any of your {hand.length} cards for a closer look</p>
     </motion.div>
   );
 }

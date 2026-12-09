@@ -36,6 +36,9 @@
          query), where the app is full-bleed and the React splash lands exactly on
          top of it; Splash.jsx removes this node once it has mounted. -->
     <link rel="preload" href="/assets/splash_logo.svg" as="image" />
+    <link rel="preload" href="/assets/splash_logo.svg" as="image" crossorigin="anonymous" />
+    <link rel="preload" href="/assets/icons/profile_close.svg" as="image" crossorigin="anonymous" />
+    <link rel="preload" href="/assets/icons/share.svg" as="image" crossorigin="anonymous" />
     <style>
       #splash { display: none; }
       @media (max-width: 600px), (display-mode: standalone) {

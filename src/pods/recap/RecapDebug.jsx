@@ -11,7 +11,7 @@ const OPTIONS = [
   ['Card pack: user', 'user', [['heavy', 'Power user'], ['regular', 'Regular'], ['light', 'Light']], ['pack', 'book', 'vbook']],
   ['Card pack: layout', 'layout', [['corner', 'Words on top'], ['inside', 'Words in card']], ['pack']],
   ['Card pack: table (words in card)', 'tableTop', [['off', 'None'], ['round', 'Round table'], ['flat', 'Straight table'], ['mat', 'Mat'], ['slab', 'Slab']], ['pack']],
-  ['Card pack: text', 'lead', [['quirk', 'Quirk first'], ['stat', 'Stat first']], ['pack']],
+  ['Insight: text', 'lead', [['quirk', 'Quirk first'], ['stat', 'Stat first']], ['pack', 'book', 'vbook']],
   ['Card pack: cut', 'cut', [['finger', 'Follows your finger'], ['straight', 'Straight']], ['pack']],
   ['Card pack: pagination', 'progress', [['dots', 'On'], ['off', 'Off']], ['pack']],
   ['Card pack: open card', 'open', [['same', 'Same place'], ['varied', 'Different each time']], ['pack']],

@@ -23,8 +23,16 @@ import RecapGame from './pods/recap/RecapGame.jsx';
 import RecapDebug from './pods/recap/RecapDebug.jsx';
 import './index.css';
 import { initHaptics } from './utils/haptics.js';
+import { preloadImages } from './boot.js';
+import { recapAssets } from './pods/recap/assets.js';
+import { loadSettings, subscribeSettings } from './pods/recap/data.js';
 
 initHaptics(); // a light tick on every button, proto-wide
+
+const recapPreload = recapAssets(loadSettings());
+preloadImages(recapPreload);
+const stopPreloading = subscribeSettings((opts) => { preloadImages(recapAssets(opts)); });
+if (import.meta.hot) import.meta.hot.dispose(stopPreloading);
 
 // Agentation: click any element → annotate → emit structured markdown the user
 // can paste back. Mandatory in every slice proto per slice-design skill rules
@@ -87,10 +95,10 @@ if (params.has('playground') && !(playgroundParam || '').startsWith('screen:')) 
     </React.Suspense>
   );
 } else if ((playgroundParam || '').startsWith('screen:')) {
-  root = <App extraL1={RECAP_L1} initialPod={playgroundParam.slice('screen:'.length)} />;
+  root = <App extraL1={RECAP_L1} preload={recapPreload} initialPod={playgroundParam.slice('screen:'.length)} />;
 } else {
   // the debug panel is always on in this project: it holds the recap game's style, language and HUD options
-  root = <App extraL1={RECAP_L1} debug debugContent={<RecapDebug />} initialDebugOpen />;
+  root = <App extraL1={RECAP_L1} preload={recapPreload} debug debugContent={<RecapDebug />} initialDebugOpen />;
 }
 
 // Image cache (public/sw.js) — production only, so the dev server never serves a

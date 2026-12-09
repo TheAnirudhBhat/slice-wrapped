@@ -2,6 +2,7 @@
 // A page is 246 x 344, the card's own units, so the cut-out set's layouts (CUT_LOOKS, cutBox in PackGame.jsx) fit it as they are.
 // Edge to edge: a page is its colour right to its edges, with no outline, frame or rounding of its own (the Leaf clips the corners).
 // His note, 8 Dec: "in the book, it doesn't really apply. The pages should look edge-to-edge and silky smooth."
+import { copyFor } from './copy.js';
 import React from 'react';
 import { motion, useTransform } from 'framer-motion';
 import { WHITE } from '../../tokens.js';
@@ -17,8 +18,6 @@ const within = (v) => Math.round(Math.max(0, Math.min(100, v)) * 2) / 2; // a sl
 // As on the card (Card in PackGame.jsx): the object floats a little above the page and slides with the lean, and the film is on
 // the object only, each layer masked by the picture, so the flat colour behind the words stays flat (his note on the cards:
 // "The shine seems to be reducing the legibility of text"). Nothing moves by itself: every value is read off the lean.
-// wide: the hot streak's upper page (the book is turned sideways for it, and its run of days is on the lower page, StreakDays), drawn 344 x 246: the entry's own words
-// and object, and along the foot the run itself, a dot a day from its first date to its last, the two dates at the ends.
 // A page's foil, right across it: the film, thin, and its ribbon of light, each placed by the lean. It is under the words on
 // a page's front, so they stay white on a ground that only changes its colour a little (his note, 8 Dec: "these are really
 // cool, shiny pages, they should give off that vibe"), and it is all there is on a page's back, where it is quieter still
@@ -38,9 +37,29 @@ export function Foil({ lean, quiet }) {
   );
 }
 
-export function Entry({ card, lean, wide }) {
-  const set = CARD_SETS.cut; const look = wide ? { name: 'tl' } : { ...(CUT_LOOKS[set.look[card.id]] || CUT_LOOKS.corner), ...set.spot?.[card.id] }; // the card's own rule (Card in PackGame.jsx): its layout, then its own place for the object. His note, 8 Dec: "Position of the object in the card game has improved. Let's use the same positioning for our passbook"
-  const face = `${set.dir}/${card.id}.webp`; const pic = wide ? { left: 146.5, top: -71.5, width: 221.4, height: 309.6 } : cutBox(look, set.nudge[card.id]); // sideways, the picture at 85%, its object's middle 255 across and 105 down
+export function Entry({ card, lean, wide, lead }) {
+  return wide ? <StreakHeading card={card} lean={lean} lead={lead} /> : <EntryArt card={card} lean={lean} lead={lead} />;
+}
+
+// Only the regular passbook's two-page streak: the words get the whole upper page.
+function StreakHeading({ card, lean, lead }) {
+  const copy = copyFor(card, lead);
+  return (
+    <div data-passbook-streak="heading" style={{ ...fill, background: CARD_SETS.cut.ground[card.id], color: WHITE, fontFamily: FONT }}>
+      <Foil lean={lean} />
+      <span style={{ position: 'absolute', left: 32, top: 32, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px' }}>{card.name}</span>
+      <div style={{ position: 'absolute', inset: '72px 32px 32px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
+        <p style={{ margin: 0, fontWeight: 500, fontSize: 26, lineHeight: '33px', letterSpacing: '0.35px' }}>{copy.heading.replace(/\s+/g, ' ')}</p>
+        <p style={{ margin: 0, fontSize: 14, lineHeight: '20px', letterSpacing: '0.22px' }}>{copy.subtext}</p>
+      </div>
+    </div>
+  );
+}
+
+function EntryArt({ card, lean, lead }) {
+  const copy = copyFor(card, lead);
+  const set = CARD_SETS.cut; const look = { ...(CUT_LOOKS[set.look[card.id]] || CUT_LOOKS.corner), ...set.spot?.[card.id] }; // the card's own rule (Card in PackGame.jsx): its layout, then its own place for the object. His note, 8 Dec: "Position of the object in the card game has improved. Let's use the same positioning for our passbook"
+  const face = `${set.dir}/${card.id}.webp`; const pic = cutBox(look, set.nudge[card.id]);
   const x = useTransform(lean.y, (a) => a * 0.12); const y = useTransform(lean.x, (b) => -b * 0.12); // the card's 0.12px a degree (it was 0.45: "way too much.. make it very subtle")
   const at = useTransform([lean.y, lean.x], ([a, b]) => `${within(50 + a * 2.2)}% ${within(50 + b * 3)}%`); // the film: a few degrees is a new colour
   const back = useTransform([lean.y, lean.x], ([a, b]) => `${within(50 - a * 2)}% ${within(50 - b * 3)}%`); // its ribbon of light, the other way
@@ -55,9 +74,9 @@ export function Entry({ card, lean, wide }) {
       <motion.div style={{ ...IRIS, ...onObject, opacity: up, backgroundPosition: at }} />
       <motion.div style={{ ...IRIS_LIGHT, ...onObject, backgroundPosition: back }} />
       <motion.div style={{ ...onObject, background: glare }} /> {/* white, so no blend is needed: screened white is white */}
-      <div style={{ position: 'absolute', left: 25.2, ...(look.words === 'foot' ? { bottom: 20 } : { top: look.name === 'tl' ? 46 : 28.4 }), width: wide ? 180 : 192.5, display: 'flex', flexDirection: 'column', gap: 3.15 }}>
-        <p style={{ margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 17.45, lineHeight: '23.27px', letterSpacing: '0.35px', color: WHITE }}>{card.say}</p>
-        <p style={small}>{card.stat}</p>
+      <div style={{ position: 'absolute', left: 25.2, ...(look.words === 'foot' ? { bottom: 20 } : { top: look.name === 'tl' ? 46 : 28.4 }), width: 192.5, display: 'flex', flexDirection: 'column', gap: 3.15 }}>
+        <p style={{ margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 17.45, lineHeight: '23.27px', letterSpacing: '0.35px', color: WHITE }}>{copy.heading}</p>
+        <p style={small}>{copy.subtext}</p>
       </div>
       <span style={{ ...small, position: 'absolute', ...(look.name === 'tl' ? { left: 25.2, top: 22 } : look.name === 'br' ? { right: 23.25, bottom: 15.8 } : { left: 23.25, bottom: 15.8 }) }}>{card.name}</span>
     </div>
@@ -70,19 +89,17 @@ export function Entry({ card, lean, wide }) {
 // both sides for that", and of the hot streak, "it's only taking one page, even in the vertical. It can actually be on both
 // pages". Nothing is put across the spine itself, where the fold would cut it.
 
-// The hot streak's lower page (its upper page is the entry itself, Entry wide): the run as a calendar, a dot a day, seven to
-// a row like weeks, with the day it began over the first dot and the day it ended under the last.
+// A dot per day, spread across the lower page with the same 32px inset as the heading.
 export function StreakDays({ card, lean }) {
-  const days = parseInt(card.stat, 10); const [from, to] = card.more.split(' to ');
-  const cols = Math.max(7, Math.ceil(days / 6)); const pitch = Math.min(30, 220 / cols); const dot = pitch * 0.66; const rows = Math.ceil(days / cols); // six rows at most: a longer run gets more, smaller dots to a row
-  const wide = (cols - 1) * pitch + dot; const high = (rows - 1) * pitch + dot; const left = (344 - wide) / 2; const top = (246 - high) / 2;
-  const small = { position: 'absolute', margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', color: WHITE };
+  const days = Math.max(1, parseInt(card.short[0], 10) || 1);
+  const cols = Math.min(days, Math.max(7, Math.ceil(days / 6))); const rows = Math.ceil(days / cols);
+  const dot = Math.min(24, 280 / (cols * 1.5), 182 / (rows * 1.4));
   return (
-    <div style={{ ...fill, background: CARD_SETS.cut.ground[card.id] }}>
+    <div data-passbook-streak="days" style={{ ...fill, background: CARD_SETS.cut.ground[card.id] }}>
       <Foil lean={lean} />
-      <span style={{ ...small, left, top: top - 24 }}>{from}</span>
-      {Array.from({ length: days }, (_, k) => <i key={k} style={{ position: 'absolute', left: left + (k % cols) * pitch, top: top + Math.floor(k / cols) * pitch, width: dot, height: dot, borderRadius: dot / 2, background: WHITE, opacity: 0.92 }} />)}
-      <span style={{ ...small, right: 344 - left - wide, top: top + high + 8 }}>{to}</span>
+      <div role="img" aria-label={`${days} consecutive days · ${card.more}`} style={{ position: 'absolute', inset: 32, display: 'grid', gridTemplateColumns: `repeat(${cols}, ${dot}px)`, gridTemplateRows: `repeat(${rows}, ${dot}px)`, justifyContent: 'space-between', alignContent: 'space-between' }}>
+        {Array.from({ length: days }, (_, k) => <i key={k} style={{ width: dot, height: dot, borderRadius: '50%', background: WHITE, opacity: 0.92 }} />)}
+      </div>
     </div>
   );
 }

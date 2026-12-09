@@ -41,6 +41,7 @@ export const SHELL_IMAGES = [
   '/assets/icons/profile_about.svg',
   '/assets/icons/profile_action_centre.svg',
   '/assets/icons/profile_close.svg',
+  '/assets/icons/share.svg',
   '/assets/icons/profile_help.svg',
   '/assets/icons/profile_pricing.svg',
   '/assets/icons/profile_settings.svg',
@@ -63,9 +64,9 @@ const fetchImage = (src, cors, tries = 2) =>
   new Promise((done) => {
     const im = new Image();
     if (cors) im.crossOrigin = 'anonymous';
-    im.onload = () => {
+    im.onload = async () => {
       KEEP.push(im);
-      im.decode?.().catch(() => {});
+      await im.decode?.().catch(() => {});
       done();
     };
     im.onerror = () => (tries > 1 ? fetchImage(src, cors, tries - 1).then(done) : done());
@@ -90,8 +91,13 @@ if (typeof document !== 'undefined') {
 // fetches in CORS mode, which a plain <img> fetch can't serve: without the CORS copy
 // every mask icon was fetched again after the splash, and popped in late (or not at
 // all). Masks = every SVG, and the one PNG drawn as a mask (spark's empty slot ring).
-const MASK = /\.svg$|slot_empty_ring\.png$/;
-const loadImage = (src) => Promise.all([fetchImage(src, false), MASK.test(src) && fetchImage(src, true)]);
+const MASK = /\.svg$|slot_empty_ring\.png$|\/recap\/cards-cut\/.*\.webp$/;
+const IMAGES = new Map();
+const loadImage = (src) => {
+  if (!IMAGES.has(src)) IMAGES.set(src, Promise.all([fetchImage(src, false), MASK.test(src) && fetchImage(src, true)]));
+  return IMAGES.get(src);
+};
+export const preloadImages = (sources) => Promise.all([...new Set(sources)].map(loadImage));
 
 // Fonts + the shell's images + a project's own list + every <img> already in the
 // DOM (all L0 pods mount on load). Resolves once, on mount. `progress` (0–1)

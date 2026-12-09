@@ -258,7 +258,7 @@ export default function PassbookVerticalGame({ onClose, opts }) {
   const hint = at === 0 ? 'Tap or swipe up to open the passbook' : at === 1 ? 'Tap or swipe up to turn the page' : at === last ? 'Tap or swipe up to close the book' : '';
   const no = (k) => String(k + 1).padStart(2, '0');
   const rich = opts.vbookText === 'personal'; // the bottom page: a heading and a subheading (the default, his pick of the two on 9 Dec), or the line and a large personal thing
-  const front = (j) => (j === 0 ? <Cover lean={lean} /> : j === last ? <Last count={N} lean={lean} /> : j === 1 ? <Intro count={N} lean={lean} /> : <Bottom c={hand[j - 2]} lean={lean} white={pages !== 'colour'} rich={rich} />);
+  const front = (j) => (j === 0 ? <Cover lean={lean} /> : j === last ? <Last count={N} lean={lean} /> : j === 1 ? <Intro count={N} lean={lean} /> : <Bottom c={hand[j - 2]} lean={lean} white={pages !== 'colour'} rich={rich} lead={opts.lead} />);
   const back = (j) => (j === 0 ? <Holder lean={lean} /> : j === last ? <Back lean={lean} /> : j === N + 1 ? <Terms lean={lean} /> : <Top c={hand[j - 1]} no={no(j - 1)} lean={lean} white={pages === 'white'} />);
 
   return (

@@ -17,6 +17,7 @@ import { loadSettings, subscribeSettings } from './data.js';
 import { IPHONE, tick } from '../../utils/haptics.js';
 import { askMotion } from '../../utils/motion.js';
 import { USERS, deal, tie } from './wrap.js';
+import { copyFor } from './copy.js';
 import { TUCK_NOTCH, TuckBack, TuckFront, useTuck } from './TuckBox.jsx';
 import SummaryCard, { rowOf } from './SummaryCard.jsx';
 
@@ -560,7 +561,7 @@ function Hero({ card, words }) {
   );
 }
 
-function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPick, loose, onLean, flip = FLIP, foil, iris, words, still = null, pull = null, title = 0 }) {
+function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, calm, onPick, loose, onLean, flip = FLIP, foil, iris, words, still = null, pull = null, title = 0 }) {
   const { zIndex, rotateY, opacity = 1, ...place } = pose;
   const inCard = !!words; const [tone, setTone] = useState(null); // the foot tint, for the 'Words in card' layout
   // The card's fade is put on its two faces, not on the card: the card keeps its 3D (preserve-3d) for the turn, and iPhone
@@ -638,7 +639,7 @@ function Card({ card, set, back, pose, move, tilt, active, wait = 0, calm, onPic
           {set.cut ? <motion.img src={face} alt="" decoding="sync" draggable={false} style={{ position: 'absolute', ...pic, maxWidth: 'none' /* the app caps images at their container's width, and this one is wider than the card */, objectFit: 'cover', x: floatX, y: floatY }} />
             : <img src={face} alt="" decoding="sync" draggable={false} style={{ ...art, transform: lift ? `translateY(-${lift}%)` : sink ? `scale(${1 + sink / 100})` : undefined, transformOrigin: sink ? '50% 0%' : undefined }} />}
           {set.personal && SLOTS[card.id] && card.logos.slice(0, SLOTS[card.id].length).map((l, k) => <InGlass key={l.name} {...l} at={SLOTS[card.id][k]} />)}
-          {set.personal && <Hero card={card} words={!!words} />}
+          {set.personal && !words && <Hero card={{ ...card, hero: [copyFor(card, lead).heading, ''] }} words={false} />}
           {still != null && <div style={{ ...QUIET, backgroundPosition: `${20 + ((still * 37) % 60)}% 0, 0 0` }} />}
           {still == null && <motion.div key={iris ? 'film' : 'holo'} style={iris ? { ...IRIS, ...onObject, opacity: irisUp, backgroundPosition: irisAt } : { ...HOLO, ...onObject, opacity: holoUp, backgroundPosition: holoAt }} />}
           {still == null && <motion.div key={iris ? 'light' : 'sheen'} style={iris ? { ...IRIS_LIGHT, ...onObject, backgroundPosition: irisBack } : { ...SHEEN, ...onObject, opacity: sheenUp, backgroundPosition: holoAt }} />}
@@ -1089,7 +1090,8 @@ export default function PackGame({ onClose }) {
   const share = async () => {
     tick();
     const one = shown || picked; // a single card is up: share that card
-    const line = one ? `${one.say} ${one.stat}. My 2026 on slice.` : `My 2026 on slice: ${hand.slice(0, 3).map((c) => c.award).join(', ')}.`;
+    const copy = one && copyFor(one, statFirst ? 'stat' : 'quirk');
+    const line = copy ? `${copy.heading} — ${copy.subtext} · My 2026 on slice` : `My 2026 on slice · ${hand.slice(0, 3).map((c) => c.award).join(' · ')}`;
     try {
       if (navigator.share) await navigator.share({ text: line });
       else { await navigator.clipboard.writeText(line); setCopied(true); setTimeout(() => setCopied(false), 1600); }
@@ -1298,7 +1300,7 @@ export default function PackGame({ onClose }) {
           {/* the first screen says what to do, not what this is (his note, 8 Dec: "more oriented with what I have to do on this page.. we don't have to be heavy on the upfront slice wrapped") */}
           {/* In 'Words in card' the first screen's words are centred, 24 under the app bar, as in his Figma frame (node 112:1223); the line under the heading has no full stop there, so it has none anywhere. */}
           {/* two versions (debug panel, Card pack: text): the quirk leads with the stat under it, or the stat leads and the quirk sits under it */}
-          {shown && layout !== 'inside' && <><h1 style={H1}>{statFirst ? shown.stat : shown.say}</h1><p style={BODY}>{statFirst ? shown.say : shown.stat}</p></>}
+          {shown && layout !== 'inside' && <div data-insight-copy={shown.id}><h1 style={H1}>{copyFor(shown, statFirst ? 'stat' : 'quirk').heading}</h1><p style={BODY}>{copyFor(shown, statFirst ? 'stat' : 'quirk').subtext}</p></div>}
         </motion.div>
       </AnimatePresence>
 
@@ -1323,7 +1325,7 @@ export default function PackGame({ onClose }) {
             {done && !picked && !summary && (
               <motion.div key="wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={{ duration: 0.45 * SLOW, ease: 'easeOut', delay: calm ? 0 : 0.1 * SLOW }} style={{ position: 'absolute', left: 24, right: 24, top: under + 16, pointerEvents: 'none' }}>
                 {/* measured here, not on the motion.div: a ref on AnimatePresence's own child makes React 18 warn */}
-                <div ref={wrapUp}><h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{tie(`${N} cards, all yours. Tap one for a closer look.`)}</p></div>
+                <div ref={wrapUp}><h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{tie(`Tap any of your ${N} cards for a closer look`)}</p></div>
               </motion.div>
             )}
           </AnimatePresence>
@@ -1346,7 +1348,7 @@ export default function PackGame({ onClose }) {
             const fan = (k) => ({ duration: 0.45 * SLOW, ease: [0.2, 0.8, 0.3, 1], delay: (dealt + (k - 1) * 0.012) * SLOW }); // the pile opening into the fan, once it has landed
             const row = layout === 'inside' && open && !done && !fresh && i !== step; // 'Words in card': the cards of the row, and the one leaving, move on one smooth curve, not a spring (his note: cards "should come and go at the bottom elegantly")
             const move = calm ? { duration: 0 } : !open ? (tucked ? { duration: 0.56 * SLOW, ease: [0.3, 0.9, 0.3, 1] } : { duration: 0.2 }) : fresh ? { duration: 0.8 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : open && !done && i < step ? { duration: EXIT * SLOW, ease: [0.5, 0, 0.9, 0.6], opacity: { delay: 0.03 * SLOW } } : across ? { duration: (backing ? BACK_IN : 0.7) * SLOW, ease: [0.45, 0, 0.3, 1], delay: hold * SLOW, opacity: { duration: 0.25 * SLOW, delay: hold * SLOW }, skewX: { duration: 0.2 * SLOW, delay: hold * SLOW }, scaleY: { duration: 0.2 * SLOW, delay: hold * SLOW } } : row && dealt ? { duration: dealt * SLOW, ease: [0.45, 0, 0.3, 1], x: fan(i), rotate: fan(i), skewX: fan(i), scaleY: fan(i) } : row ? { duration: (backing ? 0.35 : 0.6) * SLOW, ease: [0.45, 0, 0.3, 1], delay: (i > step ? (i - step - 1) * 0.02 : 0) * SLOW, opacity: { duration: 0.3 * SLOW, delay: 0.1 * SLOW } } : done ? { duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } }; // the last page: one short glide each, 25ms apart, no spring (twelve springs at once were the slow part)
-            return <Card key={card.id} card={card} set={set} back={backArtNow} pose={pose} move={move} tilt={tilt} pull={open && !done && i === step ? pull : null} still={live ? null : i} active={(open && !done && (i === step || fresh)) || focus === i} wait={across ? 180 + hold * 1000 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} words={layout === 'inside' ? { lead: set.personal ? card.foot[0] : statFirst ? card.stat : card.say, sub: set.personal ? card.foot[1] : statFirst ? card.say : card.stat, on: (open && !done && i === step && flipped) || focus === i } : null} foil={done ? focus === i : i === step || i === step + 1} title={done && cols === 2 && !summary && focus !== i ? grid.size : 0} />;
+            return <Card key={card.id} card={card} lead={statFirst ? 'stat' : 'quirk'} set={set} back={backArtNow} pose={pose} move={move} tilt={tilt} pull={open && !done && i === step ? pull : null} still={live ? null : i} active={(open && !done && (i === step || fresh)) || focus === i} wait={across ? 180 + hold * 1000 : 0} calm={calm} onPick={done && focus == null ? () => pick(i) : undefined} loose={done && focus === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} words={layout === 'inside' ? { lead: copyFor(card, statFirst ? 'stat' : 'quirk').heading, sub: copyFor(card, statFirst ? 'stat' : 'quirk').subtext, on: (open && !done && i === step && flipped) || focus === i } : null} foil={done ? focus === i : i === step || i === step + 1} title={done && cols === 2 && !summary && focus !== i ? grid.size : 0} />;
           })}
         </div>
       )}
@@ -1413,3 +1415,15 @@ export default function PackGame({ onClose }) {
 
 // For the passbook game (PassbookGame.jsx): its pages are the cut-out cards laid as pages, under the same film.
 export { CARD_SETS, CUT_LOOKS, CloseGlyph, IRIS, IRIS_LIGHT, ShareAction, WASH, cutBox, wash };
+
+export function packAssets(opts, hand) {
+  const set = CARD_SETS[opts.cardSet] || CARD_SETS.named;
+  const pack = PACKS[opts.packLook] || PACKS.lockup;
+  return [
+    ...hand.map((card) => faceOf(set, card)),
+    ...hand.flatMap((card) => card.logos.map((brand) => brand.logo)),
+    ...(pack.tuck ? ['/recap/covers/valentino.webp', '/recap/box/inside.webp'] : [pack.src]),
+    opts.cardBack === 'simple' ? null : BACKS[opts.cardBack] || BACK_ART,
+    '/assets/gen_hand.svg',
+  ].filter(Boolean);
+}
