@@ -98,8 +98,8 @@ const SETTINGS_KEY = 'slice.recap2026.settings';
 // renamed for the same reason as before). packArt, before that: which pack the card pack shows. (It was called `pack`; renamed on 8 Dec so that a choice saved while the options were
 // being tried no longer hides the default, his "slice wrapped 2026" pack. His note on that chip: "make this default".)
 // end: the card pack's last page: 'summary' (one card with the year's three numbers, the cards in a row under it) 'grid' (every card, three to a row) or 'two' (every card, two to a row, its name on it: the default).
-// bookSummary: the passbook's summary of the year inside its back cover: 'off' (the default; after the last entry the book just closes) or 'on'.
-// His note, 8 Dec: "lets remove the summary page from the last, have it optional in the debug panel in the passbook".
+// bookSummary: the passbook's summary inside its back cover is 'on' by default.
+// Choose 'off' in the debug panel to close the book immediately after the last entry.
 // bookCover: the passbook's cover: 'valentino' (the default since 9 Dec, his pick from the passbook session's board), 'pearl' (the default before: of the five tried on 8 Dec, public/recap/covers, he picked it: "this one looks good"), the other four, or 'swirl' (the first one).
 // bookGround: the screen behind the passbook: 'mix' (the default: grey behind the shut book, so a pale cover stands out, and the open page's own
 // wash behind the pages), 'grey' throughout, 'wash' throughout, or 'plain' (the app's background). His note, 8 Dec, on the pearl cover: "if we
@@ -108,7 +108,7 @@ const SETTINGS_KEY = 'slice.recap2026.settings';
 // vbookText: the vertical passbook's bottom page: 'simple' (the default, his pick on 9 Dec: a heading and a subheading) or 'personal' (the line and one large thing of the user's own).
 // tableTop: what the row of cards lies on in 'Words in card': 'off' (nothing, the default since 9 Dec. His note: "Make the table none by default") or one of the four
 // tables. (It was called `table`, with the round table as its default; renamed so that a table picked while they were being tried does not hide the new default.)
-const DEFAULTS = { vbookPages: 'split', vbookText: 'simple', bookGround: 'mix', bookSummary: 'off', bookCover: 'valentino', end: 'two', packLook: 'tuck', layout: 'corner', tableTop: 'off', user: 'heavy', cardBack: 'simple', progress: 'dots', cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cardSet: 'cut', game: 'pack', style: 'day', pages: 'town', tags: true, count: 8 };
+const DEFAULTS = { vbookPages: 'split', vbookText: 'simple', bookGround: 'mix', bookSummary: 'on', bookCover: 'valentino', end: 'two', packLook: 'tuck', layout: 'corner', tableTop: 'off', user: 'heavy', cardBack: 'simple', progress: 'dots', cut: 'finger', shine: 'iris', lead: 'quirk', open: 'varied', cardSet: 'cut', game: 'pack', style: 'day', pages: 'town', tags: true, count: 8 };
 
 export function loadSettings() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; } catch { return { ...DEFAULTS }; }

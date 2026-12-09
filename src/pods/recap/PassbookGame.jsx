@@ -306,9 +306,8 @@ export default function PassbookGame({ onClose, opts }) {
   const hand = useMemo(() => deal(USERS[opts.user] || USERS.heavy), [opts.user]); const name = (USERS[opts.user] || USERS.heavy).first_name;
   // The leaves: 0 the front cover, 1 to N the entries, and last the back board, with the back cover outside it.
   // at: the leaf on top. end: every leaf over, which is the book shut on its back.
-  // summary: the year's ledger is printed inside the back board, and the book stops there before it shuts. It is a choice and
-  // off unless picked (debug panel, Passbook: summary page; his note, 8 Dec: "lets remove the summary page from the last, have
-  // it optional in the debug panel"). Off, the board's inside is bare and the book never rests on it: one tap on the last
+  // summary: on by default, the year's summary is printed inside the back board and the book stops there before it shuts.
+  // It can be disabled in the debug panel. Off, the board's inside is bare and the book never rests on it: one tap on the last
   // entry turns that page and brings the back board over after it, and one tap back from the shut book undoes both (step).
   const summary = opts.bookSummary === 'on'; const cover = COVERS[opts.bookCover] || COVERS.valentino;
   const N = hand.length; const last = N + 1; const end = last + 1;
