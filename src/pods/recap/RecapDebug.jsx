@@ -10,7 +10,6 @@ const OPTIONS = [
   ['Recap: game', 'game', [['pack', 'Card pack'], ['book', 'Passbook'], ['vbook', 'Passbook vertical'], ['town', 'Town']]],
   ['Card pack: layout', 'cardLayout', [['inside', 'Words in card'], ['corner', 'Words on top']], ['pack']],
   ['Card pack: cut', 'cut', [['finger', 'Follows your finger'], ['straight', 'Straight']], ['pack']],
-  ['Card pack: pagination', 'progress', [['dots', 'On'], ['off', 'Off']], ['pack']],
   ['Card pack: open card', 'open', [['same', 'Same place'], ['varied', 'Different each time']], ['pack']],
   ['Card pack: pack', 'packLook', [['tuck', 'Tuck box'], ['lockup', 'slice wrapped 2026']], ['pack']],
   ['Card pack: card back', 'cardBack', [['wrapped', 'slice wrapped 2026'], ['simple', 'Simple'], ['weave', 'Weave'], ['rosette', 'Rosette'], ['prism', 'Prism'], ['satin', 'Satin']], ['pack']],
