@@ -157,6 +157,7 @@ const mesh = ([a, b, c, d, base]) => `radial-gradient(75% 45% at 8% 10%, ${a}cc 
 // The cards are not written here. wrap.js holds the templates and the user records; deal(user) gives one user's pack, which
 // can be 3 cards or 8. A card is a kind of insight, not a brand or a number: the art says the kind, and the words carry
 // the person's own brand, name and number. Nothing below may assume a count.
+const KEPT = [-2, 1.25, -1, 1.75, -1.5, 2, -1.25, 1.5]; // each card's turn on the last page, from his frame 255:9391 (Figma's angles are anticlockwise, CSS's clockwise)
 const CARD_W = 246; const CARD_H = 344; const EDGE = (32 * CARD_W) / 312; // every word on a card stays 32 in from every edge, in his 312-wide frame (25.2 here). His note, 10 Dec: "the whole card should have a 32 interior margin, all cards"
 // (before it the words sat 14 off the foot, so on some cards they were very close to the bottom edge)
  // taller than the art's 3:4 (328), so the big card takes up more of the screen; the art is cropped a little at its sides to fill it. His notes, 8 Dec: "the cards in the center can be slightly taller to take up more area" (it went to 360), then "make the cards height a little lower so it doesnt interact with the bottom table"
@@ -246,7 +247,12 @@ const LAYOUT = {
 // cols: 3, or 2 for the two-column version (debug panel, Card pack: last page, Two columns): bigger cards, 16 apart both ways,
 // each with its name on it large enough to read (Card's `title`). His note, 8 Dec: "In the grid summary case, let's try another
 // version, which is a two-column grid.. so that at least the name of the card is visible". Twelve cards are six rows, so it scrolls.
-export const gridOf = (n, h, foot, wide, under, words = 88, cols = 3) => {
+export const gridOf = (n, h, foot, wide, under, words = 88, cols = 3, loose = false) => {
+  if (loose && cols === 3) { // his frame "04 Collection" (255:9391, 10 Dec: "let's use this layout for the cards on the last page.. a little rotated, so it feels naturally kept"): on a 360 screen the cards are 79.3 wide, columns 106.8 apart, rows 140.2, a short last row centred 97.8 apart; scaled to the width
+    const k = wide / 360; const size = (79.3 * k) / CARD_W; const tall = CARD_H * size; const pitch = tall + 34.5 * k; const pad = Math.max(32, foot - 18);
+    const first = -h / 2 + under + 16 + words + 37 * k + tall / 2; const rows = Math.ceil(n / cols);
+    return { size, pitch, first, fits: true, pad, across: 106.8 * k, short: 97.8 * k, end: first + (rows - 1) * pitch + tall / 2 };
+  }
   const pad = Math.max(32, foot - 18); const roof = -h / 2 + under + 16 + words + 24; // the heading block starts 16 under the app bar; the cards start 24 under its last line. (It was a fixed 134: room for a two-row block and 30 under it, so a one-row block had 54 under it. His note, 8 Dec: "there is too much space between the first card and the text above it")
    const bottom = h / 2 - pad; const rows = Math.ceil(n / cols); const gap = cols === 2 ? 16 : 32; // pad: the bottom margin, 32, more where the phone's safe area is deeper
   const size = (wide - 48 - gap * (cols - 1)) / cols / CARD_W; /* 24 at each side, two columns or three, in line with the heading (his note, 10 Dec: "let's make it 24 for the whole page") */ const tall = CARD_H * size; const fits = rows * tall + (rows - 1) * 20 <= bottom - roof; // 32 between cards across, the same as the margins (it was 12, then 20), and at least 20 down
@@ -287,17 +293,17 @@ export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary
   if (strip && i === step && flipped && step === n - 1) return { x: up[0], y: up[1], scale: up[2], rotate: 0, rotateY: 180, opacity: 1, zIndex: 20 }; // the summary lands straight, as its copy at the end stands // seen: face up in its place
   if (step === n && focus === i) return L.fit ? { x: end[0], y: end[1], scale: end[2], rotate: 0, rotateY: 180, opacity: 1, zIndex: 40 } : { x: 0, y: -16, scale: 1.4, rotate: 0, rotateY: 180, opacity: 1, zIndex: 40 }; // picked out of the collection, alone: it and its two lines sit centred in the room under the app bar, so a little below the screen's own middle
   if (step === n) { // the collection (see gridOf)
-    const { size, pitch, first, across } = gridOf(n, h, foot, wide, under, words, cols);
+    const { size, pitch, first, across, short } = gridOf(n, h, foot, wide, under, words, cols, !!(LAYOUT[layout] || LAYOUT.corner).fit && !strip);
     // The last card flipped takes the first place (top row, first column) and the others follow it in order. It is the one card
     // on screen when the collection forms, in the middle; going up and left it clears the way for the others coming in from the
     // right, so nothing crosses it. (In the last place it sat under their paths.) His note, 7 Dec.
     const ring = !!(LAYOUT[layout] || LAYOUT.corner).fit && !strip; // the row (they slide up into place, see gin): in order, and a short last row keeps to the columns, not centred (his note, 10 Dec: "the grid should follow the grid")
     const slot = ring ? i : (i + 1) % n;
-    const row = Math.floor(slot / cols); const inRow = ring ? cols : Math.min(cols, n - row * cols); const col = slot % cols;
+    const row = Math.floor(slot / cols); const inRow = ring && cols !== 3 ? cols : Math.min(cols, n - row * cols); const col = slot % cols; const loose = ring && cols === 3; // his frame: the short last row is centred
     // A plain grid: every card straight and exactly on its place. (Until 8 Dec each was nudged a few px and leaned a couple of
     // degrees, "slightly messy but in order", his note of 7 Dec. His note, 8 Dec: "Let's organize these properly in a grid, with
     // no rotation. Let's not scatter them. Let's just keep them plain, simple, and clean in a grid.")
-    return { x: (col - (inRow - 1) / 2) * across, y: first + row * pitch, scale: size, rotate: 0, rotateY: 180, opacity: focus == null ? 1 : 0, zIndex: i === top ? 39 : i };
+    return { x: (col - (inRow - 1) / 2) * (loose && inRow < cols ? short : across), y: first + row * pitch, scale: size, rotate: loose ? KEPT[i % KEPT.length] : 0, rotateY: 180, opacity: focus == null ? 1 : 0, zIndex: i === top ? 39 : i };
   }
   // The row under a fitted card: every card still to come, face down, the next one on the left and on top. A card that has been
   // turned leaves the screen like in the other layouts and they all come back at the end, so the row shrinks as you go: it is
@@ -1270,7 +1276,7 @@ export default function PackGame({ onClose, onReplay }) {
   // the last page's heading block is measured as it goes in (before the first paint), so the cards start a fixed 24 under it however its lines wrap
   const wrapUp = useRef(null); const [words, setWords] = useState(88);
   useLayoutEffect(() => { if (wrapUp.current) setWords(wrapUp.current.offsetHeight); }, [done, picked, wide, N]);
-  const grid = gridOf(N, high, foot, wide, under, words, cols);
+  const grid = gridOf(N, high, foot, wide, under, words, cols, stack);
   const pitch = stackPitch(wide, fitOf(high, foot, wide, under).size); // the row's spacing (see poseOf)
   // The row as it moves, for the cards and the ground: how far it is off its resting place (in places, -1 to 1) and how fast it
   // is going. The ground's bends lean with a swipe and rush while the row is moving (ColorBends drive and push); the cards lean
@@ -1301,6 +1307,8 @@ export default function PackGame({ onClose, onReplay }) {
   const [scrolled, setScrolled] = useState(false); const [lift, setLift] = useState(0);
   useEffect(() => { if (!done) setScrolled(false); }, [done]);
   const lifted = scrolled && done && !picked;
+  const [more, setMore] = useState(false); // the last page has cards under the Replay footer: then, and only then, the footer has its shadow (his note, 10 Dec: "only have elevation where there are more cards, and it becomes a scroll")
+  useEffect(() => { const el = deck.current; if (!el || !done) { setMore(false); return undefined; } const t = setTimeout(() => setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 1), 1500 * SLOW); return () => clearTimeout(t); }, [done, high, wide, cols]); // eslint-disable-line react-hooks/exhaustive-deps
   const scrollAt = useRef(0); // when the last page last scrolled: a tap that ends a scroll is not a pick
   const pick = (i) => { if (performance.now() - scrollAt.current < 250) return; tick(BUZZ.pick); setLift(deck.current?.scrollTop || 0); setLastFocus(i); setFocus(i); };
   // The strip's end, paged like photos (see poseOf): solo is a card picked out alone, which the strip never has (its row keeps
@@ -1681,7 +1689,7 @@ export default function PackGame({ onClose, onReplay }) {
       {tucked && (sealed || boxOn) && <TuckBack m={tuck} calm={calm} dy={sink} away={boxAway} rise={boxRise} />}
       {/* the cards: they are pulled up out of the open pack, then fan out */}
       {(!sealed || (lidded && dir !== 0)) && ( /* the box: the cards are already in it while its lid is being lifted, so their tops show under the lid */
-        <div ref={deck} className="pk-deck" onScroll={(e) => { scrollAt.current = performance.now(); setScrolled(e.currentTarget.scrollTop > 1); }} onClick={picked && !strip ? (e) => { if (!e.target.closest('[data-pick]')) { tick(BUZZ.home); setFocus(null); } } : undefined} /* a card picked: a tap anywhere off it goes back, not only the back button (his note, 10 Dec) */ style={{ ...fill, perspective: 1100, pointerEvents: 'none', ...(done ? { overflowX: 'hidden', overflowY: focus == null ? 'auto' : 'hidden', overscrollBehavior: 'contain', pointerEvents: 'auto' } : null) }}>
+        <div ref={deck} className="pk-deck" onScroll={(e) => { scrollAt.current = performance.now(); setScrolled(e.currentTarget.scrollTop > 1); setMore(e.currentTarget.scrollTop + e.currentTarget.clientHeight < e.currentTarget.scrollHeight - 1); }} onClick={picked && !strip ? (e) => { if (!e.target.closest('[data-pick]')) { tick(BUZZ.home); setFocus(null); } } : undefined} /* a card picked: a tap anywhere off it goes back, not only the back button (his note, 10 Dec) */ style={{ ...fill, perspective: 1100, pointerEvents: 'none', ...(done ? { overflowX: 'hidden', overflowY: focus == null ? 'auto' : 'hidden', overscrollBehavior: 'contain', pointerEvents: 'auto' } : null) }}>
           {/* on the last page: something as low as the page should scroll, so the last row can come up to the bottom margin */}
           {done && !summary && <div style={{ position: 'absolute', left: 0, width: 1, height: 1, top: `calc(50% + ${grid.end + grid.pad - 1}px + 64px + max(50px, calc(env(safe-area-inset-bottom, 0px) + 16px)))` /* and the Replay footer's height */ }} />}
           {/* the last page's heading, top-left, 16 under the app bar: his Figma frame of this page (node 112:1691; 8 Dec: "lets add a heading
@@ -1783,7 +1791,7 @@ export default function PackGame({ onClose, onReplay }) {
           CTA Replay on the bottom of the last screen, with elevation.. maintain distance from the bottom as well like the DLS". */}
       <AnimatePresence>
         {done && !picked && !summary && (
-          <motion.div key="replay" initial={calm ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={{ duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], delay: calm ? 0 : 0.9 * SLOW }} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 10, background: 'var(--page-bg)', boxShadow: '0px -6px 8px rgba(0,0,0,0.05)', padding: '16px 24px max(50px, calc(env(safe-area-inset-bottom, 0px) + 16px))' }}>
+          <motion.div key="replay" initial={calm ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={{ duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], delay: calm ? 0 : 0.9 * SLOW }} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 10, background: 'var(--page-bg)', boxShadow: more ? '0px -6px 8px rgba(0,0,0,0.05)' : 'none', transition: 'box-shadow 200ms ease', padding: '16px 24px max(50px, calc(env(safe-area-inset-bottom, 0px) + 16px))' }}>
             <button type="button" onClick={() => (onReplay ? onReplay() : again())} style={{ ...NO_SELECT, ...text(16, 24, 500, WHITE), letterSpacing: '0.32px', width: '100%', height: 48, padding: '12px 24px', border: 'none', borderRadius: 100, background: MAGENTA, cursor: 'pointer' }}>Replay</button>
           </motion.div>
         )}
