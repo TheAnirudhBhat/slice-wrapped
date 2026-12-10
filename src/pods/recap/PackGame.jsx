@@ -399,7 +399,8 @@ const BUZZ = {
 // The pack plays its own haptics (the proto's every-button tick is utils/haptics.js; the stage and the cards opt out of it
 // with data-haptic="off", because that plain tick would cut these patterns short). On iPhone a tick can only come from a
 // finger toggling a switch, so Feel is an invisible one laid over the stage and each card: one tick per tap, no patterns.
-const Feel = ({ box }) => (IPHONE ? <input ref={box} type="checkbox" switch="" aria-hidden="true" tabIndex={-1} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', margin: 0, opacity: 0, touchAction: 'none', WebkitTapHighlightColor: 'transparent' }} /> : null);
+// pan: a card on the last page, where a finger dragged over it has to scroll the page (his note, 10 Dec: "the last page is not scrolling when scrolling on the card"; 'none' kept iPhone from ever starting the scroll there).
+const Feel = ({ box, pan }) => (IPHONE ? <input ref={box} type="checkbox" switch="" aria-hidden="true" tabIndex={-1} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', margin: 0, opacity: 0, touchAction: pan ? 'pan-y' : 'none', WebkitTapHighlightColor: 'transparent' }} /> : null);
 
 // The phone's tilt, for leaning a card. gravity: which way is down in the phone's own axes; unlike the raw angles it never
 // jumps when the phone passes upright. leanFrom: how far the phone has turned since it was held at g0, as [sideways, forward],
@@ -773,7 +774,7 @@ function Card({ rowAt = null, pitch = 1, sway = null, sharp = false, card, lead,
               Since his frames of 9 Dec (section "Passbook", 151:1223: "Normal passbook and cards should become like this") the line is
               DLS Header/H3, 20/24 Medium, and the stat Paragraph/Caption, 12/16, 8 apart, at the card's own size; words at the foot end 14.15 off it. */}
           {set.cut && words && (
-            <div style={{ position: 'absolute', left: EDGE, right: EDGE, ...(look.words === 'foot' ? { bottom: EDGE } : { top: look.name === 'tl' ? EDGE + 24 : EDGE }), display: 'flex', flexDirection: 'column', gap: 8, opacity: words.on ? 1 : 0, filter: words.on ? 'none' : 'blur(6px)', transition: 'opacity 0.4s ease, filter 0.4s ease' }}> {/* the words blur in and out as they change places with the name (his note, 10 Dec: "blur fade in fade out when morphing the text when user clicks on the card") */}
+            <div style={{ position: 'absolute', left: EDGE, right: card.id === 'summary' ? EDGE + 24 : EDGE /* the summary's words keep off the right side (his note, 10 Dec: "the last card also need some extra right margin on the heading and subtext") */, ...(look.words === 'foot' ? { bottom: EDGE } : { top: look.name === 'tl' ? EDGE + 24 : EDGE }), display: 'flex', flexDirection: 'column', gap: 8, opacity: words.on ? 1 : 0, filter: words.on ? 'none' : 'blur(6px)', transition: 'opacity 0.4s ease, filter 0.4s ease' }}> {/* the words blur in and out as they change places with the name (his note, 10 Dec: "blur fade in fade out when morphing the text when user clicks on the card") */}
               <p style={{ margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: words.small ? 14 : 20, lineHeight: words.small ? '18px' : '24px', letterSpacing: words.small ? '0.28px' : '0.4px', color: WHITE, position: 'relative', transition: 'font-size 0.3s ease, line-height 0.3s ease' }}>{words.lead}{inked && <motion.span aria-hidden="true" style={inkFilm}>{words.lead}</motion.span>}</p>
               {words.sub && <p style={{ margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 12, lineHeight: '16px', letterSpacing: '0.24px', color: WHITE, position: 'relative' }}>{words.sub}{inked && <motion.span aria-hidden="true" style={inkFilm}>{words.sub}</motion.span>}</p>}
             </div>
@@ -801,7 +802,7 @@ function Card({ rowAt = null, pitch = 1, sway = null, sharp = false, card, lead,
           </>}
         </motion.div>
       </motion.div>
-      {onPick && <Feel />}
+      {onPick && <Feel pan />}
     </motion.div>
   );
 }
@@ -1203,7 +1204,7 @@ export default function PackGame({ onClose, onReplay }) {
   // in the last one, lets make new visual which is consistent for it, keep it no card name just heading and subheading.. and same handling
   // like all the other cards".
   const sumCard = useMemo(() => { const t = togetherCopy(USERS[who] || USERS.heavy); const c = { heading: tie(t.heading), subtext: tie(t.subtext) }; return { id: 'summary', name: '', art: 'summary', logos: [], short: [], copy: { quirk: c, stat: c }, hero: [c.heading, ''], foot: [c.heading, c.subtext], say: c.heading, stat: c.subtext, more: '', award: c.heading }; }, [who]);
-  const hand = useMemo(() => (strip ? [...dealt0, { id: 'summary', name: 'Summary', summary: { name: (USERS[who] || USERS.heavy).first_name, line: togetherCopy(USERS[who] || USERS.heavy) } }] : [...dealt0, sumCard]), [dealt0, strip, who, sumCard]); const N = hand.length;
+  const hand = useMemo(() => (strip ? [...dealt0, { id: 'summary', name: 'Summary', summary: { name: (USERS[who] || USERS.heavy).first_name, line: togetherCopy(USERS[who] || USERS.heavy) } }] : [...dealt0.slice(0, 7), sumCard] /* 8 in all, the summary one of them (his note, 10 Dec: "lets just have 8 cards, that should include the last summary") */), [dealt0, strip, who, sumCard]); const N = hand.length;
   const set = CARD_SETS[cards] || CARD_SETS.named;
   // fetch and decode this set's faces while the pack is still sealed, so no card waits on its image mid-flip
   useEffect(() => { hand.forEach((c) => { if (c.summary) return; const im = new Image(); im.src = faceOf(set, c); im.decode?.().catch(() => {}); }); }, [set, hand]);
@@ -1225,11 +1226,11 @@ export default function PackGame({ onClose, onReplay }) {
   const helloAt = useRef(null); const [helloH, setHelloH] = useState(96); useLayoutEffect(() => { if (helloAt.current) setHelloH(helloAt.current.offsetHeight); }, [wide, who, sealed, hello]);
   // It also sits midway between the words' last line and the hint line under them (60 off the bottom, 20 tall). His note, 10 Dec:
   // "the card pack can be lower, between the top text and the bottom text".
-  const sink = hello && !lidded ? Math.max(0, Math.round(under + 24 + helloH + 40 - (high / 2 + TUCK_TOP)), Math.round((under + 24 + helloH - 80) / 2 - TUCK_DY)) : 0;
+  const sink = hello && !lidded ? Math.max(0, Math.round(under + 32 + helloH + 40 - (high / 2 + TUCK_TOP)), Math.round((under + 32 + helloH - 80) / 2 - TUCK_DY)) : 0;
   // The picture pack is drawn as tall as the tuck box and in its place, sunk the same way under the words (his note, 10 Dec: "Tuck box size and position is correct, match that").
   const picturePack = !tucked && !lidded; const packK = picturePack ? TUCK_H / (PACK_H - 40) : 1; /* the pack fills y 20 to 420 of its box: that part, not the whole box, is as tall as the tuck box */ const packY = picturePack ? TUCK_DY - PACK_DY + sink : 0;
   const onScreen = (u, v) => { const el = stage.current; return [el.offsetWidth / 2 + (u - PACK_W / 2) * packK, el.offsetHeight / 2 + PACK_DY + packY + (v - PACK_H / 2) * packK]; }; // a point of the pack's box, where it is on the stage
-  const travel = high / 2 - under - 24 - helloH / 2; // how far the words go up: from the middle of the screen to 24 under the app bar
+  const travel = high / 2 - under - 32 - helloH / 2; // how far the words go up: from the middle of the screen to 32 under the app bar (his frame "00 Opening", 279:12019)
   const boxAway = hello && intro === 'hold' ? { ...I.away, y: travel + I.away.y } : undefined;
   const boxRise = hello && intro !== 'rest' ? { duration: I.rise[1] * SLOW, delay: I.rise[0] * SLOW, ease: GLIDE, opacity: { duration: 0.5 * SLOW, delay: I.rise[0] * SLOW, ease: 'easeOut' } } : undefined;
   const done = open && step === N; const last = step === N - 1;
@@ -1667,7 +1668,7 @@ export default function PackGame({ onClose, onReplay }) {
       <AnimatePresence>
         {hello && sealed && I.wash && [0, 1].map((k) => <motion.div key={`${introKind}${k}`} initial={calm ? false : intro === 'rest' ? { ...I.relax, opacity: 0 } : I.from} animate={intro === 'hold' ? I.bloom : I.relax} exit={LEAVE} transition={intro === 'hold' ? { duration: 1.2 * SLOW, ease: 'easeOut' } : { duration: SLOW, ease: GLIDE }} style={{ position: 'absolute', ...I.place, [k ? 'bottom' : 'top']: I.edge, background: I.wash[k], transformOrigin: k ? '50% 100%' : '50% 0%', pointerEvents: 'none', willChange: 'transform, opacity' }} />)}
         {hello && sealed && (
-          <motion.div key="hello" initial={intro === 'rest' && !calm ? { opacity: 0 } : false} animate={{ opacity: 1, y: intro === 'hold' ? travel : 0 }} exit={LEAVE} transition={{ opacity: GENTLE, y: intro === 'hold' ? { duration: 0 } : { duration: I.glide * SLOW, ease: GLIDE } }} style={{ position: 'absolute', left: 24, right: 24, top: under + 24, textAlign: 'center', pointerEvents: 'none', willChange: 'transform, opacity' }}>
+          <motion.div key="hello" initial={intro === 'rest' && !calm ? { opacity: 0 } : false} animate={{ opacity: 1, y: intro === 'hold' ? travel : 0 }} exit={LEAVE} transition={{ opacity: GENTLE, y: intro === 'hold' ? { duration: 0 } : { duration: I.glide * SLOW, ease: GLIDE } }} style={{ position: 'absolute', left: 24, right: 24, top: under + 32 /* his frame "00 Opening" (279:12019, 10 Dec): 32 under the app bar */, textAlign: 'center', pointerEvents: 'none', willChange: 'transform, opacity' }}>
             <div ref={helloAt}>
               <motion.h1 initial={intro === 'rest' ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...LINE_IN, delay: I.at[0] * SLOW }} style={{ ...H1, willChange: 'transform, opacity' }}>{hi.heading}</motion.h1>
               <motion.p initial={intro === 'rest' ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...LINE_IN, delay: I.at[1] * SLOW }} style={{ ...BODY, textWrap: 'balance', willChange: 'transform, opacity' }}>{hi.subtext}</motion.p>
@@ -1719,7 +1720,7 @@ export default function PackGame({ onClose, onReplay }) {
             {done && !picked && !summary && (
               <motion.div key="wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={lastFocus != null ? { duration: 0.2, ease: 'easeOut' } /* back from a picked card: the page is just there again, like an overlay closing (his note, 10 Dec) */ : { duration: 0.45 * SLOW, ease: 'easeOut', delay: calm ? 0 : (stack ? 0.65 : 0.1) * SLOW }} style={{ position: 'absolute', left: 24, right: 24, top: under + 16, pointerEvents: 'none' }}>
                 {/* measured here, not on the motion.div: a ref on AnimatePresence's own child makes React 18 warn */}
-                <div ref={wrapUp} style={{ textAlign: 'center' }}><h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{tie(`Tap any of your ${dealt0.length} cards for a closer look`)}</p></div>
+                <div ref={wrapUp} style={{ textAlign: 'center' }}><h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{tie(`Tap any of your ${N} cards for a closer look`)}</p></div>
               </motion.div>
             )}
           </AnimatePresence>
