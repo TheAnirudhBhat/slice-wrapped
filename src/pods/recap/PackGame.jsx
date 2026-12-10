@@ -1711,7 +1711,7 @@ export default function PackGame({ onClose, onReplay }) {
             {done && !picked && !summary && (
               <motion.div key="wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={lastFocus != null ? { duration: 0.2, ease: 'easeOut' } /* back from a picked card: the page is just there again, like an overlay closing (his note, 10 Dec) */ : { duration: 0.45 * SLOW, ease: 'easeOut', delay: calm ? 0 : (stack ? 0.65 : 0.1) * SLOW }} style={{ position: 'absolute', left: 24, right: 24, top: under + 16, pointerEvents: 'none' }}>
                 {/* measured here, not on the motion.div: a ref on AnimatePresence's own child makes React 18 warn */}
-                <div ref={wrapUp}><h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{tie(`Tap any of your ${N} cards for a closer look`)}</p></div>
+                <div ref={wrapUp} style={{ textAlign: 'center' }}><h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{tie(`Tap any of your ${N} cards for a closer look`)}</p></div>
               </motion.div>
             )}
           </AnimatePresence>
