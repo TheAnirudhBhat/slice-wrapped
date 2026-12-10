@@ -1151,7 +1151,14 @@ export default function PackGame({ onClose, onReplay }) {
   const [introKind, setIntroKind] = useState(() => loadSettings().packIntro); useEffect(() => subscribeSettings((v) => setIntroKind(v.packIntro)), []); // the opening's version (INTROS)
   const I = INTROS[introKind] || INTROS.glow;
   const [intro, setIntro] = useState(() => (calm || loadSettings().cardLayout !== 'inside' ? 'rest' : 'hold')); // the opening: 'hold' (the words in the middle), 'glide' (going up, the box coming in), 'rest'. Once per visit
-  useEffect(() => { if (intro === 'rest') return undefined; const t = setTimeout(() => setIntro(intro === 'hold' ? 'glide' : 'rest'), (intro === 'hold' ? I.hold : I.rise[0] + I.rise[1]) * 1000 * SLOW); return () => clearTimeout(t); }, [intro, introKind]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The two-part opening (debug panel, Card pack: intro words, 'two'; not the default): "Hey Rajan" alone, then it turns into the
+  // line, big, before the box comes. His note, 10 Dec: "let's explore an intro where it's a 2 parter, Hey Rajan, and then changes to
+  // '2026 dealt you a hand, let's see how you played it'.. this is an experiment, add in the debug panel, don't make default".
+  const [hello2, setHello2] = useState(() => loadSettings().packHello === 'two'); useEffect(() => subscribeSettings((v) => setHello2(v.packHello === 'two')), []);
+  const HI_FIRST = 1.8; // s: "Hey Rajan" on its own
+  const [part, setPart] = useState(0); const second = part === 1 || intro !== 'hold';
+  useEffect(() => { if (!hello2 || intro !== 'hold' || part) return undefined; const t = setTimeout(() => setPart(1), HI_FIRST * 1000 * SLOW); return () => clearTimeout(t); }, [hello2, intro, part]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (intro === 'rest') return undefined; const t = setTimeout(() => setIntro(intro === 'hold' ? 'glide' : 'rest'), (intro === 'hold' ? I.hold + (hello2 ? HI_FIRST : 0) : I.rise[0] + I.rise[1]) * 1000 * SLOW); return () => clearTimeout(t); }, [intro, introKind]); // eslint-disable-line react-hooks/exhaustive-deps
   const tuck = useTuck(tilt, { idle: tucked && phase === 'sealed' && !calm && intro === 'rest', slow: SLOW }); // it sways once it is in
   const [out, setOut] = useState(false); const [boxOn, setBoxOn] = useState(false); // the tuck box, once tapped: its cards have started up out of it; it is still on the screen
   useEffect(() => { let on = true; loadPack(packKind).then((url) => on && setArt(url), () => on && setArt(packNow.src)); return () => { on = false; }; }, [packKind]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1228,10 +1235,12 @@ export default function PackGame({ onClose, onReplay }) {
   // whatever keeps 40px between the words' last line and its top. ponytail: the tuck box only; a picture pack (debug panel) stays
   // where it is and can touch the words on a short screen.
   const hello = layout === 'inside'; const hi = helloCopy(USERS[who] || USERS.heavy);
+  // the line split at its comma: "Hey Rajan, 2026 dealt you a hand", then "Let's see how you played it" (his note, 10 Dec)
+  const hiParts = (([a, ...b]) => [`${hi.heading}, ${a}`, b.length ? b.join(', ').replace(/^./, (c) => c.toUpperCase()) : a])(hi.subtext.split(', '));
   const helloAt = useRef(null); const [helloH, setHelloH] = useState(96); useLayoutEffect(() => { if (helloAt.current) setHelloH(helloAt.current.offsetHeight); }, [wide, who, sealed, hello]);
   // It also sits midway between the words' last line and the hint line under them (60 off the bottom, 20 tall). His note, 10 Dec:
   // "the card pack can be lower, between the top text and the bottom text".
-  const sink = hello && !lidded ? Math.max(0, Math.round(under + 32 + helloH + 40 - (high / 2 + TUCK_TOP)), Math.round((under + 32 + helloH - 80) / 2 - TUCK_DY)) : 0;
+  const sink = hello && !lidded && !hello2 /* two parts: the words go, so the box sits in the middle */ ? Math.max(0, Math.round(under + 32 + helloH + 40 - (high / 2 + TUCK_TOP)), Math.round((under + 32 + helloH - 80) / 2 - TUCK_DY)) : 0;
   // The picture pack is drawn as tall as the tuck box and in its place, sunk the same way under the words (his note, 10 Dec: "Tuck box size and position is correct, match that").
   const picturePack = !tucked && !lidded; const packK = picturePack ? TUCK_H / (PACK_H - 40) : 1; /* the pack fills y 20 to 420 of its box: that part, not the whole box, is as tall as the tuck box */ const packY = picturePack ? TUCK_DY - PACK_DY + sink : 0;
   const onScreen = (u, v) => { const el = stage.current; return [el.offsetWidth / 2 + (u - PACK_W / 2) * packK, el.offsetHeight / 2 + PACK_DY + packY + (v - PACK_H / 2) * packK]; }; // a point of the pack's box, where it is on the stage
@@ -1672,11 +1681,17 @@ export default function PackGame({ onClose, onReplay }) {
       {/* the opening (INTROS): its colours at the top and bottom, and its words. They go when the box is opened; the card's own wash takes over */}
       <AnimatePresence>
         {hello && sealed && I.wash && [0, 1].map((k) => <motion.div key={`${introKind}${k}`} initial={calm ? false : intro === 'rest' ? { ...I.relax, opacity: 0 } : I.from} animate={intro === 'hold' ? I.bloom : I.relax} exit={LEAVE} transition={intro === 'hold' ? { duration: 1.2 * SLOW, ease: 'easeOut' } : { duration: SLOW, ease: GLIDE }} style={{ position: 'absolute', ...I.place, [k ? 'bottom' : 'top']: I.edge, background: I.wash[k], transformOrigin: k ? '50% 100%' : '50% 0%', pointerEvents: 'none', willChange: 'transform, opacity' }} />)}
-        {hello && sealed && (
+        {hello && sealed && !(hello2 && intro !== 'hold') /* two parts: after "Let's see how you played it" the words go and the box comes to the middle (his note, 10 Dec) */ && (
           <motion.div key="hello" initial={intro === 'rest' && !calm ? { opacity: 0 } : false} animate={{ opacity: 1, y: intro === 'hold' ? travel : 0 }} exit={LEAVE} transition={{ opacity: GENTLE, y: intro === 'hold' ? { duration: 0 } : { duration: I.glide * SLOW, ease: GLIDE } }} style={{ position: 'absolute', left: 24, right: 24, top: under + 32 /* his frame "00 Opening" (279:12019, 10 Dec): 32 under the app bar */, textAlign: 'center', pointerEvents: 'none', willChange: 'transform, opacity' }}>
             <div ref={helloAt}>
+              {hello2 ? (
+                <AnimatePresence mode="wait">{/* the two parts: one heading that blurs out and back in as the other (see hello2) */}
+                  <motion.h1 key={second ? 'line' : 'hey'} initial={intro === 'rest' ? false : { opacity: 0, filter: 'blur(8px)' }} animate={{ opacity: 1, filter: 'blur(0px)' }} exit={{ opacity: 0, filter: 'blur(8px)', transition: { duration: 0.35 * SLOW, ease: 'easeIn' } }} transition={{ duration: 0.55 * SLOW, ease: 'easeOut', delay: second ? 0 : I.at[0] * SLOW }} style={{ ...H1, willChange: 'opacity, filter' }}>{second ? hiParts[1] : hiParts[0]}</motion.h1>
+                </AnimatePresence>
+              ) : <>
               <motion.h1 initial={intro === 'rest' ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...LINE_IN, delay: I.at[0] * SLOW }} style={{ ...H1, willChange: 'transform, opacity' }}>{hi.heading}</motion.h1>
               <motion.p initial={intro === 'rest' ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...LINE_IN, delay: I.at[1] * SLOW }} style={{ ...BODY, textWrap: 'balance', willChange: 'transform, opacity' }}>{hi.subtext}</motion.p>
+              </>}
             </div>
           </motion.div>
         )}
