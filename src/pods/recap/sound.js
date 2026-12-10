@@ -11,7 +11,7 @@
 // run inside a tap: iOS Safari only lets a context start in a user gesture.
 import { loadSettings, subscribeSettings } from './data.js';
 
-const PEAK = 0.22; // master gain at full
+const PEAK = 0.176; // master gain at full: 20% under the 0.22 it was (his note, 10 Dec: "the music needs to be 20% less loud")
 const FADE_IN = 1.2;
 const FADE_OUT = 0.8;
 const AHEAD = 1; // s scheduled ahead of the clock
@@ -242,6 +242,16 @@ function run() {
 }
 
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', sync);
+// iPhone lets a context start only inside a tap. The pack's music now starts with its intro, before any tap in the pack (his
+// note, 10 Dec: "music should start from the intro"), so the first tap anywhere in the app (the one that opens the recap)
+// starts the context, silent, and hands it back; from then on startMusic() can start it without a tap.
+function unlock() {
+  try {
+    if (!ctx) build();
+    ctx.resume().then(() => { document.removeEventListener('pointerdown', unlock, true); if (!timer) ctx.suspend().catch(() => {}); }).catch(() => {});
+  } catch { /* no sound rather than a crash */ }
+}
+if (typeof document !== 'undefined') document.addEventListener('pointerdown', unlock, true);
 
 export function startMusic() { wanted = true; sync(); }
 export function stopMusic() { wanted = false; sync(); }
