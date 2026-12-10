@@ -20,16 +20,16 @@ export const USERS = {
   heavy: {
     days_together: 1240, // days with slice, to the wrap's 30 November cut: the vertical passbook summary's line (copy.js, togetherCopy)
     first_name: 'Rajan', // the reader's own first name, for the passbook summary's line
-    payments: 1284, payment_days: 318,
-    top_brand: 'Starbucks', top_brand_logo: '/assets/brand_c.png', top_brand_visits: 214, top_brand_percentile: 1, top_brand_slicers: 4200, // a brand the proto has a logo for (it was Third Wave), so the logo slot shows a real one
+    payments: 365, payment_days: 318, milestone_n: 1000, // his insight copy, 10 Dec: 365 payments, the 1,000th payment on slice
+    top_brand: 'Swiggy', top_brand_logo: '/assets/brand_c.png', top_brand_visits: 214, top_brand_percentile: 1, top_brand_slicers: 4200, // a brand the proto has a logo for (it was Third Wave), so the logo slot shows a real one
     sparks_brands: [{ name: 'Nike', logo: '/assets/brand_d.png' }, { name: 'Flipkart', logo: '/assets/brand_b.png' }, { name: 'Nykaa', logo: '/assets/brand_e.png' }], quick_app_logo: '/assets/brand_b.png', // every sample brand is one the proto has an official logo for (he: "dont use the dummy avatar. Use the proper official logo in a circle")
     top_person: 'Rahul', top_person_payments: 86, top_person_paid_back: 12, people_paid: 23,
     longest_streak_days: 41, longest_streak_from: '2026-09-09', longest_streak_to: '2026-10-19',
-    interest_earned: 6940, interest_covers_units: 17, interest_covers_what: 'Rapido rides',
+    interest_earned: 1000, interest_covers_units: 14, interest_covers_what: 'Swiggy orders',
     sparks_paid: 14, sparks_cashback: 1120, sparks_best_brand: 'Nike',
     fire_games: 212, fire_wins: 31, fire_best_win: 9000, fire_best_day: '2026-03-14', fire_luck_percentile: 90,
     merchant_payments: 940, mood: 'out_of_office',
-    milestone_date: '2026-09-03', quick_app: 'Flipkart', quick_orders: 120, // it was Blinkit; the proto has no Blinkit logo yet
+    milestone_date: '2026-09-03', quick_app: 'Zepto', quick_orders: 120, // it was Blinkit; the proto has no Blinkit logo yet
     monies_slab_from: 1, monies_slab_to: 2, monies_earned: 12400, rewards_2025: 1240, rewards_2026: 4588,
   },
   // a few payments a week: misses the brand rank and the Spark haul
@@ -81,7 +81,7 @@ export const TEMPLATES = [
     more: (u) => `Landed on ${day(u.milestone_date)}`,
   },
   {
-    id: 'regular', name: 'The usual', at: 30, glow: '#D9418F',
+    id: 'regular', name: (u) => `${u.top_brand} Fan club`, at: 30, glow: '#D9418F',
     short: (u) => [num(u.top_brand_visits), `${u.top_brand} visits`],
     logos: (u) => [{ name: u.top_brand, logo: u.top_brand_logo }],
     when: (u) => u.top_brand_percentile <= 5 && u.top_brand_slicers >= 1000 && u.top_brand_visits >= 10,
@@ -106,8 +106,15 @@ export const TEMPLATES = [
     when: (u) => u.longest_streak_days >= 7,
     more: (u) => `${day(u.longest_streak_from, true)} to ${day(u.longest_streak_to, true)}`,
   },
+  // the fire card comes before interest and sparks: his order of the insights, 10 Dec
   {
-    id: 'interest', name: 'Paid to sleep', at: 30, glow: '#3D5BFF',
+    id: 'lucky', name: 'Fire catcher', at: 50, glow: '#D30AD7',
+    short: (u) => [num(u.fire_best_win), 'monies won in one go'],
+    when: (u) => u.fire_games >= 10 && u.fire_wins >= 1,
+    more: (u) => u.fire_luck_percentile > 50 ? `Luckier than ${u.fire_luck_percentile}% of players` : '',
+  },
+  {
+    id: 'interest', name: 'Side hustle', at: 30, glow: '#3D5BFF',
     short: (u) => [inr(u.interest_earned), 'interest earned'],
     when: (u) => u.interest_earned >= 100,
     more: (u) => u.interest_covers_units >= 3 ? `Enough for ${u.interest_covers_units} ${u.interest_covers_what}` : '',
@@ -118,12 +125,6 @@ export const TEMPLATES = [
     logos: (u) => u.sparks_brands || [],
     when: (u) => u.sparks_paid >= 3,
     more: (u) => `Best catch from ${u.sparks_best_brand}`,
-  },
-  {
-    id: 'lucky', name: 'Lucky strike', at: 50, glow: '#D30AD7',
-    short: (u) => [num(u.fire_best_win), 'monies won in one go'],
-    when: (u) => u.fire_games >= 10 && u.fire_wins >= 1,
-    more: (u) => u.fire_luck_percentile > 50 ? `Luckier than ${u.fire_luck_percentile}% of players` : '',
   },
   {
     id: 'slab', name: 'Level up', at: 50, glow: '#2FA7C9',

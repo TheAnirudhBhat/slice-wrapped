@@ -1,15 +1,15 @@
 // Insight copy for the card pack and the two passbooks only.
 // Based on slice-wrapped-2026-insights 1 (1).pdf, 9 Dec 2026.
-// Each mode is written as one heading and one subtext, with no sentence stops or commas (numbers keep their Indian grouping commas).
+// Each mode is written as one heading and one subtext. The card pack's lines (quirk) are his updated copy of 10 Dec, punctuation and all.
 // Names and figures come from the user's record; no customer facts are baked into the artwork.
 export const number = (value) => value.toLocaleString('en-IN'); // Indian grouping: ₹6,940, 1,00,000 (his note, 10 Dec: "Commas need to be added in numbers")
 export const money = (value) => `₹${number(value)}`;
 export const growth = (u) => Math.round(((u.rewards_2026 - u.rewards_2025) / u.rewards_2025) * 100);
-export const milestone = (u) => [5000, 2500, 2000, 1500, 1000, 500, 250, 100].find((n) => u.payments >= n);
+export const milestone = (u) => u.milestone_n || [5000, 2500, 2000, 1500, 1000, 500, 250, 100].find((n) => u.payments >= n);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const date = (iso, short = false) => {
   const [, month, day] = iso.split('-').map(Number);
-  return `${day} ${short ? MONTHS[month - 1].slice(0, 3) : MONTHS[month - 1]}`;
+  return `${day} ${short ? (month === 9 ? 'Sept' : MONTHS[month - 1].slice(0, 3)) : MONTHS[month - 1]}`;
 };
 export const MOODS = {
   out_of_office: { name: 'Out of office', line: 'Your auto-reply earned its keep' },
@@ -24,23 +24,23 @@ const frequency = (orders) => orders > 334
 
 const COPY = {
   busy: (u) => ({
-    quirk: pair('Your thumb deserves a raise', `${number(u.payments)} payments across ${u.payment_days} days`),
+    quirk: pair(`You made ${number(u.payments)} payments this year`, u.payments >= 365 ? 'That’s one payment every day!' : `That’s one every ${Math.round(365 / u.payments)} days`),
     stat: pair(`${number(u.payments)} payments this year`, `Your thumb clocked in on ${u.payment_days} days`),
   }),
   milestone: (u) => ({
-    quirk: pair('This one deserves a frame', `Your ${number(milestone(u))}th payment landed on ${date(u.milestone_date)}`),
+    quirk: pair('This one made history', `Your ${number(milestone(u))}th payment on slice landed on ${date(u.milestone_date, true)}`),
     stat: pair(`Your ${number(milestone(u))}th payment`, `A milestone moment on ${date(u.milestone_date)}`),
   }),
   regular: (u) => ({
-    quirk: pair(`${u.top_brand} owes you a fan badge`, `${number(u.top_brand_visits)} visits put you in their top ${u.top_brand_percentile}% on slice`),
+    quirk: pair(`At this point, ${u.top_brand} owes you equity!`, `You paid them ${number(u.top_brand_visits)} times this year`),
     stat: pair(`Top ${u.top_brand_percentile}% at ${u.top_brand}`, `${number(u.top_brand_visits)} visits made you one of their biggest fans on slice`),
   }),
   quick: (u) => ({
-    quirk: pair('Something was always missing', `${number(u.quick_orders)} orders from ${u.quick_app} this year`),
+    quirk: pair('Planning ahead was never the plan', `${number(u.quick_orders)} orders from ${u.quick_app} this year`),
     stat: pair(`${number(u.quick_orders)} ${u.quick_app} orders`, frequency(u.quick_orders)),
   }),
   bestie: (u) => ({
-    quirk: pair(`${u.top_person} was your financial bestie`, `You paid them ${u.top_person_payments} times and they paid you ${u.top_person_paid_back} times`),
+    quirk: pair(`${u.top_person} was your #1 bestie this year`, `You paid them ${number(u.top_person_payments)} times`),
     stat: pair(`${number(u.top_person_payments)} payments to ${u.top_person}`, `${u.top_person_paid_back} payments back from your number one person`),
   }),
   streak: (u) => ({
@@ -48,19 +48,17 @@ const COPY = {
     stat: pair(`${u.longest_streak_days} days in a row`, `Your longest payment streak ran from ${date(u.longest_streak_from, true)} to ${date(u.longest_streak_to, true)}`),
   }),
   interest: (u) => ({
-    quirk: pair('Your money kept busy', u.interest_covers_units >= 3
-      ? `${money(u.interest_earned)} in interest could cover ${u.interest_covers_units} ${u.interest_covers_what}`
-      : `${money(u.interest_earned)} in interest earned this year`),
+    quirk: pair(u.interest_covers_units >= 3 ? `Your interest paid\u00a0for ${u.interest_covers_units}\u00a0${u.interest_covers_what.replace(' ', '\u00a0')}!` /* breaks as "Your interest / paid for / 14 Swiggy orders!", not with "for 14" alone (his note, 10 Dec) */ : 'Your money kept busy', `You earned ${money(u.interest_earned)} in interest while you slept`),
     stat: pair(`${money(u.interest_earned)} earned in interest`, u.interest_covers_units >= 3
       ? `Enough for ${u.interest_covers_units} of your ${u.interest_covers_what}`
       : 'Your money earned this while you got on with your year'),
   }),
   catch: (u) => ({
-    quirk: pair('Full price missed you', `${u.sparks_paid} sparks brought ${money(u.sparks_cashback)} back`),
+    quirk: pair('Full price missed you', `${u.sparks_paid} sparks activated with ${money(u.sparks_cashback)} cashback`),
     stat: pair(`${money(u.sparks_cashback)} back from sparks`, `${u.sparks_paid} catches with ${u.sparks_best_brand} as your best one`),
   }),
   lucky: (u) => ({
-    quirk: pair(`${date(u.fire_best_day)} was your lucky day`, `Your biggest fire win landed ${number(u.fire_best_win)} monies`),
+    quirk: pair(`${date(u.fire_best_day)} was your luckiest day`, `Biggest fire win of ${number(u.fire_best_win)} monies`),
     stat: pair(`${number(u.fire_best_win)} monies in one go`, `Your biggest fire win was on ${date(u.fire_best_day)}`),
   }),
   slab: (u) => ({
@@ -82,8 +80,8 @@ export const copyFor = (card, lead = 'quirk') => card.copy[lead === 'stat' ? 'st
 // slice, and a wink at when they came. The Ghibli line is his, for someone here since before that trend (late March 2025, about
 // 615 days before the wrap's 30 November cut); the other two are stand-ins in the same voice until the PM writes them.
 export const togetherCopy = (u) => pair(
-  `We’ve spent ${u.days_together.toLocaleString('en-IN')} days together`,
-  u.days_together >= 615 ? 'You were here before everyone turned their photos into Ghibli art' : u.days_together >= 365 ? 'Long enough to have a usual' : 'New here and already off to a good start',
+  `We’ve spent ${u.days_together.toLocaleString('en-IN')} days together`, // the pack's card carries "Thank you" as its name (his note, 10 Dec)
+  u.days_together >= 615 ? 'You were here before we became a bank' : u.days_together >= 365 ? 'Long enough to have a usual' : 'New here and already off to a good start',
 );
 // The card pack's opening words ('Words in card'), over the sealed box: hello by name, and how long they have been with slice.
 // His note, 10 Dec: "It should say something like "Hey" and the name. The subtitle shouldn't be "Here's your 2026 recap." It
