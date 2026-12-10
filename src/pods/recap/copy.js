@@ -91,5 +91,6 @@ export const togetherCopy = (u) => pair(
 // even notice."" Whole years, or whole months under a year; it does not repeat the summary card's days.
 // The opening page. No years with slice here: it read as a recap of all of them (his note, 10 Dec: "Lets not add the 3 years with
 // slice here bcz it feels like a 3 year recap then"). This year only, the same line for everyone.
-export const helloCopy = (u) => pair(`Hey ${u.first_name}`, 'We looked back at your 2026. Here’s what stood out');
+// His note, 10 Dec: the line is "2026 dealt you a hand, lets see how you played it".
+export const helloCopy = (u) => pair(`Hey ${u.first_name}`, '2026 dealt you a hand, let’s see how you played it');
 if (import.meta.env.DEV) console.assert(helloCopy({ first_name: 'A' }).heading === 'Hey A' && !/year[s ]+with/.test(helloCopy({ first_name: 'A' }).subtext), 'helloCopy');

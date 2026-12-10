@@ -10,7 +10,7 @@
 // no mascot). An earlier S guy set is kept in cards/sguy.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform, useVelocity } from 'framer-motion';
-import { startMusic, stopMusic } from './sound.js';
+import { startMusic, stopMusic, whoosh } from './sound.js';
 import MuteButton from './MuteButton.jsx';
 import GradientASCII from './GradientASCII.jsx';
 import Safe from './Safe.jsx';
@@ -72,7 +72,7 @@ const CARD_SETS = {
   // does. The .png files beside them are the set's first pictures (his own interest cut-out, and eleven cut from the in-app art).
   // ground: the card's colour, each picture's own backdrop. nudge: a picture moved by hand, % of its width and height, and enlarged.
   cut: { dir: '/recap/cards-cut', cut: true,
-    ground: { busy: '#6426c8', regular: '#183dc6', bestie: '#c42c5d', streak: '#3b28c8', interest: '#b4066d', catch: '#c85005', lucky: '#6c125f', vibe: '#9b53b5', milestone: '#a86602', quick: '#0a6a3b', slab: '#02606a', glowup: '#d1453c' }, // Every ground is at least 4.5:1 with white: three are a little deeper than their picture's backdrop for that (milestone, catch, glowup), and their objects were cut against the deeper colour. His note, 8 Dec: the text was hardest to read on the "Add to cart" card (the mood card)
+    ground: { summary: '#2b197a', busy: '#6426c8', regular: '#183dc6', bestie: '#c42c5d', streak: '#3b28c8', interest: '#b4066d', catch: '#c85005', lucky: '#6c125f', vibe: '#9b53b5', milestone: '#a86602', quick: '#0a6a3b', slab: '#02606a', glowup: '#d1453c' }, // Every ground is at least 4.5:1 with white: three are a little deeper than their picture's backdrop for that (milestone, catch, glowup), and their objects were cut against the deeper colour. His note, 8 Dec: the text was hardest to read on the "Add to cart" card (the mood card)
     look: { regular: 'close', quick: 'close', catch: 'top', slab: 'close' },
     // spot: a card's own place for its object, over its layout's: where the object's middle goes (% of the card) and its size.
     // Every object runs off one edge of the card, as the coin does in his frame; none floats in the middle. His notes, 8 Dec: "The
@@ -250,7 +250,10 @@ const LAYOUT = {
 export const gridOf = (n, h, foot, wide, under, words = 88, cols = 3, loose = false) => {
   if (loose && cols === 3) { // his frame "04 Collection" (255:9391, 10 Dec: "let's use this layout for the cards on the last page.. a little rotated, so it feels naturally kept"): on a 360 screen the cards are 79.3 wide, columns 106.8 apart, rows 140.2, a short last row centred 97.8 apart; scaled to the width
     const k = wide / 360; const size = (79.3 * k) / CARD_W; const tall = CARD_H * size; const pitch = tall + 34.5 * k; const pad = Math.max(32, foot - 18);
-    const first = -h / 2 + under + 16 + words + 37 * k + tall / 2; const rows = Math.ceil(n / cols);
+    // the rows sit in the middle of the room between the heading and Replay (its top is foot + 48 off the bottom), 24 under the heading at
+    // least. His note, 10 Dec: "the cards should be center the rest of the remaining vertical area" (the frame: 56 above and below). It was 37 under the heading.
+    const rows = Math.ceil(n / cols); const roof = -h / 2 + under + 16 + words; const floor = h / 2 - foot - 48;
+    const first = Math.max(roof + 24 + tall / 2, (roof + floor) / 2 - ((rows - 1) * pitch) / 2);
     return { size, pitch, first, fits: true, pad, across: 106.8 * k, short: 97.8 * k, end: first + (rows - 1) * pitch + tall / 2 };
   }
   const pad = Math.max(32, foot - 18); const roof = -h / 2 + under + 16 + words + 24; // the heading block starts 16 under the app bar; the cards start 24 under its last line. (It was a fixed 134: room for a two-row block and 30 under it, so a one-row block had 54 under it. His note, 8 Dec: "there is too much space between the first card and the text above it")
@@ -1181,7 +1184,7 @@ export default function PackGame({ onClose, onReplay }) {
   const fastKind = 'wait';
   const [opened, setOpened] = useState(-1); useEffect(() => { if (phase === 'open' && flipped) setOpened((o) => Math.max(o, step)); }, [phase, step, flipped]); // the furthest card turned so far: in the strip it stays face up (poseOf)
   const [swap, setSwap] = useState(false); // the last step was a switch in place: the card in play is shown by its copy in the middle (see stepKind)
-  const changedAt = useRef(0); const rush = useRef(false); const changed = () => { const now = performance.now(); rush.current = now - changedAt.current < RUSH; changedAt.current = now; }; // the item in the middle changes: was the last one only passing through?
+  const changedAt = useRef(0); const rush = useRef(false); const changed = () => { whoosh(); const now = performance.now(); rush.current = now - changedAt.current < RUSH; changedAt.current = now; }; // the item in the middle changes: was the last one only passing through?
   const [groundKind, setGroundKind] = useState(() => loadSettings().packGround || 'bends'); useEffect(() => subscribeSettings((v) => setGroundKind(v.packGround || 'bends')), []);
   const [gridFace, setGridFace] = useState(() => loadSettings().packGrid || 'name'); useEffect(() => subscribeSettings((v) => setGridFace(v.packGrid || 'name')), []); // the last page: 'name' or 'full' (debug panel) // the card pack's ground (debug panel)
   const [rowKind, setRowKind] = useState(() => loadSettings().cardRow); useEffect(() => subscribeSettings((v) => setRowKind(v.cardRow)), []); // how the cards under the main card lie: under the big card while flipping ('Words in card') and under the summary card (debug panel, Card pack: cards below)
@@ -1195,7 +1198,12 @@ export default function PackGame({ onClose, onReplay }) {
   // In the strip the summary is the deck's last card (his note, 10 Dec: "The last card should also appear the same way as the
   // others. It should be a part of the deck."): it comes out of the pack with the others, lies face down in the row's last place,
   // comes up and turns like any card, and Card draws its face (SummaryFace) in place of a picture and words.
-  const hand = useMemo(() => (strip ? [...dealt0, { id: 'summary', name: 'Summary', summary: { name: (USERS[who] || USERS.heavy).first_name, line: togetherCopy(USERS[who] || USERS.heavy) } }] : dealt0), [dealt0, strip, who]); const N = hand.length;
+  // Out of the strip the summary is a card like the others, the deck's last: its own glass object (a hand of cards, cards-cut/summary.webp,
+  // generated in Figma 10 Dec, node 288:874), no name, only the heading and the line under it. His note, 10 Dec: "lets add a summary slide
+  // in the last one, lets make new visual which is consistent for it, keep it no card name just heading and subheading.. and same handling
+  // like all the other cards".
+  const sumCard = useMemo(() => { const t = togetherCopy(USERS[who] || USERS.heavy); const c = { heading: tie(t.heading), subtext: tie(t.subtext) }; return { id: 'summary', name: '', art: 'summary', logos: [], short: [], copy: { quirk: c, stat: c }, hero: [c.heading, ''], foot: [c.heading, c.subtext], say: c.heading, stat: c.subtext, more: '', award: c.heading }; }, [who]);
+  const hand = useMemo(() => (strip ? [...dealt0, { id: 'summary', name: 'Summary', summary: { name: (USERS[who] || USERS.heavy).first_name, line: togetherCopy(USERS[who] || USERS.heavy) } }] : [...dealt0, sumCard]), [dealt0, strip, who, sumCard]); const N = hand.length;
   const set = CARD_SETS[cards] || CARD_SETS.named;
   // fetch and decode this set's faces while the pack is still sealed, so no card waits on its image mid-flip
   useEffect(() => { hand.forEach((c) => { if (c.summary) return; const im = new Image(); im.src = faceOf(set, c); im.decode?.().catch(() => {}); }); }, [set, hand]);
@@ -1638,7 +1646,7 @@ export default function PackGame({ onClose, onReplay }) {
   const tearByKey = () => { setDir(1); animate(tear, SPAN * 0.9, { duration: calm ? 0 : 0.4, ease: 'easeIn' }).then(() => detach(1)); };
   const onKey = (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); if (sealed) slash(); else if (open) next(); };
   // the row's see-through layer: on the cards' layer at the end; nav: it selects (choose), and is also over the stage's tap layer while flipping (rowOk), the row's band only
-  const rowLayer = <div data-haptic="" aria-hidden="true" onPointerDown={nav ? (e) => { rowOn.current = true; choose(e); } : scrub} onPointerMove={nav ? choose : scrub} onPointerUp={nav ? chosen : undefined} onPointerCancel={nav ? unchoose : undefined} onPointerLeave={nav ? unchoose : undefined} style={{ position: 'absolute', left: 0, right: 0, top: high / 2 + rowTop - 12, height: rowFoot - rowTop + 24, zIndex: 50, touchAction: 'none', pointerEvents: nav ? 'auto' : undefined }} />;
+  const rowLayer = <div data-haptic="" data-swoosh="" aria-hidden="true" onPointerDown={nav ? (e) => { rowOn.current = true; choose(e); } : scrub} onPointerMove={nav ? choose : scrub} onPointerUp={nav ? chosen : undefined} onPointerCancel={nav ? unchoose : undefined} onPointerLeave={nav ? unchoose : undefined} style={{ position: 'absolute', left: 0, right: 0, top: high / 2 + rowTop - 12, height: rowFoot - rowTop + 24, zIndex: 50, touchAction: 'none', pointerEvents: nav ? 'auto' : undefined }} />;
 
   return (
     <div ref={stage} className={onColour ? 'pk pk-on' : 'pk'} style={{ ...NO_SELECT, position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: 'var(--page-bg)', fontFamily: FONT }}>
@@ -1711,7 +1719,7 @@ export default function PackGame({ onClose, onReplay }) {
             {done && !picked && !summary && (
               <motion.div key="wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={lastFocus != null ? { duration: 0.2, ease: 'easeOut' } /* back from a picked card: the page is just there again, like an overlay closing (his note, 10 Dec) */ : { duration: 0.45 * SLOW, ease: 'easeOut', delay: calm ? 0 : (stack ? 0.65 : 0.1) * SLOW }} style={{ position: 'absolute', left: 24, right: 24, top: under + 16, pointerEvents: 'none' }}>
                 {/* measured here, not on the motion.div: a ref on AnimatePresence's own child makes React 18 warn */}
-                <div ref={wrapUp} style={{ textAlign: 'center' }}><h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{tie(`Tap any of your ${N} cards for a closer look`)}</p></div>
+                <div ref={wrapUp} style={{ textAlign: 'center' }}><h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{tie(`Tap any of your ${dealt0.length} cards for a closer look`)}</p></div>
               </motion.div>
             )}
           </AnimatePresence>
@@ -1741,7 +1749,7 @@ export default function PackGame({ onClose, onReplay }) {
           })}
           {/* the strip's end, two see-through layers: over the middle (a swipe or a tap goes to the next or the one before) and over
               the row (a finger down shows the nearest place, and dragging along scrubs through them, like the Photos strip) */}
-          {done && strip && <div role="button" tabIndex={0} data-haptic="off" aria-label={picked ? `${picked.name}: swipe or tap for the next` : 'Summary: swipe or tap the left side to go back'} onPointerDown={(e) => { swipe.current = local(e); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* still a tap */ } }} onPointerMove={tip} onPointerUp={(e) => { untip(); flick(e); }} onPointerCancel={() => { swipe.current = null; untip(); }} onKeyDown={(e) => { const at = seen.current ?? N - 1; if (e.key === 'ArrowLeft') page(at - 1); else if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); page(at + 1); } }} style={{ position: 'absolute', left: 0, right: 0, top: under, height: Math.max(0, high / 2 + rowTop - 12 - under), zIndex: 50, touchAction: 'none', outline: 'none' }} />}
+          {done && strip && <div role="button" tabIndex={0} data-haptic="off" data-swoosh="" aria-label={picked ? `${picked.name}: swipe or tap for the next` : 'Summary: swipe or tap the left side to go back'} onPointerDown={(e) => { swipe.current = local(e); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* still a tap */ } }} onPointerMove={tip} onPointerUp={(e) => { untip(); flick(e); }} onPointerCancel={() => { swipe.current = null; untip(); }} onKeyDown={(e) => { const at = seen.current ?? N - 1; if (e.key === 'ArrowLeft') page(at - 1); else if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); page(at + 1); } }} style={{ position: 'absolute', left: 0, right: 0, top: under, height: Math.max(0, high / 2 + rowTop - 12 - under), zIndex: 50, touchAction: 'none', outline: 'none' }} />}
           {done && strip && rowLayer}
         </div>
       )}
@@ -1760,7 +1768,7 @@ export default function PackGame({ onClose, onReplay }) {
       )}
 
       {/* the whole stage takes the gesture: a slide to tear the top off, then taps to flip and a drag to lean the card */}
-      {!done && <div role="button" data-haptic="off" tabIndex={0} aria-label={sealed ? (tucked ? 'Tap the box to open it' : lidded ? 'Lift the lid of the box to open it' : 'Slash across the top of the pack to open it') : hint} onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => { if (!press.current && sealed) { rawX.set(0); rawY.set(0); } }} onClick={clicked} onKeyDown={onKey} style={{ ...NO_SELECT, ...fill, zIndex: 8, cursor: sealed ? 'grab' : 'pointer', touchAction: 'none' }}><Feel box={rattle} /></div>}
+      {!done && <div role="button" data-haptic="off" data-swoosh={sealed ? undefined : ''} tabIndex={0} aria-label={sealed ? (tucked ? 'Tap the box to open it' : lidded ? 'Lift the lid of the box to open it' : 'Slash across the top of the pack to open it') : hint} onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => { if (!press.current && sealed) { rawX.set(0); rawY.set(0); } }} onClick={clicked} onKeyDown={onKey} style={{ ...NO_SELECT, ...fill, zIndex: 8, cursor: sealed ? 'grab' : 'pointer', touchAction: 'none' }}><Feel box={rattle} /></div>}
       {!done && rowOk && rowLayer}
 
       {/* what to do next, shown rather than said: a fingertip slashes the pack's top, or taps. With reduced motion it is a line of text (below). */}

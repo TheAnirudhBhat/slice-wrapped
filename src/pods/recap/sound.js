@@ -194,19 +194,34 @@ export function walkStep(i, d, len, jump) { // the next [index, direction] along
 if (import.meta.env.DEV) console.assert(String(walkStep(7, 1, 8, 1)) === '6,-1' && String(walkStep(0, -1, 8, 2)) === '2,1' && String(walkStep(3, 1, 8, 2)) === '5,1', 'walkStep');
 export function nextGrid(now, next, step16) { return next - Math.floor((next - now) / step16) * step16; }
 if (import.meta.env.DEV) console.assert(Math.abs(nextGrid(10.01, 10.5, 0.1) - 10.1) < 1e-9 && nextGrid(10, 10, 0.1) === 10, 'nextGrid');
-function onTap() {
+function onTap(e) {
   if (!ctx || !timer || muted) return;
   try {
     const now = ctx.currentTime, sc = track.scale;
     if (now - lastTap > 2) { walk = Math.floor(sc.length / 2); dir = 1; } else [walk, dir] = walkStep(walk, dir, sc.length, Math.random() < 0.25 ? 2 : 1);
     lastTap = now;
-    track.tap(sc[walk], nextGrid(now + 0.02, nextAt, sixteenth()));
+    if (!e.target?.closest?.('[data-swoosh]')) track.tap(sc[walk], nextGrid(now + 0.02, nextAt, sixteenth())); // a tap that moves a card plays its whoosh, not a note
     const f = tone.frequency; // the tone opens and closes again
     f.cancelScheduledValues(now); f.setValueAtTime(f.value, now);
     f.linearRampToValueAtTime(TONE_OPEN, now + 0.08); f.exponentialRampToValueAtTime(TONE, now + 1.2);
   } catch { /* no sound rather than a crash */ }
 }
 if (typeof document !== 'undefined') document.addEventListener('pointerdown', onTap, { capture: true, passive: true });
+
+// A card moving: a short soft whoosh, noise through a band that sweeps up and back down. His note, 10 Dec: "can the card
+// change sound be more like a whoosh because the cards move really quickly". Right away, not on the beat, so it goes with
+// the card; a little random pitch so a run of quick swipes does not sound like one sample repeated.
+export function whoosh() {
+  if (!ctx || !timer || muted) return;
+  try {
+    const t = ctx.currentTime, k = 0.9 + Math.random() * 0.2;
+    const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = noise; bp.type = 'bandpass'; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(500 * k, t); bp.frequency.exponentialRampToValueAtTime(2400 * k, t + 0.09); bp.frequency.exponentialRampToValueAtTime(900 * k, t + 0.26);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    src.connect(bp).connect(g).connect(master); src.start(t, Math.random() * 0.5); src.stop(t + 0.3);
+  } catch { /* no sound rather than a crash */ }
+}
 
 // ── play / stop ──────────────────────────────────────────────────────────────────────────────────────────────────────
 function fadeTo(v, secs) {
