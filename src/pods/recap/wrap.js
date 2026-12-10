@@ -28,7 +28,7 @@ export const USERS = {
     top_person: 'Samarth', top_person_payments: 12, top_person_paid_back: 3, people_paid: 132,
     longest_streak_days: 41, longest_streak_from: '2026-09-09', longest_streak_to: '2026-10-19',
     cities: 21, states: 8, home_city: 'Bengaluru', top_cities: ['Doddaballapura', 'Mumbai'], top_traveller: true, // the passport: Doddaballapura 37 payments, Mumbai 35
-    interest_earned: 16687, interest_covers_units: 0, interest_covers_what: '', // savings + atom; FDs not in yet
+    interest_earned: 93014, interest_covers_units: 0, interest_covers_what: '', // his total interest for the year (10 Dec: "Total interest earned is 93,014 for the year")
     sparks_paid: 26, sparks_cashback: 3953, sparks_best_brand: 'Nike',
     fire_games: 731, fire_wins: 413, fire_best_win: 5860, fire_best_day: '2026-06-18', fire_luck_percentile: 99,
     merchant_payments: 0, mood: '', quick_app: '', quick_orders: 0,
