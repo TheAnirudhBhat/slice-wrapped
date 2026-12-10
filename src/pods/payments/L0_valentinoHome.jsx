@@ -16,7 +16,7 @@
 //   6. Bottom nav (rendered by App.jsx)
 
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useL1 } from '../../components/L1Stack.jsx';
 import { SPLASH_EXIT_MS, useBoot } from '../../boot.js';
 import Avatar from '../../components/Avatar.jsx';
@@ -218,6 +218,53 @@ function usePillsIntro(rowRef) {
       : { animate: { x: 0, opacity: 1 }, transition: { x: INTRO_OPEN, opacity: INTRO_FADE } };
 }
 
+// Recap pill's leading visual: two mini cards fanned inside the same 16px box the other
+// pills' glyphs use (so the pill keeps its width) — a plain white-20 card behind, the
+// real recap card back (3:4) in front. Shapes + the recap's own art, not an icon.
+const MINI_CARD = { position: 'absolute', top: 1, width: 11, height: 15, borderRadius: 2 };
+function RecapCards() {
+  return (
+    <span aria-hidden="true" style={{ position: 'relative', width: 16, height: 16, flexShrink: 0 }}>
+      <span style={{ ...MINI_CARD, left: 0, background: WHITE_20, transform: 'rotate(-14deg)' }} />
+      <span
+        style={{
+          ...MINI_CARD,
+          left: 5,
+          background: 'url(/recap/cards/back-wrapped.jpg) center / cover',
+          boxShadow: `0 0 0 1px ${WHITE_20}`, // static rim so the card edge holds on purple
+          transform: 'rotate(8deg)',
+        }}
+      />
+    </span>
+  );
+}
+
+// A soft white sheen crosses the recap pill every few seconds, starting once the
+// EmphasisPill arc (1.6s + 2.6s) is done. Transform-only; none with reduced motion.
+// Its own radius clip: iOS WebKit lets moving children escape the pill's
+// overflow:hidden (see EmphasisPill), clip-path holds them.
+function RecapSheen() {
+  if (useReducedMotion()) return null;
+  return (
+    <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 100, overflow: 'hidden', clipPath: 'inset(0 round 18px)', pointerEvents: 'none' }}>
+      <motion.span
+        initial={{ x: '-100%' }}
+        animate={{ x: '260%' }}
+        transition={{ duration: 1.6, delay: 4.6, repeat: Infinity, repeatDelay: 5, ease: [0.37, 0, 0.63, 1] }}
+        style={{
+          position: 'absolute',
+          top: 0,
+          bottom: 0,
+          left: 0,
+          width: '40%',
+          background: 'linear-gradient(105deg, transparent, rgba(255,255,255,0.18), transparent)', // dls-lint-ok: one-colour sheen
+          willChange: 'transform',
+        }}
+      />
+    </span>
+  );
+}
+
 function ActionPills({ upiId, onRecap }) {
   const rowRef = useRef(null);
   const intro = usePillsIntro(rowRef);
@@ -227,11 +274,13 @@ function ActionPills({ upiId, onRecap }) {
       className="no-scrollbar"
       style={{ height: 64, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '16px 24px 12px', overflowX: 'auto' }}
     >
-      {/* slice recap 2026: the row's one emphasis pill, opens the recap game. Its glyph is the official DLS
-          calendar (Time/Calendar, DLS 2.0 node 601:78), tinted like the other pills' glyphs. */}
+      {/* slice recap 2026: the row's one emphasis pill, opens the recap game. It leads with a mini fan of
+          the recap's own cards (the real "Year in slice 2026" back on top) instead of a glyph, plus a slow
+          sheen, so it reads as "your year, something to open" — not just another pill. */}
       <motion.div data-pill initial={false} animate={intro(0).animate} transition={intro(0).transition} style={{ flexShrink: 0, display: 'flex' }}>
         <EmphasisPill label="2026 Recap" onTap={onRecap} glide={false} arcDelay={1.6}>
-          <PillGlyph src="/assets/icons/pill_calendar.svg" />
+          <RecapSheen />
+          <RecapCards />
           <span style={PILL_TEXT}>2026 Recap</span>
         </EmphasisPill>
       </motion.div>
