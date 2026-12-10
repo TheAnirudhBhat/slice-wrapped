@@ -19,7 +19,7 @@ export const USERS = {
   // pays with slice every day: qualifies for everything
   heavy: {
     days_together: 1240, // days with slice, to the wrap's 30 November cut: the vertical passbook summary's line (copy.js, togetherCopy)
-    first_name: 'Anirudh', // the reader's own first name, for the passbook summary's line
+    first_name: 'Rajan', // the reader's own first name, for the passbook summary's line
     payments: 1284, payment_days: 318,
     top_brand: 'Starbucks', top_brand_logo: '/assets/brand_c.png', top_brand_visits: 214, top_brand_percentile: 1, top_brand_slicers: 4200, // a brand the proto has a logo for (it was Third Wave), so the logo slot shows a real one
     sparks_brands: [{ name: 'Nike', logo: '/assets/brand_d.png' }, { name: 'Flipkart', logo: '/assets/brand_b.png' }, { name: 'Nykaa', logo: '/assets/brand_e.png' }], quick_app_logo: '/assets/brand_b.png', // every sample brand is one the proto has an official logo for (he: "dont use the dummy avatar. Use the proper official logo in a circle")
@@ -35,7 +35,7 @@ export const USERS = {
   // a few payments a week: misses the brand rank and the Spark haul
   regular: {
     days_together: 486, // days with slice, to the wrap's 30 November cut: the vertical passbook summary's line (copy.js, togetherCopy)
-    first_name: 'Anirudh',
+    first_name: 'Rajan',
     payments: 312, payment_days: 141,
     top_brand: 'Zepto', top_brand_visits: 38, top_brand_percentile: 12, top_brand_slicers: 310000,
     top_person: 'Priya', top_person_payments: 24, top_person_paid_back: 6, people_paid: 11,
@@ -50,7 +50,7 @@ export const USERS = {
   // just inside the wrap: a thin pack
   light: {
     days_together: 112, // days with slice, to the wrap's 30 November cut: the vertical passbook summary's line (copy.js, togetherCopy)
-    first_name: 'Anirudh', // the reader's own first name, for the passbook summary's line
+    first_name: 'Rajan', // the reader's own first name, for the passbook summary's line
     payments: 34, payment_days: 21,
     top_brand: 'Swiggy', top_brand_visits: 6, top_brand_percentile: 48, top_brand_slicers: 520000,
     top_person: 'Amma', top_person_payments: 6, top_person_paid_back: 0, people_paid: 4,
