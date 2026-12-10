@@ -7,6 +7,8 @@ import { loadSettings, saveSettings, subscribeSettings } from './data.js';
 // title, settings key, choices, and which games it belongs to. Only the picked game's options show under it;
 // an option with no games listed always shows.
 const OPTIONS = [
+  ['Card pack: last page', 'packGrid', [['name', 'Name only'], ['full', 'Full card, scaled down']], ['pack']],
+  ['Card pack: background', 'packGround', [['bends', 'Colour bends'], ['ascii', 'Aurora + ASCII glow'], ['aurora', 'Aurora']], ['pack']],
   ['Card pack: pack', 'packLook', [['tuck', 'Tuck box'], ['lockup', 'slice wrapped 2026']], ['pack']],
   ['Card pack: row and paging', 'cardNav', [['live', 'As it is'], ['select', 'Select in the row']], ['pack']],
   ['Passbook: summary page', 'bookSummary', [['off', 'Off'], ['on', 'On']], ['book']],

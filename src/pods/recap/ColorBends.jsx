@@ -1,12 +1,24 @@
 'use client';
 
-// React Bits ColorBends (reactbits.dev), as he pasted it on 10 Dec; needs `three`.
+// React Bits ColorBends (reactbits.dev), as he pasted it on 10 Dec; needs `three`. Three additions for the card pack, all
+// optional props: drive (a motion value, -1 to 1) leads the bends the way the pointer would, turn (a motion value, degrees) adds to their angle, mirror (-1 or 1) draws one half of the pattern at both the top and the bottom, push (a motion value, 0 up) runs
+// time faster without a jump (time is added up, not multiplied), and a new set of colours is eased in over about half a second
+// instead of cut to. His note, 10 Dec: "the colours of the background should be reactive to the card".
 
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import './ColorBends.css';
 
 const MAX_COLORS = 8;
+// One step of easing a colour (a Vector3, 0 to 1) towards another round the colour wheel, the short way, so purple to gold goes
+// through rose and orange, not through grey (a straight mix of two strong colours goes muddy in the middle).
+const hsA = new THREE.Color(); const hsB = new THREE.Color(); const hA = {}; const hB = {};
+const easeHue = (vec, to, k) => {
+  hsA.setRGB(vec.x, vec.y, vec.z).getHSL(hA); hsB.setRGB(to.x, to.y, to.z).getHSL(hB);
+  if (Math.abs(vec.x - to.x) + Math.abs(vec.y - to.y) + Math.abs(vec.z - to.z) < 0.002) { vec.copy(to); return; }
+  let dh = hB.h - hA.h; if (dh > 0.5) dh -= 1; if (dh < -0.5) dh += 1;
+  hsA.setHSL((hA.h + dh * k + 1) % 1, hA.s + (hB.s - hA.s) * k, hA.l + (hB.l - hA.l) * k); vec.set(hsA.r, hsA.g, hsA.b);
+};
 
 const frag = `
 #define MAX_COLORS ${MAX_COLORS}
@@ -27,11 +39,13 @@ uniform float uNoise;
 uniform int uIterations;
 uniform float uIntensity;
 uniform float uBandWidth;
+uniform float uMirror; // 0: as drawn; -1 or 1: the pattern is mirrored top to bottom (the bottom half, or the top half, drawn at both ends)
 varying vec2 vUv;
 
 void main() {
   float t = uTime * uSpeed;
   vec2 p = vUv * 2.0 - 1.0;
+  if (uMirror != 0.0) p.y = uMirror * abs(p.y);
   p += uPointer * uParallax * 0.1;
   vec2 rp = vec2(p.x * uRot.x - p.y * uRot.y, p.x * uRot.y + p.y * uRot.x);
   vec2 q = vec2(rp.x * (uCanvas.x / uCanvas.y), rp.y);
@@ -133,14 +147,18 @@ export default function ColorBends({
   noise = 0.15,
   iterations = 1,
   intensity = 1.5,
-  bandWidth = 6
+  bandWidth = 6,
+  drive = null,
+  push = null,
+  turn = null,
+  mirror = 0
 }) {
   const containerRef = useRef(null);
   const rendererRef = useRef(null);
   const rafRef = useRef(null);
   const materialRef = useRef(null);
   const resizeObserverRef = useRef(null);
-  const rotationRef = useRef(rotation);
+  const rotationRef = useRef(rotation); const driveRef = useRef(drive); driveRef.current = drive; const pushRef = useRef(push); pushRef.current = push; const turnRef = useRef(turn); turnRef.current = turn; const colorTo = useRef(null);
   const autoRotateRef = useRef(autoRotate);
   const pointerTargetRef = useRef(new THREE.Vector2(0, 0));
   const pointerCurrentRef = useRef(new THREE.Vector2(0, 0));
@@ -189,7 +207,8 @@ export default function ColorBends({
         uNoise: { value: initial.noise },
         uIterations: { value: initial.iterations },
         uIntensity: { value: initial.intensity },
-        uBandWidth: { value: initial.bandWidth }
+        uBandWidth: { value: initial.bandWidth },
+        uMirror: { value: 0 }
       },
       premultipliedAlpha: true,
       transparent: true
@@ -206,7 +225,7 @@ export default function ColorBends({
     });
     rendererRef.current = renderer;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(1); // capped at 1 (was the screen's, up to 2): the bends are soft, and a quarter of the pixels keeps slow phones smooth
     renderer.setClearColor(0x000000, initial.transparent ? 0 : 1);
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -243,10 +262,11 @@ export default function ColorBends({
       const delta = clock.getDelta();
       const dt = resumed ? 0 : delta;
       resumed = false;
-      elapsed += dt;
+      elapsed += dt * (1 + (pushRef.current ? pushRef.current.get() : 0));
+      if (colorTo.current) { const k = Math.min(1, dt * 4); colorTo.current.forEach((to, i) => easeHue(material.uniforms.uColors.value[i], to, k)); } // ease towards the new colours, round the colour wheel
       material.uniforms.uTime.value = elapsed;
 
-      const deg = (rotationRef.current % 360) + autoRotateRef.current * elapsed;
+      const deg = (rotationRef.current % 360) + autoRotateRef.current * elapsed + (turnRef.current ? turnRef.current.get() : 0); // turn: degrees added by the card pack's row, so the bands' angle follows the swipe
       const rad = (deg * Math.PI) / 180;
       const c = Math.cos(rad);
       const s = Math.sin(rad);
@@ -254,6 +274,7 @@ export default function ColorBends({
 
       const cur = pointerCurrentRef.current;
       const tgt = pointerTargetRef.current;
+      if (driveRef.current) tgt.set(Math.max(-1, Math.min(1, driveRef.current.get())), 0);
       const amt = Math.min(1, dt * pointerSmoothRef.current);
       cur.lerp(tgt, amt);
       material.uniforms.uPointer.value.copy(cur);
@@ -314,6 +335,7 @@ export default function ColorBends({
     material.uniforms.uIterations.value = iterations;
     material.uniforms.uIntensity.value = intensity;
     material.uniforms.uBandWidth.value = bandWidth;
+    material.uniforms.uMirror.value = mirror;
 
     const toVec3 = hex => {
       const h = hex.replace('#', '').trim();
@@ -325,11 +347,9 @@ export default function ColorBends({
     };
 
     const arr = (colors || []).filter(Boolean).slice(0, MAX_COLORS).map(toVec3);
-    for (let i = 0; i < MAX_COLORS; i++) {
-      const vec = material.uniforms.uColors.value[i];
-      if (i < arr.length) vec.copy(arr[i]);
-      else vec.set(0, 0, 0);
-    }
+    const to = Array.from({ length: MAX_COLORS }, (_, i) => (i < arr.length ? arr[i] : new THREE.Vector3(0, 0, 0)));
+    if (!colorTo.current) to.forEach((v, i) => material.uniforms.uColors.value[i].copy(v)); // the first set: at once
+    colorTo.current = to; // later sets: eased in by the frame loop
     material.uniforms.uColorCount.value = arr.length;
 
     material.uniforms.uTransparent.value = transparent ? 1 : 0;
@@ -347,6 +367,7 @@ export default function ColorBends({
     iterations,
     intensity,
     bandWidth,
+    mirror,
     colors,
     transparent
   ]);

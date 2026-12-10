@@ -20,7 +20,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { useL1 } from '../../components/L1Stack.jsx';
 import { SPLASH_EXIT_MS, useBoot } from '../../boot.js';
 import Avatar from '../../components/Avatar.jsx';
-import EmphasisPill from '../../components/EmphasisPill.jsx';
+import EmphasisPill, { ARC_REST, ARC_SWEEP } from '../../components/EmphasisPill.jsx';
 import formatINR from '../../utils/formatINR.js';
 import { askMotion } from '../../utils/motion.js';
 import { loadSettings } from '../recap/data.js';
@@ -218,49 +218,65 @@ function usePillsIntro(rowRef) {
       : { animate: { x: 0, opacity: 1 }, transition: { x: INTRO_OPEN, opacity: INTRO_FADE } };
 }
 
-// Recap pill's leading visual: two mini cards fanned inside the same 16px box the other
-// pills' glyphs use (so the pill keeps its width) — a plain white-20 card behind, the
-// real recap card back (3:4) in front. Shapes + the recap's own art, not an icon.
-const MINI_CARD = { position: 'absolute', top: 1, width: 11, height: 15, borderRadius: 2 };
-function RecapCards() {
+// mesh: no icon, the pill itself: a mesh glow inside the pill's face (the 1.5px rim stays the row's). His
+// notes, 10 Dec: "a delightful moving mesh gradient", "no icon, just the pill", then "the outer line and the
+// inner glow movement should be orchestrated in sync". So the glow has no clock of its own: it reads the rim
+// sweep's own --arc (angle) and --arc-a (brightness) from EmphasisPill, which its children inherit, and turns
+// and brightens with it frame for frame. The bright pink/white blob sits at 320deg, the conic's peak, so it
+// rides just inside the arc's bright tip; blue trails opposite. Payments brand pair + white; rotate-only.
+const MESH_BG =
+  'radial-gradient(circle at 35.7% 33%, rgba(255,255,255,0.55) 0 3px, rgba(255,140,249,0.8) 10px, transparent 34px), radial-gradient(circle at 64.3% 67%, rgba(124,155,255,0.75) 0 8px, transparent 34px)'; // dls-lint-ok: mesh blobs, brand pair
+const ARC_DELAY = 1.6; // the recap pill's first sweep, after the row's entrance
+function RecapMesh() {
   return (
-    <span aria-hidden="true" style={{ position: 'relative', width: 16, height: 16, flexShrink: 0 }}>
-      <span style={{ ...MINI_CARD, left: 0, background: WHITE_20, transform: 'rotate(-14deg)' }} />
+    // inset 1.5 = inside the rim; clip-path so the turning layer can't escape the round on iOS (see EmphasisPill)
+    <span aria-hidden="true" style={{ position: 'absolute', inset: 1.5, borderRadius: 100, overflow: 'hidden', clipPath: 'inset(0 round 18px)', pointerEvents: 'none' }}>
+      {/* a square bigger than the pill's diagonal, centred, so it covers at every angle. Still with reduced
+          motion: --arc never moves then */}
       <span
         style={{
-          ...MINI_CARD,
-          left: 5,
-          background: 'url(/recap/cards/back-wrapped.jpg) center / cover',
-          boxShadow: `0 0 0 1px ${WHITE_20}`, // static rim so the card edge holds on purple
-          transform: 'rotate(8deg)',
+          position: 'absolute', left: '50%', top: '50%', width: 180, height: 180, marginLeft: -90, marginTop: -90,
+          background: MESH_BG, filter: 'blur(9px)',
+          transform: 'rotate(var(--arc, 0deg))',
+          opacity: 'calc(0.6 + var(--arc-a, 0) * 0.6)', // resting glow, a little brighter while the arc is lit (0.6 → 0.93, a gentle swell, not a flash)
         }}
       />
     </span>
   );
 }
 
-// A soft white sheen crosses the recap pill every few seconds, starting once the
-// EmphasisPill arc (1.6s + 2.6s) is done. Transform-only; none with reduced motion.
-// Its own radius clip: iOS WebKit lets moving children escape the pill's
-// overflow:hidden (see EmphasisPill), clip-path holds them.
-function RecapSheen() {
+// Sparkles live on the icon only (his note: "remove the sparkles, only have them on the icon"). They twinkle
+// once per rim sweep, as its bright tip leaves the top-left, past the icon: same cycle as the arc.
+const SPARKLE = 'M5 0 C5.4 3.2 6.8 4.6 10 5 C6.8 5.4 5.4 6.8 5 10 C4.6 6.8 3.2 5.4 0 5 C3.2 4.6 4.6 3.2 5 0Z';
+const TWINKLE = 1.8; // slow fade in and out, so they glint rather than pop
+// [left, top, size, offset into the sweep]: px from the icon's top-left
+const SPARKS = [[11, -4, 6, 0.1], [-4, 9, 4, 0.5], [13, 12, 3.5, 0.9]];
+function IconSparkles() {
   if (useReducedMotion()) return null;
+  return SPARKS.map(([x, y, size, at]) => (
+    <motion.svg
+      key={at}
+      viewBox="0 0 10 10"
+      width={size}
+      height={size}
+      aria-hidden="true"
+      initial={{ opacity: 0, scale: 0.4 }}
+      animate={{ opacity: [0, 0.7, 0], scale: [0.6, 1, 0.6] }}
+      transition={{ duration: TWINKLE, delay: ARC_DELAY + at, repeat: Infinity, repeatDelay: ARC_SWEEP + ARC_REST - TWINKLE, ease: 'easeInOut' }}
+      style={{ position: 'absolute', left: x, top: y, overflow: 'visible', pointerEvents: 'none' }}
+    >
+      <path d={SPARKLE} fill={WHITE} />
+    </motion.svg>
+  ));
+}
+
+// The recap pill's icon: the designer's rewind line icon (slice wrapped file, node 270:12014), tinted like the
+// row's other pill glyphs, with the sparkles on it. His note, 10 Dec: "use this icon for the pill".
+function RecapIcon() {
   return (
-    <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 100, overflow: 'hidden', clipPath: 'inset(0 round 18px)', pointerEvents: 'none' }}>
-      <motion.span
-        initial={{ x: '-100%' }}
-        animate={{ x: '260%' }}
-        transition={{ duration: 1.6, delay: 4.6, repeat: Infinity, repeatDelay: 5, ease: [0.37, 0, 0.63, 1] }}
-        style={{
-          position: 'absolute',
-          top: 0,
-          bottom: 0,
-          left: 0,
-          width: '40%',
-          background: 'linear-gradient(105deg, transparent, rgba(255,255,255,0.18), transparent)', // dls-lint-ok: one-colour sheen
-          willChange: 'transform',
-        }}
-      />
+    <span style={{ position: 'relative', width: 16, height: 16, flexShrink: 0, display: 'flex' }}>
+      <PillGlyph src="/recap/pill/pill_rewind.svg" />
+      <IconSparkles />
     </span>
   );
 }
@@ -274,14 +290,14 @@ function ActionPills({ upiId, onRecap }) {
       className="no-scrollbar"
       style={{ height: 64, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '16px 24px 12px', overflowX: 'auto' }}
     >
-      {/* slice recap 2026: the row's one emphasis pill, opens the recap game. It leads with a mini fan of
-          the recap's own cards (the real "Year in slice 2026" back on top) instead of a glyph, plus a slow
-          sheen, so it reads as "your year, something to open" — not just another pill. */}
+      {/* slice recap 2026: the row's one emphasis pill, opens the recap game. The mesh glow and the looping
+          rim arc move as one, and the rewind icon says "your year, played back" (settled 10 Dec: "make mesh
+          pill default, remove the rest"). */}
       <motion.div data-pill initial={false} animate={intro(0).animate} transition={intro(0).transition} style={{ flexShrink: 0, display: 'flex' }}>
-        <EmphasisPill label="2026 Recap" onTap={onRecap} glide={false} arcDelay={1.6}>
-          <RecapSheen />
-          <RecapCards />
-          <span style={PILL_TEXT}>2026 Recap</span>
+        <EmphasisPill label="Year in slice" onTap={onRecap} glide={false} arcDelay={ARC_DELAY} loop>
+          <RecapMesh />
+          <RecapIcon />
+          <span style={PILL_TEXT}>Year in slice</span>
         </EmphasisPill>
       </motion.div>
       <ActionPill label="8 fires left" style={{ padding: '0 14px 0 12px' }} intro={intro(1)}>

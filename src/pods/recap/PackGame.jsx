@@ -9,10 +9,11 @@
 // slice's own recent images from the wrapped Figma file's Assets page (abstract metaphors,
 // no mascot). An earlier S guy set is kept in cards/sguy.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform, useVelocity } from 'framer-motion';
 import { startMusic, stopMusic } from './sound.js';
 import MuteButton from './MuteButton.jsx';
 import GradientASCII from './GradientASCII.jsx';
+import ColorBends from './ColorBends.jsx';
 import { V_500 as MAGENTA, WHITE } from '../../tokens.js';
 import AppBar from '../../components/AppBar.jsx';
 import { loadSettings, subscribeSettings } from './data.js';
@@ -243,7 +244,7 @@ const LAYOUT = {
 export const gridOf = (n, h, foot, wide, under, words = 88, cols = 3) => {
   const pad = Math.max(32, foot - 18); const roof = -h / 2 + under + 16 + words + 24; // the heading block starts 16 under the app bar; the cards start 24 under its last line. (It was a fixed 134: room for a two-row block and 30 under it, so a one-row block had 54 under it. His note, 8 Dec: "there is too much space between the first card and the text above it")
    const bottom = h / 2 - pad; const rows = Math.ceil(n / cols); const gap = cols === 2 ? 16 : 32; // pad: the bottom margin, 32, more where the phone's safe area is deeper
-  const size = (wide - 64 - gap * (cols - 1)) / cols / CARD_W; const tall = CARD_H * size; const fits = rows * tall + (rows - 1) * 20 <= bottom - roof; // 32 between cards across, the same as the margins (it was 12, then 20), and at least 20 down
+  const size = (wide - (cols === 2 ? 48 : 64) - gap * (cols - 1)) / cols / CARD_W; /* two columns: 24 at each side, in line with the heading (his note, 10 Dec: "let's make it 24 for the whole page") */ const tall = CARD_H * size; const fits = rows * tall + (rows - 1) * 20 <= bottom - roof; // 32 between cards across, the same as the margins (it was 12, then 20), and at least 20 down
   const pitch = rows > 1 ? (cols === 2 ? tall + gap : fits ? Math.min((bottom - roof - tall) / (rows - 1), tall + 32) : tall + 28) : 0;
   const first = roof + tall / 2; // always from the top. (Rows that fit with room to spare used to sit around the middle of that room, which on a tall phone left over 100px under the text.)
   return { size, pitch, first, fits, pad, across: CARD_W * size + gap, end: first + (rows - 1) * pitch + tall / 2 };
@@ -267,6 +268,7 @@ export const rowPlace = (p, count, deckY, wide, kind) => {
 // the deck's last card, n - 1: "The last card should also appear the same way as the others. It should be a part of the deck.",
 // 10 Dec). A card seen goes back down to its own place face up; the place of the card in play is empty. At the end no card
 // leaves the row: the one shown in the middle (focus; none is the summary) is a copy (PackGame), its place lifted 10, in its own stacking.
+export const stackPitch = (wide, size) => wide / 2 + (CARD_W * size) / 2 + 28; // one place to the next round the ring: a neighbour waits wholly off the screen, so only the card in play shows (his note, 10 Dec: "more space.. i should not be able to see the next card")
 export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32, layout = 'corner', n = 8, wide = 402, under = 118, words = 88, cols = 3, row = 'fan', strip = false, opened = -1) { // opened: the strip, the furthest card turned so far // row: how the cards under a fitted card lie (rowLooks.js)
   const L = LAYOUT[layout] || LAYOUT.corner;
   let up = L.up; let end = L.end; let deckY = L.deck ? L.deck[1] ?? h / 2 - foot - 70 : 0;
@@ -299,17 +301,14 @@ export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary
   // and get them all back at the end".
   // The strip: each card keeps its own place, and a card once opened stays face up for good, ahead of the card in play too (his
   // note, 10 Dec: "Once the cards have opened and I press back, they should not close back again. They should not flip.").
-  // The stack ('Words in card' without the strip, so the default): the cards come out of the pack face up, one pile, and you
-  // go through them one by one, like swiping cards in a dating app. The top card is the one in play; the next two show under
-  // it, each a little lower and smaller, straight; the rest wait hidden behind. A card seen lies off the left edge, straight
-  // out, so swiping left throws it there and going back brings it in from there. No arcs, no turning: his notes, 10 Dec:
-  // "smooth like tinder.. right and left.. we can't orchestrate any fancy motion here.. but the right and left swipe can be
-  // elegantly coded.. and super smooth", and not to flip the cards in the pile. (A throw keeps the finger's speed: see `up`.)
-  if (L.fit && !strip) {
-    if (i < step) return { x: -(wide / 2 + (CARD_W * up[2]) / 2 + 60), y: up[1], scale: up[2], rotate: -8, rotateY: 180, opacity: 1, zIndex: 30 };
-    const k = Math.min(i - step, 2);
-    return { x: up[0], y: up[1] + k * 12, scale: up[2] * (1 - k * 0.05), rotate: 0, rotateY: 180, opacity: i - step <= 2 ? 1 : 0, zIndex: 20 - (i - step) };
-  }
+  // The row ('Words in card' without the strip, so the default): the cards come out of the pack face up and lie in one row in
+  // order, the first in the middle and the rest waiting to its right; the one in play is centred at the screen's visual middle,
+  // its neighbours just peeking at the edges. Every card keeps its own place in the row (stackPitch apart) and the whole row is
+  // slid by one value (PackGame's rowX), with the finger and on a spring after, so a swipe or a tap either way is one smooth move.
+  // His notes, 10 Dec: "the cards need to be in the center of the screen.. visual center where it feels balanced", "lets
+  // orchestrate a motion where the cards are in order.. and then the tap right and left.. and slide right and left will work much
+  // better", "the card should open with insight side up.. and they wont ever flip".
+  if (L.fit && !strip) { const d = Math.abs(i - step); return { x: i * stackPitch(wide, up[2]), y: (under + h - foot) / 2 - h / 2 - 12, scale: up[2], rotate: 0, rotateY: 180, opacity: d <= 2 ? 1 : 0, zIndex: 20 - d }; }
   const tray = () => (strip ? { ...rowPlace(i, n, deckY, wide, row), rotateY: i <= opened ? 180 : 0 } : rowPlace(i - step - 1, n - step - 1, deckY, wide, row));
   if (i < step) return { x: 480, y: up[1], scale: up[2], rotate: 20, rotateY: 180, opacity: 0, zIndex: 0 }; // seen: off to the right
   // tip: in a layout whose cards all land in one place, each leans a very little, left then right, by 1, 1.4 or 1.8 degrees, so
@@ -624,7 +623,7 @@ function Hero({ card, words }) {
 }
 
 const STACK_MOVE = { type: 'spring', stiffness: 320, damping: 36 }; // the pile's one move: quick, settles without a bounce
-function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from = IN_PACK, calm, onPick, loose, onLean, flip = FLIP, foil, iris, words, still = null, shine, zWait = 0, pull = null, title = 0, ink = true }) {
+function Card({ rowAt = null, pitch = 1, sway = null, card, lead, set, back, pose, move, tilt, active, wait = 0, from = IN_PACK, calm, onPick, loose, onLean, flip = FLIP, foil, iris, words, still = null, shine, zWait = 0, pull = null, title = 0, ink = true }) {
   // The quiet shine. In the strip every row card carries it at every step, whether or not it is beside the card in play: those two
   // wear the full film, which shows nothing while the phone is flat, so a row card's shine went as you stepped next to it and came
   // back two steps on. His note, 10 Dec: "The bottom cards randomly have that shine and then randomly don't.. When I go next to the
@@ -653,7 +652,13 @@ function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from 
     return () => clearTimeout(t);
   }, [turn, rotateY, calm, flip.spin]);
   useEffect(() => { on.set(active ? 1 : 0); }, [on, active]);
-  const rotY = useTransform([turn, tilt.y, on], ([t, lean, o]) => t + lean * o);
+  const rowD = (v) => Math.max(-1.6, Math.min(1.6, (rowAt + v) / pitch)); const rest0 = useMotionValue(0); // the ring: where this card is, in places from the one in front
+  const swingY = useTransform([pull || rest0, sway || rest0], ([v, w]) => (rowAt == null ? 0 : -rowD(v) * 58 + w * 1.6)); // turned to face us, the way a wall of a ring we stand inside does, and the whole ring turns a little more with the speed (sway)
+  // Coming round the ring, a card is out of focus and sharpens as it reaches the front, like a screen unfolding towards you (his
+  // note, 10 Dec: "it should kinda feel like the iPhone Duo opening.. that blur giving that perspective"). On the face only: a
+  // filter on a 3D layer would flatten the card's two sides. None at all at rest, so a still card costs nothing.
+  const faceBlur = useTransform(pull || rest0, (v) => { const b = rowAt == null ? 0 : Math.min(1, Math.abs(rowD(v))) ** 1.6 * 10; /* eased, so a card is sharp well before it is home */ return b < 0.4 ? 'none' : `blur(${b.toFixed(1)}px)`; });
+  const rotY = useTransform([turn, tilt.y, on, swingY], ([t, lean, o, sw]) => t + lean * o + sw);
   const rotX = useTransform([tilt.x, on], ([lean, o]) => lean * o);
   // The cut-out set's object is a layer of its own, a little above the card: as the card leans, it slides the way the near side
   // of something 26px off the card would (0.45px a degree, about 10px at the most the card leans). Its shine goes with it (onObject).
@@ -677,7 +682,12 @@ function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from 
   const backUp = useTransform([rotY, rotX], ([a, b]) => Math.min(0.5, 0.2 + (Math.abs(a) + Math.abs(b)) * 0.022));
   // pull: how far the finger has dragged this card sideways, px of the screen (only the card in play gets one). It goes with
   // the finger and leans a little the way it is going; the card is scaled, so the distance is divided by its size.
-  const still0 = useMotionValue(0); const slideX = useTransform(pull || still0, (v) => v / (place.scale || 1)); const slideLean = useTransform(pull || still0, (v) => v / 26);
+  const still0 = useMotionValue(0); const slideX = useTransform(pull || still0, (v) => v / (place.scale || 1)); const slideLean = useTransform(pull || still0, (v) => (rowAt == null ? v / 26 : 0)); const near = useTransform(pull || still0, (v) => (rowAt == null ? 1 : 1 + Math.min(1.6, Math.abs(rowAt + v) / pitch) * 0.18)); // nearer, so bigger, the further round the ring
+  // The ring: we stand inside a circle of cards. The one in front faces us; the others go round us, each turned to face the
+  // middle and nearer (bigger) the further round it is, so they come on screen from outside the phone, swinging round to face
+  // us as they reach the middle. All of it from where the card is this frame (rowD), so the finger drives it directly. His notes,
+  // 10 Dec: "the right left swipe needs to be more extravagant.. its too simple", then "like we are inside a circle of cards and
+  // they are coming on screen from the outside of the phone".
   const face = faceOf(set, card); const lift = set.lift?.[card.id] || 0; const sink = set.sink?.[card.id] || 0; const nudge = set.nudge?.[card.id];
   const look = set.cut ? { ...(CUT_LOOKS[set.look[card.id]] || CUT_LOOKS.corner), ...set.spot?.[card.id] } : null; const pic = look ? cutBox(look, nudge) : null;
   // The cut-out set's shine is on the object only: each shine layer is drawn in the picture's box and masked by the picture
@@ -711,7 +721,7 @@ function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from 
   const side = { ...fill, borderRadius: 16, overflow: 'hidden', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
   return (
     <motion.div data-haptic="off" initial={start} animate={{ scaleY: 1, skewX: 0, ...place }} transition={move} onTap={onPick} onPan={loose ? (e, info) => onLean(info.offset.x, info.offset.y) : undefined} onPanEnd={loose ? () => onLean(0, 0) : undefined} role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} aria-label={onPick ? card.name : undefined} onKeyDown={onPick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } } : undefined} style={{ position: 'absolute', left: '50%', top: '50%', width: CARD_W, height: CARD_H, marginLeft: -CARD_W / 2, marginTop: -CARD_H / 2, zIndex, transition: zWait ? `z-index 0s linear ${zWait}s` : undefined, transformStyle: 'preserve-3d', pointerEvents: onPick || loose ? 'auto' : undefined, cursor: loose ? 'grab' : onPick ? 'pointer' : undefined, touchAction: loose ? 'none' : undefined, outline: 'none' }}>
-      <motion.div style={{ ...fill, x: slideX, rotateZ: slideLean, rotateY: rotY, rotateX: rotX, transformStyle: 'preserve-3d', willChange: foil ? 'transform' : undefined }}> {/* only the card in play and the next are kept as moving layers; the small ones in the row are drawn at their own size, so they stay crisp */}
+      <motion.div style={{ ...fill, x: slideX, scale: near, rotateZ: slideLean, rotateY: rotY, rotateX: rotX, transformStyle: 'preserve-3d', willChange: foil ? 'transform' : undefined }}> {/* only the card in play and the next are kept as moving layers; the small ones in the row are drawn at their own size, so they stay crisp */}
         <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, background: MAGENTA, boxShadow: 'var(--pk-shadow)' }}>
           {/* 'simple' is no image: flat Valentino, the wordmark and one hairline (his note, 8 Dec: "lets try a simplified card back") */}
           {back === 'simple' ? <div style={{ position: 'absolute', inset: 10, borderRadius: 9, border: '1px solid rgba(255,255,255,0.4)' }} /> : <img src={back} alt="" draggable={false} style={{ ...fill, width: '100%', height: '100%', objectFit: back.includes('back-wrapped') ? 'fill' : 'cover' }} />}
@@ -720,7 +730,7 @@ function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from 
           {still == null && <motion.div style={{ ...(iris ? IRIS : HOLO), opacity: backUp, backgroundPosition: backAt }} />}
           {still == null && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glareBack }} />}
         </motion.div>
-        <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, rotateY: 180, background: card.summary ? MAGENTA : set.cut ? set.ground[card.id] : '#1A0B33', boxShadow: 'var(--pk-shadow)' }}>
+        <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, rotateY: 180, filter: faceBlur, background: card.summary ? MAGENTA : set.cut ? set.ground[card.id] : '#1A0B33', boxShadow: 'var(--pk-shadow)' }}>
           <div style={{ ...fill, backgroundImage: `url(${grain()})`, backgroundSize: '480px 14px', mixBlendMode: 'overlay', opacity: 0.07 }} /> {/* brushed grain: the ground's own noise, stretched (see GRAIN) */}
           {/* the strip's summary card: its own face, with the card's edge, in place of everything below; as the big card it wears the same film (10 Dec) */}
           {card.summary ? <SummaryFace {...card.summary} ground={still == null ? <><motion.div style={{ ...softFilm, opacity: iris ? irisUp : holoUp }} /><motion.div style={iris ? { ...IRIS_LIGHT, backgroundPosition: irisBack } : { ...SHEEN, opacity: sheenUp, backgroundPosition: holoAt }} /></> /* the film and its light at full strength, under the words: at a third the film barely showed on the bright Valentino ground */ : null} film={still == null ? film : null} ink={inked ? inkFilm : null} /> : <>
@@ -747,7 +757,7 @@ function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from 
               Since his frames of 9 Dec (section "Passbook", 151:1223: "Normal passbook and cards should become like this") the line is
               DLS Header/H3, 20/24 Medium, and the stat Paragraph/Caption, 12/16, 8 apart, at the card's own size; words at the foot end 14.15 off it. */}
           {set.cut && words && (
-            <div style={{ position: 'absolute', left: 25.2, ...(look.words === 'foot' ? { bottom: 14.15 } : { top: look.name === 'tl' ? 46 : 28.4 }), width: 192.5, display: 'flex', flexDirection: 'column', gap: 8, opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }}>
+            <div style={{ position: 'absolute', left: 25.2, ...(look.words === 'foot' ? { bottom: 14.15 } : { top: look.name === 'tl' ? 46 : 28.4 }), width: 192.5, display: 'flex', flexDirection: 'column', gap: 8, opacity: words.on ? 1 : 0, filter: words.on ? 'none' : 'blur(6px)', transition: 'opacity 0.4s ease, filter 0.4s ease' }}> {/* the words blur in and out as they change places with the name (his note, 10 Dec: "blur fade in fade out when morphing the text when user clicks on the card") */}
               <p style={{ margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 20, lineHeight: '24px', letterSpacing: '0.4px', color: WHITE, position: 'relative' }}>{words.lead}{inked && <motion.span aria-hidden="true" style={inkFilm}>{words.lead}</motion.span>}</p>
               <p style={{ margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 12, lineHeight: '16px', letterSpacing: '0.24px', color: WHITE, position: 'relative' }}>{words.sub}{inked && <motion.span aria-hidden="true" style={inkFilm}>{words.sub}</motion.span>}</p>
             </div>
@@ -755,8 +765,8 @@ function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from 
           {/* the two-column grid: the card's name, 16/24 Medium on the screen (Header/H4; title is the card's scale there, so the size is
               divided by it), 25 in from the card's edge like the words. It goes opposite the object: at the foot when the object hangs
               from the top, at the top otherwise. The small name steps aside for it. */}
-          {set.cut && <span style={{ position: 'absolute', left: 25.2, right: 25.2, ...(look.words === 'foot' ? { bottom: 25 } : { top: 25 }), margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 16 / (title || 1), lineHeight: `${24 / (title || 1)}px`, letterSpacing: `${0.32 / (title || 1)}px`, color: WHITE, opacity: title ? 1 : 0, transition: 'opacity 0.3s ease' }}>{card.name}</span>}
-          {set.cut && <span style={{ position: 'absolute', opacity: title ? 0 : 1, transition: 'opacity 0.3s ease', ...(look.name === 'tl' ? { left: 25.2, top: 22 } : look.name === 'br' ? { right: 23.25, bottom: 15.8 } : { left: 23.25, bottom: 15.8 }), margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', color: WHITE }}>{card.name}{inked && <motion.span aria-hidden="true" style={inkFilm}>{card.name}</motion.span>}</span>}
+          {set.cut && <span style={{ position: 'absolute', left: 25.2, right: 25.2, top: 25 /* always top left, the same on every card (his note, 10 Dec: "keep the heading pattern consistent") */, margin: 0, fontFamily: FONT, fontWeight: 500, fontSize: 16 / (title || 1), lineHeight: `${24 / (title || 1)}px`, letterSpacing: `${0.32 / (title || 1)}px`, color: WHITE, whiteSpace: 'pre-line', opacity: title ? 1 : 0, filter: title ? 'none' : 'blur(6px)', transition: 'opacity 0.35s ease, filter 0.35s ease' }}>{card.name.split(' ').join('\n') /* a word to a line (his note, 10 Dec) */}</span>}
+          {set.cut && <span style={{ position: 'absolute', opacity: title ? 0 : 1, filter: title ? 'blur(6px)' : 'none', transition: 'opacity 0.35s ease, filter 0.35s ease', ...(look.name === 'tl' ? { left: 25.2, top: 22 } : look.name === 'br' ? { right: 23.25, bottom: 15.8 } : { left: 23.25, bottom: 15.8 }), margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 11.04, lineHeight: '15.77px', letterSpacing: '0.22px', color: WHITE }}>{card.name}{inked && <motion.span aria-hidden="true" style={inkFilm}>{card.name}</motion.span>}</span>}
           {words && !set.cut && (
             <>
               <div style={{ position: 'absolute', left: 0, right: 0, top: '63.1%', bottom: 0, background: tone ? `linear-gradient(to bottom, rgba(${tone}, 0) 0%, rgb(${tone}) 39.3%)` : undefined, opacity: words.on ? 1 : 0, transition: 'opacity 0.4s ease' }} />
@@ -852,12 +862,14 @@ function Aurora(props) {
   const [now, setNow] = useState(props); const lastAt = useRef(0);
   useEffect(() => { const t = performance.now(); const quick = t - lastAt.current < SETTLE; lastAt.current = t; const next = { id: props.id, hex: props.hex, beat: props.beat };
     if (!quick) { setNow(next); return undefined; } const wait = setTimeout(() => setNow(next), SETTLE); return () => clearTimeout(wait); }, [props.id, props.hex, props.beat]);
-  const { id, hex, beat } = now;
+  const { id, hex, beat } = now; const { kind = 'bends' } = props; // kind: the ground (debug panel, packGround): 'bends', 'ascii' (aurora with the ASCII glow) or 'aurora'
   const pose = POSES[beat % POSES.length]; const t = auroraTones(hex);
   return (
     <div style={{ ...fill, overflow: 'hidden', background: '#120428', pointerEvents: 'none' }}>
       <AnimatePresence initial={false}><motion.div key={t.ground} {...swap} transition={{ duration: 1 * SLOW }} style={{ ...fill, background: t.ground, willChange: 'opacity' }} /></AnimatePresence>
-      {BLOBS.map(([at, size, dx, dy, ds, sec, tone], i) => (
+      {/* the bands lie across the screen, drawn large (scale 1.35), and the pattern's lower half is mirrored to the top, so the same light frames the screen at the top and the bottom and the middle, where the greeting, the box and the card sit, stays dark (his note, 10 Dec: "the pattern is just at the bottom, not on the top"): the pattern itself, nothing laid over it (his notes, 10 Dec: "the colour bleed don't intersect with the main object"; "the background pattern needs to be tweaked, no mods on top of it") */}
+      {kind === 'bends' && <ColorBends drive={props.drive} push={props.push} turn={props.turn} colors={[hsl(hueOf(hex), 0.8, 0.28), hsl(hueOf(hex), 0.85, 0.5), hsl(hueOf(hex), 0.9, 0.7)]} rotation={180} speed={0.2} scale={1.35} mirror={-1} frequency={1} warpStrength={1} mouseInfluence={1} noise={0.15} parallax={0.5} iterations={1} intensity={1.5} bandWidth={6} transparent style={{ ...fill, opacity: 0.6 }} />}
+      {kind !== 'bends' && BLOBS.map(([at, size, dx, dy, ds, sec, tone], i) => (
         <motion.div key={i} animate={{ x: pose[i][0], y: pose[i][1] }} transition={{ duration: 1.8 * SLOW, ease: GLIDE }} style={{ position: 'absolute', ...at, width: size, height: size, willChange: 'transform' }}>
           <div className="pk-drift" style={{ ...fill, '--dx': `${dx}px`, '--dy': `${dy}px`, '--ds': ds, animationDuration: `${sec}s`, animationDelay: `${-i * 4}s` }}>
             <AnimatePresence initial={false}><motion.div key={t[tone]} {...swap} transition={{ duration: 1 * SLOW }} style={{ ...fill, background: soft(t[tone], 0.36), willChange: 'opacity' }} /></AnimatePresence>
@@ -869,10 +881,10 @@ function Aurora(props) {
       </AnimatePresence>
       {/* ASCII glow at the top and the bottom (GradientASCII): a little light in the card's own colour going to pale, quiet
           characters, no glow pass (the costly part), at most 1.5x pixels. The bottom one ripples where you tap. */}
-      <GradientASCII shape="rise" colors={[hex, '#F4E5F8']} characters=" .:-=+*" cellSize={13} density={0.6} glyphOpacity={0.6} gradientOpacity={0.32} glow={0} flicker={0.15} grain={0} flow={0.6} speed={0.7} dpr={1.5} scrambleRadius={0.14} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '30%', WebkitMaskImage: ASCII_FADE, maskImage: ASCII_FADE }} />
-      <GradientASCII shape="rise" colors={[hex, '#F4E5F8']} characters=" .:-=+*" cellSize={13} density={0.5} glyphOpacity={0.5} gradientOpacity={0.26} glow={0} flicker={0.15} grain={0} flow={0.6} speed={0.6} variation={3} dpr={1.5} mouseInteraction={false} clickEffect="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '22%', transform: 'rotate(180deg)', WebkitMaskImage: ASCII_FADE, maskImage: ASCII_FADE }} />
+      {kind === 'ascii' && <GradientASCII shape="rise" colors={[hex, '#F4E5F8']} characters=" .:-=+*" cellSize={13} density={0.6} glyphOpacity={0.6} gradientOpacity={0.32} glow={0} flicker={0.15} grain={0} flow={0.6} speed={0.7} dpr={1.5} scrambleRadius={0.14} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '30%', WebkitMaskImage: ASCII_FADE, maskImage: ASCII_FADE }} />}
+      {kind === 'ascii' && <GradientASCII shape="rise" colors={[hex, '#F4E5F8']} characters=" .:-=+*" cellSize={13} density={0.5} glyphOpacity={0.5} gradientOpacity={0.26} glow={0} flicker={0.15} grain={0} flow={0.6} speed={0.6} variation={3} dpr={1.5} mouseInteraction={false} clickEffect="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '22%', transform: 'rotate(180deg)', WebkitMaskImage: ASCII_FADE, maskImage: ASCII_FADE }} />}
       <div style={{ ...fill, backgroundImage: `url(${grain()})`, backgroundSize: '96px 96px', mixBlendMode: 'overlay', opacity: 0.09 }} />
-      {SPARKS.map(([x, y, size, delay], i) => <svg key={i} className="pk-spark" viewBox="0 0 24 24" width={size} height={size} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, animationDelay: `${delay}s` }}><path d={SPARK} fill="#FFFFFF" /></svg>)}
+      {kind !== 'bends' && SPARKS.map(([x, y, size, delay], i) => <svg key={i} className="pk-spark" viewBox="0 0 24 24" width={size} height={size} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, animationDelay: `${delay}s` }}><path d={SPARK} fill="#FFFFFF" /></svg>)}
     </div>
   );
 }
@@ -1157,11 +1169,14 @@ export default function PackGame({ onClose }) {
   const [opened, setOpened] = useState(-1); useEffect(() => { if (phase === 'open' && flipped) setOpened((o) => Math.max(o, step)); }, [phase, step, flipped]); // the furthest card turned so far: in the strip it stays face up (poseOf)
   const [swap, setSwap] = useState(false); // the last step was a switch in place: the card in play is shown by its copy in the middle (see stepKind)
   const changedAt = useRef(0); const rush = useRef(false); const changed = () => { const now = performance.now(); rush.current = now - changedAt.current < RUSH; changedAt.current = now; }; // the item in the middle changes: was the last one only passing through?
+  const [groundKind, setGroundKind] = useState(() => loadSettings().packGround || 'bends'); useEffect(() => subscribeSettings((v) => setGroundKind(v.packGround || 'bends')), []);
+  const [gridFace, setGridFace] = useState(() => loadSettings().packGrid || 'name'); useEffect(() => subscribeSettings((v) => setGridFace(v.packGrid || 'name')), []); // the last page: 'name' or 'full' (debug panel) // the card pack's ground (debug panel)
   const [rowKind, setRowKind] = useState(() => loadSettings().cardRow); useEffect(() => subscribeSettings((v) => setRowKind(v.cardRow)), []); // how the cards under the main card lie: under the big card while flipping ('Words in card') and under the summary card (debug panel, Card pack: cards below)
   const cols = endPage === 'two' ? 2 : 3; // the grid: three across, or two with each card's name on it
   const summary = endPage !== 'grid' && endPage !== 'two'; // the last page: one summary card over a row of the cards (SummaryCard.jsx), or the grid of every card (debug panel, Card pack: last page)
   const strip = !!(LAYOUT[layout] || LAYOUT.corner).fit && summary;
   const stack = !strip && !!(LAYOUT[layout] || LAYOUT.corner).fit; // the face-up pile (see poseOf): no turning, no row
+  const rowX = useMotionValue(0); const fling = useRef(0); const dragging = useRef(false); // the row: how far it is slid (px; -step x pitch at rest), the finger's speed to carry into the next spring, and a finger on it
   useEffect(() => () => stopMusic(), []); // the music fades out when the recap closes
 // one row for the whole flow, the summary its last place, and photos-app paging at the end (see poseOf)
   // In the strip the summary is the deck's last card (his note, 10 Dec: "The last card should also appear the same way as the
@@ -1174,7 +1189,7 @@ export default function PackGame({ onClose }) {
   // The screen follows the app's theme (white in light, near-black in dark). While a card is face
   // up in a set with stage colours, the whole screen takes that colour: then text and icons go
   // white (class pk-on) and the app is asked for light status-bar icons (App.jsx listens).
-  const onColour = (STAGE && phase === 'open' && step < N && flipped) || !!I.dark; // a card is up on its mesh, or the pack is on its dark ground (INTROS.aurora, the whole way through): text and icons go white
+  const onColour = (STAGE && phase === 'open' && step < N && flipped) || (!!I.dark && !(phase === 'open' && step === N)); // (not on the last page, which follows the theme) // a card is up on its mesh, or the pack is on its dark ground (INTROS.aurora, the whole way through): text and icons go white
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('status-surface', { detail: onColour ? 'dark' : null }));
     return () => window.dispatchEvent(new CustomEvent('status-surface', { detail: null }));
@@ -1196,6 +1211,7 @@ export default function PackGame({ onClose }) {
   const boxAway = hello && intro === 'hold' ? { ...I.away, y: travel + I.away.y } : undefined;
   const boxRise = hello && intro !== 'rest' ? { duration: I.rise[1] * SLOW, delay: I.rise[0] * SLOW, ease: GLIDE, opacity: { duration: 0.5 * SLOW, delay: I.rise[0] * SLOW, ease: 'easeOut' } } : undefined;
   const done = open && step === N; const last = step === N - 1;
+  useEffect(() => { if (done) stopMusic(); }, [done]); // the last page is quiet: the music fades out and the speaker goes (his note, 10 Dec)
   const fresh = open && step === 0 && !flipped; // the cards have just come out
   // The strip's end is played like a step: the item shown (focus; none is the summary, the last card) is the card in play,
   // big in the middle, its row place empty, and every change is the step move. His notes, 10 Dec: "If I go back or forward, or
@@ -1246,6 +1262,27 @@ export default function PackGame({ onClose }) {
   const wrapUp = useRef(null); const [words, setWords] = useState(88);
   useLayoutEffect(() => { if (wrapUp.current) setWords(wrapUp.current.offsetHeight); }, [done, picked, wide, N]);
   const grid = gridOf(N, high, foot, wide, under, words, cols);
+  const pitch = stackPitch(wide, fitOf(high, foot, wide, under).size); // the row's spacing (see poseOf)
+  // The row as it moves, for the cards and the ground: how far it is off its resting place (in places, -1 to 1) and how fast it
+  // is going. The ground's bends lean with a swipe and rush while the row is moving (ColorBends drive and push); the cards lean
+  // into the speed (rowSway, in Card).
+  const pitchAt = useRef(pitch); pitchAt.current = pitch;
+  const rowSpeed = useVelocity(rowX);
+  // The ground follows where the row is, never which card is in play (that changes at once and made the bends jump): each card
+  // has its own angle and lean of the bands, and a swipe morphs one into the next (his note, 10 Dec: "the background is sort of
+  // jerky in the card change, it should be a smooth effect.. the pattern of the lines can also sort of change").
+  const heldAt = useRef(null); if (done && heldAt.current == null) heldAt.current = rowX.get(); if (!done) heldAt.current = null; const heldRow = (v) => heldAt.current ?? v; // at the end the bands stay where they were while they fade (his note, 10 Dec: "after the last slide there is some weird full rotation")
+  const bendsDrive = useTransform(rowX, (v) => Math.sin((heldRow(v) / pitchAt.current) * 1.3) * 0.9);
+  const bendsTurn = useTransform(rowX, (v) => (heldRow(v) / pitchAt.current) * 16);
+  const bendsPush = useSpring(useTransform(rowSpeed, (v) => Math.min(1.5, Math.abs(v) / 900)), { stiffness: 40, damping: 14 }); // a gentle rush while the row moves
+  const rowSway = useSpring(useTransform(rowSpeed, (v) => clamp(v / 260, 7)), { stiffness: 260, damping: 26 });
+  // The row slides to the card in play on one spring, carrying the finger's speed from a swipe; at the end (the grid) it comes back to 0.
+  // The end of the row: the last card fades where it is (0), the cards are put just below their grid places, unseen (1), then
+  // slide up into the two columns a row at a time (2). Nothing crosses the screen (his note, 10 Dec: "we dont need to show the
+  // cards coming.. they can just slide in from the bottom.. when the page cleans up").
+  const [gin, setGin] = useState(0);
+  useEffect(() => { if (!(stack && done)) { setGin(0); return undefined; } if (calm) { rowX.set(0); setGin(2); return undefined; } const a = setTimeout(() => { rowX.set(0); setGin(1); }, 320 * SLOW); const b = setTimeout(() => setGin(2), 380 * SLOW); return () => { clearTimeout(a); clearTimeout(b); }; }, [stack, done]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!stack || dragging.current || done) return undefined; const a = animate(rowX, open && !done ? -step * pitch : 0, calm ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 32, velocity: fling.current }); fling.current = 0; return () => a.stop(); }, [step, stack, open, done, pitch]); // eslint-disable-line react-hooks/exhaustive-deps
   // The last page can be taller than a short phone, and then it scrolls (the cards' layer, `deck`). The app's own rules for that:
   // the app bar stays put, clear at the top of the page; once anything has gone under it (scrollTop over 1) it takes the page's
   // colour, with the status bar above it, and the DLS 'Below' shadow. The scroll stops at the page's ends without pulling the
@@ -1349,8 +1386,6 @@ export default function PackGame({ onClose }) {
   // One move at a time around going back (his note, 8 Dec: "multiple should not be allowed at the same time"): while a card is
   // on its way back in, taps wait; and a tap to go back waits for a card that is still coming over. Tapping on through the
   // cards is not held up. busy: when the move now running ends, and whether it is a move back.
-  const throwX = useMotionValue(0); const [thrownAt, setThrownAt] = useState(-1); // the pile: the card just thrown keeps the finger's offset on its own value while it flies out, so the next card's `pull` can start from 0
-  useLayoutEffect(() => { if (thrownAt >= 0) pull.jump(0); }, [thrownAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const pull = useMotionValue(0); const sides = useRef({}); // pull: the sideways drag on the card in play, px. sides: which way each card was swiped off (-1 left), so it leaves and comes back that way
   const busy = useRef({ till: 0, back: false });
   const free = (back) => performance.now() >= busy.current.till || (!back && !busy.current.back);
@@ -1362,12 +1397,12 @@ export default function PackGame({ onClose }) {
   // card in place (swap; only from one card to another, not the first turn nor back to the stack), and a switch is itself a
   // short move (0.3s), so taps inside it switch again. Outside the strip, the old lock (free) as it was.
   const moving = () => performance.now() < busy.current.till;
-  const next = () => { if (strip ? (last && flipped) || (fastKind === 'wait' && moving()) : !free(false)) return; const sw = strip && fastKind === 'switch' && flipped && moving();
+  const next = () => { if (stack ? false /* the row: never blocked, a quick run of swipes all count */ : strip ? (last && flipped) || (fastKind === 'wait' && moving()) : !free(false)) return; const sw = strip && fastKind === 'switch' && flipped && moving();
     tick(!flipped ? BUZZ.flip : last ? BUZZ.deal : BUZZ.across); changed(); setSwap(sw); mark(sw ? 0.3 : EXIT + 0.7, false);
     if (stack) { if (last) { setStep(N); setFlipped(false); } else { setFlipped(true); setStep(step + 1); } } /* the pile: every tap is the next card, none is spent turning one */ else if (!flipped) setFlipped(true); else if (last) { setStep(N); setFlipped(false); } else setStep(step + 1);
     if (strip && flipped && step + 1 === N - 1) toEnd.current = setTimeout(() => { setStep(N); setFlipped(false); }, calm ? 0 : (sw ? 0.3 : EXIT + 0.85) * 1000 * SLOW); }; // EXIT, then the 0.7s move with its turn settling a little after
   // back a card: the one face up goes back on the deck and the one before it comes back in. From the first card, it turns face down again.
-  const prev = () => { if (stack && step === 0) return; if (stack) setThrownAt(-1); if (strip ? step === 0 /* the strip: nothing before the first card, and it does not turn face down again */ || (fastKind === 'wait' && moving()) : !free(true)) return; const sw = strip && fastKind === 'switch' && step > 0 && moving();
+  const prev = () => { if (stack && step === 0) return; if (stack ? false : strip ? step === 0 /* the strip: nothing before the first card, and it does not turn face down again */ || (fastKind === 'wait' && moving()) : !free(true)) return; const sw = strip && fastKind === 'switch' && step > 0 && moving();
     clearTimeout(toEnd.current); tick(BUZZ.across); changed(); setSwap(sw); mark(sw ? 0.3 : EXIT + BACK_IN, true); if (step > 0) setStep(step - 1); else setFlipped(false); };
   // go(j): straight to card j with the step move, timed as next (on) or prev (back): a tap on a card already opened in the row
   // while flipping, and every change at the end (pStep). His note, 10 Dec: "I should also be able to go back to the first card
@@ -1476,7 +1511,7 @@ export default function PackGame({ onClose }) {
     animate(0, 1, { duration: 0.45 * SLOW, ease: [0.4, 0, 0.6, 1], onUpdate: (t) => { if (!auto.current || !press.current) return; const q = [x0 + (x1 - x0) * t, y0 + 16 * packK * t]; setTrail((tr) => [...recent(tr), [...q, performance.now()]]); slice(q, 1); }, onComplete: end });
   };
   const down = (e) => {
-    startMusic(); // the first tap (on the box) starts the intro music: iPhone only lets sound start inside a tap. Safe to call on every tap
+    if (!done) startMusic(); // (not on the last page, where the music has stopped) the first tap (on the box) starts the intro music: iPhone only lets sound start inside a tap. Safe to call on every tap
     if (auto.current || early()) return;
     if (!sealed && !open) return;
     // not on iPhone: capture hands the lift, and so the click, to the stage, and the switch under the finger (Feel) would never toggle. A touch stays with what it landed on anyway.
@@ -1516,7 +1551,7 @@ export default function PackGame({ onClose }) {
     } else if (shown && strip) { if (press.current.moved) { rawY.set(clamp(dx / 6, 14)); rawX.set(clamp(-(p[1] - from[1]) / 8, 10)); } } // the strip: a finger only tilts the card where it stands, gently, to show its film; `up` lays it flat. His note, 10 Dec: "When I swipe the card right and left, it moves a lot.. When I swipe on the card, it should sort of tilt here and there to showcase the holographic effect or the shine."
     else if (shown && stack) { /* the pile: no turn while it is dragged. The turn repaints every blended film layer each frame, which cost frames on a slow phone; the card just goes with the finger (pull) */ }
     else if (shown) { rawY.set(clamp(dx / 5, 22)); rawX.set(clamp(-(p[1] - from[1]) / 7, 14)); }
-    if (open && !done) { const pc = press.current; const now = performance.now(); if (pc.last && now > pc.t) pc.vx = 0.6 * ((p[0] - pc.last[0]) / (now - pc.t)) + 0.4 * (pc.vx || 0); pc.t = now; pc.last = p; if (stack) pull.set(dx < 0 || step > 0 ? dx : dx * 0.25); else if (!strip) pull.set(dx); } /* vx: the finger's sideways speed, px/ms, smoothed; on the first card there is nothing to go back to, so a pull right only gives a little */ // the card in play comes along with the finger (see `up`: far enough and it is swiped away); not in the strip, where it stays put (his note, 10 Dec: "It is not moving left or right. It is just tilting on touch. That is how it should be.")
+    if (open && !done) { const pc = press.current; const now = performance.now(); if (pc.last && now > pc.t) pc.vx = 0.6 * ((p[0] - pc.last[0]) / (now - pc.t)) + 0.4 * (pc.vx || 0); pc.t = now; pc.last = p; if (stack) { if (!pc.moved) return; if (pc.base == null) { rowX.stop(); dragging.current = true; pc.base = rowX.get() - dx; } const at = pc.base + dx; rowX.set(at > 0 ? at * 0.3 : at); } else if (!strip) pull.set(dx); } /* vx: the finger's sideways speed, px/ms, smoothed; on the first card there is nothing to go back to, so a pull right only gives a little */ // the card in play comes along with the finger (see `up`: far enough and it is swiped away); not in the strip, where it stays put (his note, 10 Dec: "It is not moving left or right. It is just tilting on touch. That is how it should be.")
   };
   const up = () => {
     if (auto.current) return;
@@ -1551,9 +1586,11 @@ export default function PackGame({ onClose }) {
       // His note, 8 Dec: "I should be able to swipe, pick, and swipe the card to go to the next, rather than just tapping".
       const to = press0.last || from; const dx = to[0] - from[0]; const dy = to[1] - from[1];
       const vx = press0.vx || 0;
-      if (stack) { // the pile: far enough (90px) or fast enough (a flick) and it goes; left is the next card, right the one before
-        if (dx < -90 || (vx < -0.45 && dx < -24)) { throwX.jump(pull.get()); setThrownAt(step); animate(throwX, -(stage.current.offsetWidth + 120), { type: 'spring', velocity: Math.min(vx, -0.8) * 1000, stiffness: 140, damping: 26 }); act(next); return; }
-        if (step > 0 && (dx > 90 || (vx > 0.45 && dx > 24))) act(prev);
+      if (stack) { // the row: where it was let go, carried on a little by the finger's speed, decides: the next card, the one before, or back
+        dragging.current = false; const pos = -rowX.get() / pitch - vx * 0.35; const to = Math.max(step - 1, Math.min(step + 1, Math.round(pos)));
+        fling.current = vx * 1000;
+        if (to > step) next(); else if (to < step) prev(); else { animate(rowX, -step * pitch, { type: 'spring', stiffness: 260, damping: 32, velocity: fling.current }); fling.current = 0; }
+        return;
       } else if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.2) { if (!strip) sides.current[step] = Math.sign(dx); act(next); } // the strip: no throw, no mirroring, just the step (10 Dec)
     }
     animate(pull, 0, { type: 'spring', stiffness: 320, damping: 30 });
@@ -1594,7 +1631,7 @@ export default function PackGame({ onClose }) {
         {STAGE && shown && <motion.div key={shown.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, delay: 0.25 * SLOW }} style={{ ...fill, background: mesh(MESH[shown.id] || MESH.busy) }} />}
       </AnimatePresence>
       {STAGE && <motion.div animate={{ backgroundColor: shown ? shown.glow : '#2A0B3A', opacity: STAGE && shown ? 0.3 : 0 }} transition={{ duration: 0.5 }} style={{ position: 'absolute', right: -90, bottom: 40, width: 440, height: 440, borderRadius: '50%', filter: 'blur(70px)' }} />}
-      {I.dark && (() => { const c = shown || picked; const g = c && !c.summary && CARD_SETS.cut.ground[c.id]; return <Aurora id={g ? c.id : 'rest'} hex={g || REST} beat={done ? POSES.length - 1 : step} />; })()}
+      <AnimatePresence>{I.dark && !done && <motion.div key="ground" exit={{ opacity: 0 }} transition={{ duration: 0.6 * SLOW, ease: 'easeOut' }} style={{ ...fill, pointerEvents: 'none' }}>{(() => { const c = shown || picked; const g = c && !c.summary && CARD_SETS.cut.ground[c.id]; return <Aurora kind={groundKind} drive={bendsDrive} push={bendsPush} turn={bendsTurn} id={g ? c.id : 'rest'} hex={g || REST} beat={step} />; })()}</motion.div>}</AnimatePresence> {/* the last page has no dark ground: it fades away and the page follows the app's light or dark theme (his note, 10 Dec: "the last page should follow light mode or dark mode norms.. should not have the funky BG") */}
       {/* the quiet wash, per card: on while a card is face up or picked out of the collection (light ground only) */}
       <AnimatePresence>
         {!I.dark && (shown || picked) && !(shown || picked).summary && <motion.div key={(shown || picked).id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.7, delay: 0.2 * SLOW }} style={{ ...fill, background: wash(WASH[(shown || picked).id] || WASH.busy), pointerEvents: 'none' }} />}
@@ -1663,7 +1700,7 @@ export default function PackGame({ onClose }) {
           {hand.map((card, i) => {
             const at = !open ? { ...(tucked ? boxed(i, N, out, sink) : emerge(i, N, sink)), ...(stack ? { rotateY: 180 } : null) } /* the pile: the cards come out insight side up and are never turned (his note, 10 Dec: "the card should open with insight side up.. and they wont ever flip") */ : summary && done && !strip && focus !== i ? rowOf(i, N, high, foot, wide, focus, lastFocus, rowKind) : poseOf(i, pStep, pFlip, high, focus, lastFocus, vary, foot, layout, N, wide, under, words, cols, rowKind, strip, opened); // under the summary card the cards lie in a row; a picked card is placed as on the grid
             const tucked1 = !nav && strip && done && i === N - 1 && !lastHome && N > 1; // the last card's row card, not yet in the row: exactly behind the card before it
-            const pose = tucked1 ? { ...at, ...(({ x, y }) => ({ x, y }))(poseOf(i - 1, step, flipped, high, 0, lastFocus, vary, foot, layout, N, wide, under, words, cols, rowKind, strip, opened)), zIndex: 0 } : strip && hover === i ? { ...at, y: at.y - 10 } /* nav: selected in the row, lifted 10, nothing else (10 Dec: "more of a select with haptics") */ : swapping && i === step ? { ...at, opacity: 0 } /* a switch in place: its copy shows it (middle) */ : done && solo === i ? { ...at, y: at.y + lift } : open && !done && !strip && i < step && sides.current[i] < 0 ? { ...at, x: -at.x, rotate: -(at.rotate || 0) } : at; // picked on a scrolled page: the middle of what is on screen, not of the page
+            const pose = stack && done && !calm && gin < 2 ? (gin === 0 ? { ...poseOf(i, N - 1, true, high, null, null, vary, foot, layout, N, wide, under, words, cols, rowKind, strip, opened), opacity: 0 } : { ...at, y: at.y + 180, opacity: 0 }) /* see gin */ : tucked1 ? { ...at, ...(({ x, y }) => ({ x, y }))(poseOf(i - 1, step, flipped, high, 0, lastFocus, vary, foot, layout, N, wide, under, words, cols, rowKind, strip, opened)), zIndex: 0 } : strip && hover === i ? { ...at, y: at.y - 10 } /* nav: selected in the row, lifted 10, nothing else (10 Dec: "more of a select with haptics") */ : swapping && i === step ? { ...at, opacity: 0 } /* a switch in place: its copy shows it (middle) */ : done && solo === i ? { ...at, y: at.y + lift } : open && !done && !strip && i < step && sides.current[i] < 0 ? { ...at, x: -at.x, rotate: -(at.rotate || 0) } : at; // picked on a scrolled page: the middle of what is on screen, not of the page
             // Forming the collection: the cards fly in together, visible the whole way, each a beat after the last. (A version that
             // kept them hidden until they had spread out, to avoid any crossing, made them pop in near their places and read as a glitch.
             // A little crossing on the way is fine.) Out of the pack the whole stack comes forward as one: no card leads.
@@ -1681,8 +1718,8 @@ export default function PackGame({ onClose }) {
             // In the strip a card seen keeps its words on it in the row, the same face as in the middle (his note, 10 Dec: "The bottom
             // card should also have the same layout as the card above when it goes down. The layout should be maintained so that it looks consistent.").
             const row = layout === 'inside' && open && !pDone && !fresh && i !== pStep; // 'Words in card': the cards of the row, and the one leaving, move on one smooth curve, not a spring (his note: cards "should come and go at the bottom elegantly")
-            const move = stack && open && !done && !calm ? STACK_MOVE /* the pile: every card on one spring, so a card interrupted mid-move carries on from where it is */ : swapping ? { duration: 0, snap: true } /* a switch in place: every card is at once where it belongs, turned at once */ : calm || (strip && done && card.summary && focus == null && lastFocus == null) ? { duration: 0 } : !open ? /* the strip's end begins: the summary, landed big, hands over at once to its copy in the same place, and is at once in its row place */ (tucked ? { duration: 0.56 * SLOW, ease: [0.3, 0.9, 0.3, 1] } : { duration: 0.2 }) : fresh ? { duration: 0.8 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : open && !done && !strip && i < step ? { duration: EXIT * SLOW, ease: [0.5, 0, 0.9, 0.6], opacity: { delay: 0.03 * SLOW } } : across ? { duration: (backing ? BACK_IN : 0.7) * SLOW, ease: [0.45, 0, 0.3, 1], delay: hold * SLOW, opacity: { duration: 0.25 * SLOW, delay: hold * SLOW }, skewX: { duration: 0.2 * SLOW, delay: hold * SLOW }, scaleY: { duration: 0.2 * SLOW, delay: hold * SLOW } } : strip && row && !dealt && (Math.abs(i - step) === 1 || (nav && i === wasStep.current)) /* nav: or the one leaving after a jump (go) */ ? { duration: (backing ? 0.35 : 0.4) * SLOW, ease: [0.4, 0, 0.2, 1] } /* the strip: the card leaving slides down into its place at once, ahead of the one coming up (see hold) */ : row && dealt ? { duration: dealt * SLOW, ease: [0.45, 0, 0.3, 1], x: fan(i), rotate: fan(i), skewX: fan(i), scaleY: fan(i) } : row ? { duration: (backing ? 0.35 : 0.6) * SLOW, ease: [0.45, 0, 0.3, 1], delay: (i > step ? (i - step - 1) * 0.02 : 0) * SLOW, opacity: { duration: 0.3 * SLOW, delay: 0.1 * SLOW } } : done ? { duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } }; // the last page: one short glide each, 25ms apart, no spring (twelve springs at once were the slow part)
-            return <Card key={card.id} ink={ink} card={card} lead={statFirst ? 'stat' : 'quirk'} set={set} back={backArtNow} from={tucked ? boxed(i, N, false, sink) : undefined} pose={pose} move={!nav && strip && done && i === N - 1 ? (tucked1 || calm ? { duration: 0 } : { duration: 0.5 * SLOW, ease: [0.3, 0, 0.2, 1] }) : rowOk && !calm && i === liftedAt.current && i !== pStep && i !== wasStep.current ? { duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1] } /* a row card lifting or settling as it is selected, the end's lift glide as before */ : unswap && i === wasStep.current ? { ...move, opacity: { duration: 0 } } : move} tilt={tilt} pull={stack && i === thrownAt ? throwX : open && !done && i === step ? pull : null} still={live ? null : i} zWait={strip && across && !calm ? (hold + 0.26) * SLOW : 0} shine={strip && open ? { at: i, on: true } : undefined} active={(open && !pDone && (i === pStep || fresh || (strip && i === rest))) || solo === i} wait={across ? 180 + hold * 1000 : 0} calm={calm} onPick={done && focus == null && !strip ? () => pick(i) : undefined} loose={done && solo === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} words={layout === 'inside' && !card.summary ? { lead: copyFor(card, statFirst ? 'stat' : 'quirk').heading, sub: copyFor(card, statFirst ? 'stat' : 'quirk').subtext, on: (stack && open) || (open && !done && i === step && flipped) || solo === i || (strip && open && (i < step || i <= opened || done)) } : null} foil={strip && open ? true /* every card of the strip is a layer of its own for good: switching that on a card in the row redrew it, which showed */ : done ? solo === i : i === step || i === step + 1} title={done && cols === 2 && !summary && !stack && focus !== i ? grid.size : 0} /* the pile's grid shows each card's own face, scaled down (his note, 10 Dec: "the actual cards scaled down") */ />;
+            const move = stack && done && !calm && gin < 2 ? (gin === 0 ? { duration: 0.3 * SLOW, ease: 'easeOut' } : { duration: 0 }) : stack && done && !calm && focus == null && lastFocus == null ? { duration: 0.6 * SLOW, ease: [0.22, 1, 0.36, 1], delay: Math.max(0, at.y) * 0.0003 * SLOW, opacity: { duration: 0.3 * SLOW, delay: Math.max(0, at.y) * 0.0003 * SLOW } } /* a row at a time, top first, by where it sits */ /* see gin */ : stack && open && !done && !calm ? STACK_MOVE /* the pile: every card on one spring, so a card interrupted mid-move carries on from where it is */ : swapping ? { duration: 0, snap: true } /* a switch in place: every card is at once where it belongs, turned at once */ : calm || (strip && done && card.summary && focus == null && lastFocus == null) ? { duration: 0 } : !open ? /* the strip's end begins: the summary, landed big, hands over at once to its copy in the same place, and is at once in its row place */ (tucked ? { duration: 0.56 * SLOW, ease: [0.3, 0.9, 0.3, 1] } : { duration: 0.2 }) : fresh ? { duration: 0.8 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : open && !done && !strip && i < step ? { duration: EXIT * SLOW, ease: [0.5, 0, 0.9, 0.6], opacity: { delay: 0.03 * SLOW } } : across ? { duration: (backing ? BACK_IN : 0.7) * SLOW, ease: [0.45, 0, 0.3, 1], delay: hold * SLOW, opacity: { duration: 0.25 * SLOW, delay: hold * SLOW }, skewX: { duration: 0.2 * SLOW, delay: hold * SLOW }, scaleY: { duration: 0.2 * SLOW, delay: hold * SLOW } } : strip && row && !dealt && (Math.abs(i - step) === 1 || (nav && i === wasStep.current)) /* nav: or the one leaving after a jump (go) */ ? { duration: (backing ? 0.35 : 0.4) * SLOW, ease: [0.4, 0, 0.2, 1] } /* the strip: the card leaving slides down into its place at once, ahead of the one coming up (see hold) */ : row && dealt ? { duration: dealt * SLOW, ease: [0.45, 0, 0.3, 1], x: fan(i), rotate: fan(i), skewX: fan(i), scaleY: fan(i) } : row ? { duration: (backing ? 0.35 : 0.6) * SLOW, ease: [0.45, 0, 0.3, 1], delay: (i > step ? (i - step - 1) * 0.02 : 0) * SLOW, opacity: { duration: 0.3 * SLOW, delay: 0.1 * SLOW } } : done ? { duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } }; // the last page: one short glide each, 25ms apart, no spring (twelve springs at once were the slow part)
+            return <Card key={card.id} ink={ink} card={card} lead={statFirst ? 'stat' : 'quirk'} set={set} back={backArtNow} from={tucked ? boxed(i, N, false, sink) : undefined} pose={pose} move={!nav && strip && done && i === N - 1 ? (tucked1 || calm ? { duration: 0 } : { duration: 0.5 * SLOW, ease: [0.3, 0, 0.2, 1] }) : rowOk && !calm && i === liftedAt.current && i !== pStep && i !== wasStep.current ? { duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1] } /* a row card lifting or settling as it is selected, the end's lift glide as before */ : unswap && i === wasStep.current ? { ...move, opacity: { duration: 0 } } : move} tilt={tilt} pull={stack && open ? rowX : open && !done && i === step ? pull : null} rowAt={stack && open && (!done || gin === 0) ? i * pitch : null} pitch={pitch} sway={stack && open && (!done || gin === 0) ? rowSway : null} still={live ? null : i} zWait={strip && across && !calm ? (hold + 0.26) * SLOW : 0} shine={strip && open ? { at: i, on: true } : undefined} active={(open && !pDone && (i === pStep || fresh || (strip && i === rest))) || solo === i} wait={across ? 180 + hold * 1000 : 0} calm={calm} onPick={done && focus == null && !strip ? () => pick(i) : undefined} loose={done && solo === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} words={layout === 'inside' && !card.summary ? { lead: copyFor(card, statFirst ? 'stat' : 'quirk').heading, sub: copyFor(card, statFirst ? 'stat' : 'quirk').subtext, on: (stack && !(done && focus !== i && gridFace === 'name')) /* on the grid only the name (below) */ /* the row: every card carries its words from the moment it leaves the box (his note, 10 Dec: "the cards coming out of the pack should be the same cards.. they dont have the text on them") */ || (open && !done && i === step && flipped) || solo === i || (strip && open && (i < step || i <= opened || done)) } : null} foil={strip && open ? true /* every card of the strip is a layer of its own for good: switching that on a card in the row redrew it, which showed */ : done ? solo === i : i === step || i === step + 1} title={done && cols === 2 && !summary && focus !== i && (!stack || gridFace === 'name') ? grid.size : 0} /* the grid: each card with just its name (his note, 10 Dec: "the 2 columns structure cards should only have the name of the card and not the whole thing") */ />;
           })}
           {/* the strip's end, two see-through layers: over the middle (a swipe or a tap goes to the next or the one before) and over
               the row (a finger down shows the nearest place, and dragging along scrubs through them, like the Photos strip) */}
@@ -1739,7 +1776,7 @@ export default function PackGame({ onClose }) {
         <div style={{ height: 'var(--status-reserve, 54px)' }} />
         {/* No title in the bar on any screen. 'Words in card' had "Year in slice" there until 10 Dec, when the opening's own heading
             took its place (his note: "we need to remove the title from the cards one"). The other layouts have the dots in the middle of the bar. */}
-        <AppBar variant="standard" scroll={lifted} title={null} leading={picked && !strip ? undefined : <CloseGlyph />} onBack={picked && !strip ? () => { tick(BUZZ.home); setFocus(null); } : onClose} actions={[<MuteButton key="mute" style={{ color: '#FFFFFF' }} />, ...(done || shown ? [<ShareAction key="share" onShare={share} copied={copied} />] : [])]} />
+        <AppBar variant="standard" scroll={lifted} title={null} leading={picked && !strip ? undefined : <CloseGlyph />} onBack={picked && !strip ? () => { tick(BUZZ.home); setFocus(null); } : onClose} actions={[!done && <MuteButton key="mute" style={onColour ? { color: '#FFFFFF' } : undefined} />, ...(done || shown ? [<ShareAction key="share" onShare={share} copied={copied} />] : [])].filter(Boolean)} />
         <AnimatePresence>
           {/* only once a card is face up: not over the sealed pack or the face-down stack (his note: "should start after all the cards have flipped ... not before") */}
           {shown && progress && layout !== 'inside' && ( // in 'Words in card' the row of cards under the card is the pagination
