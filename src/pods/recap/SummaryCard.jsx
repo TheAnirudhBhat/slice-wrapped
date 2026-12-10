@@ -49,13 +49,16 @@ export const fitSummary = (h, foot, wide, under, rise = 0) => { // rise: how muc
 // The film, when this is the deck's big card (his note, 10 Dec: "Also, that holographic effect is missing on the last summary
 // page."): ground, the faint whole-card film under the picture; film(box), the object's film masked by the picture (PIC, its
 // place and its mirror); ink, the words' film style. PackGame's Card passes them; anywhere else the face stays flat.
-export const PIC = { src: '/recap/summary-characters.svg', left: 34.76 / K, top: 205.96 / K, width: 369.21 / K, height: 369.21 / K };
+// The picture is a mirrored copy of his SVG, drawn as it is: mirroring it on the page (scaleX -1) mirrored its film too, and the
+// light ran the other way from the card's (his note, 10 Dec: "The shimmer, the shine, is in the opposite direction on the summary
+// page of the object and the card").
+export const PIC = { src: '/recap/summary-characters-mirrored.svg', left: 34.76 / K, top: 205.96 / K, width: 369.21 / K, height: 369.21 / K };
 const inked = (ink, text) => (ink ? <>{text}<motion.span aria-hidden="true" style={ink}>{text}</motion.span></> : text);
 export const SummaryFace = ({ name, line, ground = null, film = null, ink = null }) => (
   <>
     {ground}
-    <img src={PIC.src} alt="" draggable={false} style={{ position: 'absolute', left: PIC.left, top: PIC.top, width: PIC.width, height: PIC.height, maxWidth: 'none', transform: 'scaleX(-1)' }} />
-    {film && film({ inset: 'auto', left: PIC.left, top: PIC.top, width: PIC.width, height: PIC.height, scaleX: -1, WebkitMaskImage: `url(${PIC.src})`, maskImage: `url(${PIC.src})`, WebkitMaskSize: '100% 100%', maskSize: '100% 100%', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat' })}
+    <img src={PIC.src} alt="" draggable={false} style={{ position: 'absolute', left: PIC.left, top: PIC.top, width: PIC.width, height: PIC.height, maxWidth: 'none' }} />
+    {film && film({ inset: 'auto', left: PIC.left, top: PIC.top, width: PIC.width, height: PIC.height, WebkitMaskImage: `url(${PIC.src})`, maskImage: `url(${PIC.src})`, WebkitMaskSize: '100% 100%', maskSize: '100% 100%', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat' })}
     <div style={{ position: 'absolute', left: 40.26 / K, top: 39.66 / K, width: 276 / K, display: 'flex', flexDirection: 'column', gap: 8 / K, color: WHITE }}>
       <p style={{ ...BODY_L, position: 'relative' }}>{inked(ink, `Thank you, ${name}`)}</p>
       <p style={{ ...H1, width: 253.68 / K, position: 'relative' }}>{inked(ink, tie(line.heading))}</p>

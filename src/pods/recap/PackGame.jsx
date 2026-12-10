@@ -656,7 +656,6 @@ function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from 
   // faint when the card lies flat.
   const spot = (flat) => ([a, b]) => { const d = flat ? Math.abs(a) - flat : a; const k = Math.min(0.5, 0.1 + (Math.abs(d) + Math.abs(b)) * 0.022); return `radial-gradient(75% 55% at ${50 - d * 2.4}% ${40 - b * 2.6}%, rgba(255,255,255,${k.toFixed(3)}) 0%, rgba(255,255,255,${(k * 0.3).toFixed(3)}) 40%, rgba(255,255,255,0) 72%)`; };
   const glareFace = useTransform([rotY, rotX], spot(180));
-  const flipX = (v) => v.replace(/(-?[\d.]+)% (-?[\d.]+)%/, (_, x, y) => `${100 - parseFloat(x)}% ${y}%`); const holoAtM = useTransform(holoAt, flipX); const irisAtM = useTransform(irisAt, flipX); const irisBackM = useTransform(irisBack, flipX); const glareFaceM = useTransform(glareFace, flipX); // the same film, for a mirrored box (film)
   const glareBack = useTransform([rotY, rotX], spot(0));
   // the back's own colour sweep: placed and brightened by how far the card leans from lying face down (0 degrees, either way)
   const backAt = useTransform([rotY, rotX], ([a, b]) => `${within(50 + a * 3.5)}% ${within(50 + b * 4.8)}%`);
@@ -687,14 +686,12 @@ function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from 
   const inkFilm = { ...fill, background: INK, backgroundSize: '400% 400%', color: 'transparent', WebkitBackgroundClip: 'text', backgroundClip: 'text', opacity: inkUp, backgroundPosition: iris ? irisAt : holoAt };
   // softFilm: the faint film over the whole face; film(on): the full film (colour, its light, the glare) over a picture (on: its box and mask)
   const softFilm = iris ? { ...IRIS, opacity: softIris, backgroundPosition: irisAt } : { ...HOLO, opacity: softHolo, backgroundPosition: holoAt };
-  // film(on): the object's film over a box. A box drawn mirrored (scaleX -1: the summary's characters) mirrors its film too, so the
-  // light ran the other way from the page's; the film's x is flipped back for it (his note, 10 Dec: "on the last summary page, the
-  // shimmer is opposite on the object and opposite on the page").
-  const film = (on) => { const m = on.scaleX === -1; return <>
-    <motion.div key={iris ? 'film' : 'holo'} style={iris ? { ...IRIS, ...on, opacity: irisUp, backgroundPosition: m ? irisAtM : irisAt } : { ...HOLO, ...on, opacity: holoUp, backgroundPosition: m ? holoAtM : holoAt }} />
-    <motion.div key={iris ? 'light' : 'sheen'} style={iris ? { ...IRIS_LIGHT, ...on, backgroundPosition: m ? irisBackM : irisBack } : { ...SHEEN, ...on, opacity: sheenUp, backgroundPosition: m ? holoAtM : holoAt }} />
-    <motion.div style={{ ...fill, ...on, mixBlendMode: 'screen', background: m ? glareFaceM : glareFace }} />
-  </>; };
+  // film(on): the object's film over a box.
+  const film = (on) => <>
+    <motion.div key={iris ? 'film' : 'holo'} style={iris ? { ...IRIS, ...on, opacity: irisUp, backgroundPosition: irisAt } : { ...HOLO, ...on, opacity: holoUp, backgroundPosition: holoAt }} />
+    <motion.div key={iris ? 'light' : 'sheen'} style={iris ? { ...IRIS_LIGHT, ...on, backgroundPosition: irisBack } : { ...SHEEN, ...on, opacity: sheenUp, backgroundPosition: holoAt }} />
+    <motion.div style={{ ...fill, ...on, mixBlendMode: 'screen', background: glareFace }} />
+  </>;
   const art = { ...fill, width: '100%', height: '100%', objectFit: 'cover', objectPosition: `50% ${set.tall ? card.at : 50}%` };
   const side = { ...fill, borderRadius: 16, overflow: 'hidden', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
   return (
@@ -1717,6 +1714,6 @@ export function packAssets(opts, hand) {
     ...(pack.tuck ? ['/recap/box/front-wrapped.webp', '/recap/box/inside.webp'] : [pack.src]),
     opts.cardBack === 'simple' ? null : BACKS[opts.cardBack] || BACK_ART,
     '/assets/gen_hand.svg',
-    '/recap/summary-characters.svg', // the last card's picture: it was fetched only when that card first showed
+    '/recap/summary-characters-mirrored.svg', // the last card's picture: it was fetched only when that card first showed
   ].filter(Boolean);
 }
