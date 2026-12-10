@@ -43,7 +43,7 @@ const DEBOSS = 'drop-shadow(0 0.6px 0 rgba(255,255,255,0.18)) drop-shadow(0 -0.5
 const CUT = `radial-gradient(${NOTCH[0]}px ${NOTCH[1]}px at 50% 0, transparent calc(100% - 0.6px), #000 100%)`;
 const RIM = `radial-gradient(${NOTCH[0] + 1.5}px ${NOTCH[1] + 1.5}px at 50% 0, rgba(255,255,255,0) calc(100% - 2px), rgba(255,255,255,0.34) calc(100% - 1px), rgba(255,255,255,0) 100%)`;
 const SHINE = 'linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.14) 50%, rgba(255,255,255,0))'; const SHINE_W = 240; // one wide soft band, as on the Passbook's covers
-if (typeof window !== 'undefined') (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => { [OUT, IN].forEach((src) => { new Image().src = src; }); });
+if (typeof window !== 'undefined') (window.requestIdleCallback || ((f) => setTimeout(f, 1200)))(() => { [ART, IN].forEach((src) => { new Image().src = src; }); }); // (OUT is a colour: as a src it fetched the page itself)
 
 // What moves the box. lid: degrees the flap has opened. drop: px the box has gone down. face: 1 while it is free to sway
 // and lean, 0 once it is square to the screen. press: its size under the thumb.

@@ -4,11 +4,12 @@
 // the mascot walks there. Each of the eight stops plays its own short moment (a scene
 // while the number counts up). A few things hide a secret.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { T, INK, MAGENTA, loadArt, loadStickers, renderGround } from './art.js';
 import { PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, V_100, WHITE } from '../../tokens.js';
 import { buildTown, buildIsoTown } from './maps.js';
-import PackGame from './PackGame.jsx';
+import PackGame, { packGround } from './PackGame.jsx';
+import { recapReady } from './assets.js';
 import Safe from './Safe.jsx';
 import PassbookGame from './PassbookGame.jsx';
 import PassbookVerticalGame from './PassbookVerticalGame.jsx';
@@ -766,10 +767,14 @@ function TownGame({ onClose, opts }) {
 // the same instant as the tap, that work held back the slide's first frame, so the page opened with a hitch. Two frames
 // later the slide is already under way and does not feel it. His note, 8 Dec: "opening and closing of the page should be
 // super smooth, seems jittery.. when i click on the recap pill for the first time".
-function Later({ children }) {
+// It also waits for wait() (the pack's pictures decoded, recapReady), never more than 2.5s, so nothing in it draws blank and then
+// fills in. Meanwhile the page is the pack's own ground colour (ground), so the pack lands on the colour it is drawn on, not on a
+// blank page that turns violet in one frame mid-slide. After a Replay that colour fades up over the last page (fade). His note,
+// 10 Dec: "Things should not just pop in and go instantly.. Loaded".
+function Later({ children, wait = null, ground = null, fade = false }) {
   const [go, setGo] = useState(false);
-  useEffect(() => { let b; const a = requestAnimationFrame(() => { b = requestAnimationFrame(() => setGo(true)); }); return () => { cancelAnimationFrame(a); cancelAnimationFrame(b); }; }, []);
-  return go ? children : null;
+  useEffect(() => { let on = true; let b; const a = requestAnimationFrame(() => { b = requestAnimationFrame(() => { const done = () => on && setGo(true); Promise.race([Promise.all([wait?.(), fade && new Promise((s) => setTimeout(s, 300))]), new Promise((s) => setTimeout(s, 2500))]).then(done, done); }); }); return () => { on = false; cancelAnimationFrame(a); cancelAnimationFrame(b); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return go ? children : ground && <motion.div initial={fade ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.3 }} style={{ position: 'absolute', inset: 0, background: ground }} />;
 }
 
 // The page shown if the recap itself fails: the app goes on, with a way out and a way to try again.
@@ -794,10 +799,12 @@ export default function RecapGame({ onClose }) {
 function Game({ onClose }) {
   const [opts, setOpts] = useState(loadSettings);
   useEffect(() => subscribeSettings(setOpts), []);
+  const calm = useReducedMotion();
   const [run, setRun] = useState(0); // the pack's Replay: a new pack from the very start, as when it was opened (his note, 10 Dec: "the replay should start again")
-  if (opts.game === 'pack') return <Later><PackGame key={`pack-${run}`} onClose={onClose} onReplay={() => setRun((r) => r + 1)} /></Later>;
+  const pack = <Later key={`pack-${run}`} wait={() => recapReady(opts)} ground={packGround(opts)} fade={run > 0 && !calm}><PackGame onClose={onClose} onReplay={() => setRun((r) => r + 1)} /></Later>; // keyed: a Replay starts from the very top, through Later again
+  if (opts.game === 'pack') return pack;
   if (opts.game === 'book') return <Later><PassbookGame key="book" onClose={onClose} opts={opts} /></Later>;
   if (opts.game === 'vbook') return <Later><PassbookVerticalGame key="vbook" onClose={onClose} opts={opts} /></Later>;
   if (opts.game === 'town') return <TownGame key="town" onClose={onClose} opts={opts} />;
-  return <Later><PackGame key={`pack-${run}`} onClose={onClose} onReplay={() => setRun((r) => r + 1)} /></Later>; // the quiz is archived (archive/town-quiz): a browser left on it opens the pack
+  return pack; // the quiz is archived (archive/town-quiz): a browser left on it opens the pack
 }

@@ -172,6 +172,7 @@ subscribeSettings((s) => {
 
 function schedule() {
   const len = sixteenth() * 16;
+  if (nextAt < ctx.currentTime) nextAt = ctx.currentTime + 0.05; // notes missed while the timer was held back (a frozen page, a phone call) are dropped, not played all at once
   while (nextAt < ctx.currentTime + AHEAD) {
     const s = step % 16, bar = Math.floor(step / 16);
     const t = nextAt + (s % 2 ? track.swing * sixteenth() : 0);
@@ -197,6 +198,7 @@ if (import.meta.env.DEV) console.assert(Math.abs(nextGrid(10.01, 10.5, 0.1) - 10
 function onTap(e) {
   if (!ctx || !timer || muted) return;
   try {
+    if (ctx.state !== 'running') ctx.resume().catch(() => {}); // iPhone leaves the context 'interrupted' after a call or the background, and only a tap starts it again
     const now = ctx.currentTime, sc = track.scale;
     if (now - lastTap > 2) { walk = Math.floor(sc.length / 2); dir = 1; } else [walk, dir] = walkStep(walk, dir, sc.length, Math.random() < 0.25 ? 2 : 1);
     lastTap = now;
@@ -248,7 +250,7 @@ function run() {
     if (!timer) {
       nextAt = Math.max(nextAt, ctx.currentTime + 0.05);
       schedule();
-      timer = setInterval(schedule, 200);
+      timer = setInterval(() => { try { schedule(); } catch { /* no sound rather than an error every 200ms */ } }, 200);
     }
     fadeTo(PEAK, FADE_IN);
   } else if (ctx) {
@@ -261,6 +263,8 @@ function run() {
 }
 
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', sync);
+// Back from the iPhone's back-forward cache or a frozen tab, where visibilitychange may not come: play or stay quiet as asked.
+if (typeof window !== 'undefined') { window.addEventListener('pageshow', sync); document.addEventListener('resume', sync); }
 // iPhone lets a context start only inside a tap. The pack's music now starts with its intro, before any tap in the pack (his
 // note, 10 Dec: "music should start from the intro"), so the first tap anywhere in the app (the one that opens the recap)
 // starts the context, silent, and hands it back; from then on startMusic() can start it without a tap.

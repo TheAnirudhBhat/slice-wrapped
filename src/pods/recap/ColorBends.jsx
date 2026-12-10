@@ -8,6 +8,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import './ColorBends.css';
+import { isLow } from './tier.js';
 
 const MAX_COLORS = 8;
 // One step of easing a colour (a Vector3, 0 to 1) towards another round the colour wheel, the short way, so purple to gold goes
@@ -219,11 +220,15 @@ export default function ColorBends({
     try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'default', alpha: true }); } catch { geometry.dispose(); material.dispose(); return undefined; }
     rendererRef.current = renderer;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setPixelRatio(1); // capped at 1 (was the screen's, up to 2): the bends are soft, and a quarter of the pixels keeps slow phones smooth
+    let ratio = isLow() ? 0.5 : 1; renderer.setPixelRatio(ratio); // capped at 1 (was the screen's, up to 2): the bends are soft, and a quarter of the pixels keeps slow phones smooth. A low phone (tier.js) draws half that, and every other frame
     renderer.setClearColor(0x000000, initial.transparent ? 0 : 1);
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
+    // It fades in once its first frame is drawn, and out while its context is lost, so it never pops in, and a context that does
+    // not come back leaves the plain ground, not a black or frozen canvas (his note, 10 Dec: "Things should not just pop in").
+    let shown = null; const show = (on) => { if (shown !== on) renderer.domElement.style.opacity = (shown = on) ? '1' : '0'; };
+    renderer.domElement.style.transition = 'opacity 0.6s ease'; show(false);
     container.appendChild(renderer.domElement);
 
     const clock = new THREE.Clock();
@@ -250,7 +255,8 @@ export default function ColorBends({
     let visible = true;
     let resumed = false;
     let lost = false; // iOS drops a WebGL context under memory pressure or in the background: stop drawing until it is back
-    const onLost = (e) => { e.preventDefault(); lost = true; if (rafRef.current !== null) { cancelAnimationFrame(rafRef.current); rafRef.current = null; } };
+    let skip = false; // a low phone draws every other frame
+    const onLost = (e) => { e.preventDefault(); lost = true; show(false); if (rafRef.current !== null) { cancelAnimationFrame(rafRef.current); rafRef.current = null; } };
     const onRestored = () => { lost = false; handleResize(); wake(); };
     renderer.domElement.addEventListener('webglcontextlost', onLost);
     renderer.domElement.addEventListener('webglcontextrestored', onRestored);
@@ -258,8 +264,10 @@ export default function ColorBends({
     const loop = () => {
       rafRef.current = null;
       if (!visible || document.hidden || lost) return;
+      if (isLow() && (skip = !skip)) { rafRef.current = requestAnimationFrame(loop); return; }
+      if (ratio !== (isLow() ? 0.5 : 1)) { ratio = isLow() ? 0.5 : 1; renderer.setPixelRatio(ratio); handleResize(); } // the tier can turn low a moment in (measured)
       const delta = clock.getDelta();
-      const dt = resumed ? 0 : delta;
+      const dt = resumed ? 0 : Math.min(delta, 0.1); // a page frozen in the background (no visibilitychange) comes back where it was, not jumped ahead
       resumed = false;
       elapsed += dt * (1 + (pushRef.current ? pushRef.current.get() : 0));
       if (colorTo.current) { const k = Math.min(1, dt * 4); colorTo.current.forEach((to, i) => easeHue(material.uniforms.uColors.value[i], to, k)); } // ease towards the new colours, round the colour wheel
@@ -277,7 +285,7 @@ export default function ColorBends({
       const amt = Math.min(1, dt * pointerSmoothRef.current);
       cur.lerp(tgt, amt);
       material.uniforms.uPointer.value.copy(cur);
-      renderer.render(scene, camera);
+      renderer.render(scene, camera); show(true);
       rafRef.current = requestAnimationFrame(loop);
     };
 
