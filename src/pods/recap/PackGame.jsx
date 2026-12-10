@@ -72,7 +72,7 @@ const CARD_SETS = {
   // does. The .png files beside them are the set's first pictures (his own interest cut-out, and eleven cut from the in-app art).
   // ground: the card's colour, each picture's own backdrop. nudge: a picture moved by hand, % of its width and height, and enlarged.
   cut: { dir: '/recap/cards-cut', cut: true,
-    ground: { summary: '#2b197a', busy: '#6426c8', regular: '#183dc6', bestie: '#c42c5d', streak: '#3b28c8', interest: '#b4066d', catch: '#c85005', lucky: '#6c125f', vibe: '#9b53b5', milestone: '#a86602', quick: '#0a6a3b', slab: '#02606a', glowup: '#d1453c' }, // Every ground is at least 4.5:1 with white: three are a little deeper than their picture's backdrop for that (milestone, catch, glowup), and their objects were cut against the deeper colour. His note, 8 Dec: the text was hardest to read on the "Add to cart" card (the mood card)
+    ground: { summary: '#2b197a', passport: '#113067', busy: '#6426c8', regular: '#183dc6', bestie: '#c42c5d', streak: '#3b28c8', interest: '#b4066d', catch: '#c85005', lucky: '#6c125f', vibe: '#9b53b5', milestone: '#a86602', quick: '#0a6a3b', slab: '#02606a', glowup: '#d1453c' }, // Every ground is at least 4.5:1 with white: three are a little deeper than their picture's backdrop for that (milestone, catch, glowup), and their objects were cut against the deeper colour. His note, 8 Dec: the text was hardest to read on the "Add to cart" card (the mood card)
     look: { regular: 'close', quick: 'close', catch: 'top', slab: 'close' },
     // spot: a card's own place for its object, over its layout's: where the object's middle goes (% of the card) and its size.
     // Every object runs off one edge of the card, as the coin does in his frame; none floats in the middle. His notes, 8 Dec: "The
@@ -90,6 +90,7 @@ const CARD_SETS = {
       bestie: { box: [59.2, 28.21, 252.9, 353.67] }, interest: { box: [57.23, 38.33, 268.13, 374.97] }, catch: { box: [19.9, -161.51, 346.19, 447.5] } /* 40 into the card (his note, 10 Dec: "the spark object is way far to the right") */, lucky: { box: [40.27, -17.92, 303.91, 425.03] },
       slab: { box: [-29.57, -9.43, 350.1, 489.53] }, glowup: { box: [32.8, -5.52, 289.7, 405.14] }, vibe: { box: [57.65, 25.29, 280.82, 392.71] },
       streak: { at: [72, 62], zoom: 1.3 },
+      passport: { box: [87.5, 130.3, 222.3, 296.5] }, // his frame 308:4411 (312 wide), scaled to the card's 246
     },
     nudge: {} },
 };
@@ -1118,7 +1119,7 @@ function Sparks({ y = TEAR_Y }) {
   );
 }
 
-const PACK_IDS = new Set(['busy', 'milestone', 'regular', 'quick', 'bestie', 'lucky', 'interest', 'catch']);
+const PACK_IDS = new Set(['busy', 'milestone', 'regular', 'quick', 'bestie', 'lucky', 'interest', 'catch', 'passport']);
 export default function PackGame({ onClose, onReplay }) {
   const calm = useReducedMotion();
   const stage = useRef(null); const deck = useRef(null); // deck: the layer the cards are on; it scrolls on the last page if the rows run past the button

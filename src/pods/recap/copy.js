@@ -28,7 +28,7 @@ const COPY = {
     stat: pair(`${number(u.payments)} payments this year`, `Your thumb clocked in on ${u.payment_days} days`),
   }),
   milestone: (u) => ({
-    quirk: pair('This one made history', `Your ${number(milestone(u))}th payment on slice landed on ${date(u.milestone_date, true)}`),
+    quirk: pair(`Welcome to the ${number(milestone(u))} Club`, `Your ${number(milestone(u))}th payment on slice landed on ${date(u.milestone_date, true)}`),
     stat: pair(`Your ${number(milestone(u))}th payment`, `A milestone moment on ${date(u.milestone_date)}`),
   }),
   regular: (u) => ({
@@ -52,6 +52,10 @@ const COPY = {
     stat: pair(`${money(u.interest_earned)} earned in interest`, u.interest_covers_units >= 3
       ? `Enough for ${u.interest_covers_units} of your ${u.interest_covers_what}`
       : 'Your money earned this while you got on with your year'),
+  }),
+  passport: (u) => ({
+    quirk: pair(`You transacted in ${u.cities} cities across ${u.states} states`, `After ${u.home_city}, ${u.top_cities.join(' and ')} saw you most`),
+    stat: pair(`${u.cities} cities, ${u.states} states`, u.top_traveller ? `Top traveller: after ${u.home_city}, ${u.top_cities[0]} saw you most` : `After ${u.home_city}, ${u.top_cities[0]} saw you most`),
   }),
   catch: (u) => ({
     quirk: pair('Full price missed you', `${u.sparks_paid} sparks activated with ${money(u.sparks_cashback)} cashback`),

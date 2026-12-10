@@ -27,6 +27,7 @@ export const USERS = {
     sparks_brands: [{ name: 'Nike', logo: '/assets/brand_d.png' }, { name: 'Flipkart', logo: '/assets/brand_b.png' }, { name: 'Nykaa', logo: '/assets/brand_e.png' }],
     top_person: 'Samarth', top_person_payments: 12, top_person_paid_back: 3, people_paid: 132,
     longest_streak_days: 41, longest_streak_from: '2026-09-09', longest_streak_to: '2026-10-19',
+    cities: 21, states: 8, home_city: 'Bengaluru', top_cities: ['Doddaballapura', 'Mumbai'], top_traveller: true, // the passport: Doddaballapura 37 payments, Mumbai 35
     interest_earned: 16687, interest_covers_units: 0, interest_covers_what: '', // savings + atom; FDs not in yet
     sparks_paid: 26, sparks_cashback: 3953, sparks_best_brand: 'Nike',
     fire_games: 731, fire_wins: 413, fire_best_win: 5860, fire_best_day: '2026-06-18', fire_luck_percentile: 99,
@@ -41,6 +42,7 @@ export const USERS = {
     top_brand: 'Zepto', top_brand_visits: 38, top_brand_percentile: 12, top_brand_slicers: 310000,
     top_person: 'Priya', top_person_payments: 24, top_person_paid_back: 6, people_paid: 11,
     longest_streak_days: 9, longest_streak_from: '2026-06-02', longest_streak_to: '2026-06-10',
+    cities: 6, states: 3, home_city: 'Pune', top_cities: ['Mumbai', 'Lonavala'], top_traveller: false,
     interest_earned: 840, interest_covers_units: 4, interest_covers_what: 'Swiggy orders',
     sparks_paid: 2, sparks_cashback: 90, sparks_best_brand: 'Swiggy',
     fire_games: 46, fire_wins: 5, fire_best_win: 1200, fire_best_day: '2026-08-02', fire_luck_percentile: 62,
@@ -56,6 +58,7 @@ export const USERS = {
     top_brand: 'Swiggy', top_brand_visits: 6, top_brand_percentile: 48, top_brand_slicers: 520000,
     top_person: 'Amma', top_person_payments: 6, top_person_paid_back: 0, people_paid: 4,
     longest_streak_days: 3, longest_streak_from: '2026-04-11', longest_streak_to: '2026-04-13',
+    cities: 2, states: 1, home_city: 'Chennai', top_cities: [], top_traveller: false,
     interest_earned: 64, interest_covers_units: 0, interest_covers_what: '',
     sparks_paid: 0, sparks_cashback: 0, sparks_best_brand: '',
     fire_games: 14, fire_wins: 2, fire_best_win: 320, fire_best_day: '2026-06-21', fire_luck_percentile: 38,
@@ -127,6 +130,13 @@ export const TEMPLATES = [
     when: (u) => u.sparks_paid >= 3,
     more: (u) => `Best catch from ${u.sparks_best_brand}`,
   },
+  // slice passport: the cities paid in (his pick of three Figma styles, 10 Dec: 308:4411, the frosted glass passport)
+  {
+    id: 'passport', name: 'slice passport', at: 50, glow: '#3D7BFF',
+    short: (u) => [num(u.cities), 'cities'],
+    when: (u) => u.cities >= 5 && u.top_cities.length >= 2, // mine: 5 cities, the PM's call
+    more: (u) => (u.top_traveller ? 'Top traveller' : `${u.states} states`),
+  },
   {
     id: 'slab', name: 'Level up', at: 50, glow: '#2FA7C9',
     short: (u) => [`${u.monies_slab_to}%`, 'monies slab'],
@@ -178,5 +188,5 @@ export function deal(user) {
 if (import.meta.env.DEV) { // the check: a heavy user gets every card, a light one a thin pack, and no template leaks a blank
   const sizes = Object.values(USERS).map((u) => deal(u).length).join(',');
   const blank = Object.values(USERS).flatMap(deal).some((c) => /undefined|NaN/.test(c.name + c.say + c.stat + c.more + c.award + c.short.join(' ') + c.hero.join(' ') + c.foot.join(' ') + c.logos.map((l) => l.name).join(' ')));
-  console.assert(sizes === '7,7,3' && TEMPLATES.length >= 12 && !blank, 'wrap.js deal()', sizes);
+  console.assert(sizes === '8,8,3' && TEMPLATES.length >= 12 && !blank, 'wrap.js deal()', sizes);
 }

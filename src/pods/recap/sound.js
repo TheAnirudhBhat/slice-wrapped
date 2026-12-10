@@ -253,9 +253,10 @@ function run() {
     fadeTo(PEAK, FADE_IN);
   } else if (ctx) {
     clearInterval(timer); timer = 0;
-    fadeTo(0, FADE_OUT);
+    const out = muted ? 0.03 : FADE_OUT; // mute is at once, 30ms so it does not click (his note, 10 Dec: "Clicking on the mute button should instantly mute the music"); closing and leaving still fade
+    fadeTo(0, out);
     clearTimeout(suspendTimer);
-    suspendTimer = setTimeout(() => { ctx.suspend().catch(() => {}); }, FADE_OUT * 1000 + 50);
+    suspendTimer = setTimeout(() => { ctx.suspend().catch(() => {}); }, out * 1000 + 50);
   }
 }
 
