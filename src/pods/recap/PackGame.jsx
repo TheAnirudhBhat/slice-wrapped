@@ -1542,7 +1542,7 @@ export default function PackGame({ onClose, onReplay }) {
     // flip the cards", then "go straight to the first card face up").
     if (calm) { tick(36); setPhase('open'); setFlipped(true); return; }
     tick(BUZZ.tuck); setDir(1); setBoxOn(true); setPhase('cut');
-    tuck.open({ rise: () => setOut(true), grow: () => { setPhase('open'); setFlipped(true); setGrowing(true); setTimeout(() => { setGrowing('settle'); setTimeout(() => setGrowing(false), 80); }, 1000 * SLOW); }, gone: () => setBoxOn(false) });
+    tuck.open({ rise: () => setOut(true), grow: () => { setPhase('open'); setFlipped(true); setGrowing(true); setTimeout(() => setGrowing(false), 1000 * SLOW); }, gone: () => setBoxOn(false) });
   };
   const early = () => { if (!sealed || !hello || intro === 'rest') return false; if (intro === 'hold') setIntro('glide'); return true; }; // a tap in the opening: it moves the words on, it does not open the box
   const slash = () => {
