@@ -7,15 +7,8 @@ import { loadSettings, saveSettings, subscribeSettings } from './data.js';
 // title, settings key, choices, and which games it belongs to. Only the picked game's options show under it;
 // an option with no games listed always shows.
 const OPTIONS = [
-  ['Recap: game', 'game', [['pack', 'Card pack'], ['book', 'Passbook'], ['vbook', 'Passbook vertical'], ['town', 'Town']]],
-  ['Card pack: layout', 'cardLayout', [['inside', 'Words in card'], ['corner', 'Words on top']], ['pack']],
-  ['Card pack: cut', 'cut', [['finger', 'Follows your finger'], ['straight', 'Straight']], ['pack']],
-  ['Card pack: open card', 'open', [['same', 'Same place'], ['varied', 'Different each time']], ['pack']],
   ['Card pack: pack', 'packLook', [['tuck', 'Tuck box'], ['lockup', 'slice wrapped 2026']], ['pack']],
-  ['Card pack: card back', 'cardBack', [['wrapped', 'Year in slice 2026'], ['simple', 'Simple'], ['weave', 'Weave'], ['rosette', 'Rosette'], ['prism', 'Prism'], ['satin', 'Satin']], ['pack']],
   ['Card pack: row and paging', 'cardNav', [['live', 'As it is'], ['select', 'Select in the row']], ['pack']],
-  ['Card pack: holographic text', 'cardInk', [['on', 'On'], ['off', 'Off']], ['pack']],
-  ['Card pack: last page', 'end', [['summary', 'Summary card'], ['grid', 'Grid'], ['two', 'Two columns']], ['pack']],
   ['Passbook: summary page', 'bookSummary', [['off', 'Off'], ['on', 'On']], ['book']],
   ['Passbook: cover', 'bookCover', [['valentino', 'Valentino'], ['pearl', 'Pearl'], ['leather', 'Leather'], ['band', 'Foil band'], ['guilloche', 'Guilloche'], ['silver', 'Silver'], ['swirl', 'Neon swirl']], ['book']],
   ['Passbook: background', 'bookGround', [['mix', 'Plain covers, page colours inside'], ['grey', 'Grey'], ['wash', 'Page colours'], ['plain', 'White']], ['book']],

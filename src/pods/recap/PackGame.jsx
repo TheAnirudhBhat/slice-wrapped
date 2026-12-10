@@ -20,7 +20,7 @@ import { IPHONE, tick } from '../../utils/haptics.js';
 import { askMotion } from '../../utils/motion.js';
 import { USERS, deal, tie } from './wrap.js';
 import { copyFor, helloCopy, togetherCopy } from './copy.js';
-import { TUCK_DY, TUCK_NOTCH, TUCK_TOP, TuckBack, TuckFront, useTuck } from './TuckBox.jsx';
+import { TUCK_DY, TUCK_H, TUCK_NOTCH, TUCK_TOP, TuckBack, TuckFront, useTuck } from './TuckBox.jsx';
 import SummaryCard, { SummaryFace, rowOf } from './SummaryCard.jsx';
 import { rowLook } from './rowLooks.js';
 
@@ -267,8 +267,6 @@ export const rowPlace = (p, count, deckY, wide, kind) => {
 // the deck's last card, n - 1: "The last card should also appear the same way as the others. It should be a part of the deck.",
 // 10 Dec). A card seen goes back down to its own place face up; the place of the card in play is empty. At the end no card
 // leaves the row: the one shown in the middle (focus; none is the summary) is a copy (PackGame), its place lifted 10, in its own stacking.
-const STACK_OUT = [[-470, -70, 0.92, -18], [-490, 50, 0.96, -26], [-440, -160, 0.9, -9], [-470, 130, 0.94, -30], [-510, -20, 1, -14], [-450, 90, 0.9, -21], [-480, -120, 0.95, -12]]; // [x, y from the card's place, size, lean]: where each card goes when it is seen
-const STACK_LEAN = [-2.2, 1.6, -1.2, 2.6, -1.8, 1.1, 2.2, -2.8]; // how each card leans while it waits in the pile; it straightens to half of that on top
 export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary = false, foot = 32, layout = 'corner', n = 8, wide = 402, under = 118, words = 88, cols = 3, row = 'fan', strip = false, opened = -1) { // opened: the strip, the furthest card turned so far // row: how the cards under a fitted card lie (rowLooks.js)
   const L = LAYOUT[layout] || LAYOUT.corner;
   let up = L.up; let end = L.end; let deckY = L.deck ? L.deck[1] ?? h / 2 - foot - 70 : 0;
@@ -301,18 +299,16 @@ export function poseOf(i, step, flipped, h = 874, focus = null, top = null, vary
   // and get them all back at the end".
   // The strip: each card keeps its own place, and a card once opened stays face up for good, ahead of the card in play too (his
   // note, 10 Dec: "Once the cards have opened and I press back, they should not close back again. They should not flip.").
-  // The stack ('Words in card' without the strip, so the default): the cards come out of the pack face up, one pile, and you go
-  // through them one by one. The top card is the one in play; the next two peek out under it, each a little lower, smaller
-  // and leaning its own way, the rest hidden right behind. A card seen is thrown off to the left, each along its own arc, angle
-  // and speed (STACK_OUT, by card), so going from card to card never moves the same way twice; back brings it in along the
-  // same arc. His notes, 10 Dec: "remove row from below", "now we can just have the cards open and stacked.. facing up, which
-  // come out of the pack.. and we go through them 1 by one", "going from one card to the other should not feel monotonous.. it
-  // should be slightly different each time".
+  // The stack ('Words in card' without the strip, so the default): the cards come out of the pack face up, one pile, and you
+  // go through them one by one, like swiping cards in a dating app. The top card is the one in play; the next two show under
+  // it, each a little lower and smaller, straight; the rest wait hidden behind. A card seen lies off the left edge, straight
+  // out, so swiping left throws it there and going back brings it in from there. No arcs, no turning: his notes, 10 Dec:
+  // "smooth like tinder.. right and left.. we can't orchestrate any fancy motion here.. but the right and left swipe can be
+  // elegantly coded.. and super smooth", and not to flip the cards in the pile. (A throw keeps the finger's speed: see `up`.)
   if (L.fit && !strip) {
-    if (i < step) { const [x, dy, k, r] = STACK_OUT[i % STACK_OUT.length]; return { x, y: up[1] + dy, scale: up[2] * k, rotate: r, rotateY: 180, opacity: 0, zIndex: 30 }; }
-    const k = i - step; const lean = STACK_LEAN[i % STACK_LEAN.length];
-    if (k === 0) return { x: up[0], y: up[1], scale: up[2], rotate: lean * 0.5, rotateY: 180, opacity: 1, zIndex: 20 };
-    return { x: up[0] + Math.sign(lean) * k * 2, y: up[1] + k * 11, scale: up[2] * (1 - k * 0.045), rotate: lean * (k === 1 ? 1 : 1.4), rotateY: 180, opacity: k <= 2 ? 1 : 0, zIndex: 20 - k };
+    if (i < step) return { x: -(wide / 2 + (CARD_W * up[2]) / 2 + 60), y: up[1], scale: up[2], rotate: -8, rotateY: 180, opacity: 1, zIndex: 30 };
+    const k = Math.min(i - step, 2);
+    return { x: up[0], y: up[1] + k * 12, scale: up[2] * (1 - k * 0.05), rotate: 0, rotateY: 180, opacity: i - step <= 2 ? 1 : 0, zIndex: 20 - (i - step) };
   }
   const tray = () => (strip ? { ...rowPlace(i, n, deckY, wide, row), rotateY: i <= opened ? 180 : 0 } : rowPlace(i - step - 1, n - step - 1, deckY, wide, row));
   if (i < step) return { x: 480, y: up[1], scale: up[2], rotate: 20, rotateY: 180, opacity: 0, zIndex: 0 }; // seen: off to the right
@@ -342,7 +338,7 @@ if (import.meta.env.DEV) { // the check: the strip's row is centred (its first a
 // rather we can have the pack come off from the bottom".) In the pack they are one size, narrower than its waist.
 const FIT = 0.68; // a card's size while it is in the pack: narrower than the pack's waist, so nothing shows past its sides
 const IN_PACK = { x: 0, y: DECK_DY, scale: FIT, rotate: 0, opacity: 1 }; // where the open stack will be, so nothing has to move
-const emerge = (i, n) => ({ x: 0, y: DECK_DY - i * 1.5, scale: FIT, rotate: 0, rotateY: 0, opacity: 1, zIndex: n - i }); // the same place; each card a hair higher than the one over it, so the stack has edges
+const emerge = (i, n, sink = 0) => ({ x: 0, y: DECK_DY + sink - i * 1.5, scale: FIT, rotate: 0, rotateY: 0, opacity: 1, zIndex: n - i }); // the same place; each card a hair higher than the one over it, so the stack has edges
 // Leaving the tuck box, the cards do travel, because that is the point of a box: they slide up out of its mouth while it goes
 // down off them (TuckBox.jsx). In the box they are one flush block, hidden behind its front board. Out of it each is a hair
 // higher than the one over it, and the top of the stack is exactly where the top of the full-size stack will be, so when
@@ -627,6 +623,7 @@ function Hero({ card, words }) {
   );
 }
 
+const STACK_MOVE = { type: 'spring', stiffness: 320, damping: 36 }; // the pile's one move: quick, settles without a bounce
 function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from = IN_PACK, calm, onPick, loose, onLean, flip = FLIP, foil, iris, words, still = null, shine, zWait = 0, pull = null, title = 0, ink = true }) {
   // The quiet shine. In the strip every row card carries it at every step, whether or not it is beside the card in play: those two
   // wear the full film, which shows nothing while the phone is flat, so a row card's shine went as you stepped next to it and came
@@ -932,7 +929,7 @@ function Sliver({ k, d, tear, skin, yL = TEAR_Y, yR = TEAR_Y, curl = CURL }) {
 // The top peels: the part already cut curls up behind your finger (Sliver), light comes out of the cut behind your
 // finger, and once it is off (off) it flies the way you were going and falls.
 // Left alone, the pack sways a little; its shine does not follow the sway, only a lean (see shine).
-function Pack({ art, kind, count, calm, tear, dir, off, cut, tilt, away, rise }) { // away, rise: as the tuck box's (TuckBox.jsx, Scene)
+function Pack({ art, kind, count, calm, tear, dir, off, cut, tilt, away, rise, k = 1, dy = 0 }) { // away, rise: as the tuck box's (TuckBox.jsx, Scene). k: how much smaller the pack is drawn than its box, about the box's middle; dy: px it sits lower. His note, 10 Dec: the picture pack's size and place should match the tuck box's
   const sway = useMotionValue(0);
   useEffect(() => {
     if (calm || off || dir) { animate(sway, 0, { duration: 0.2 }); return undefined; }
@@ -985,10 +982,10 @@ function Pack({ art, kind, count, calm, tear, dir, off, cut, tilt, away, rise })
   };
   const d = dir || 1;
   return (
-    <motion.div initial={calm ? false : away || { opacity: 0, y: 16 }} animate={away || { opacity: 1, y: 0, scale: 1 }} transition={rise || { duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.28 }} exit={{ y: 640, transition: calm ? { duration: 0 } : PACK_OFF }} style={{ position: 'absolute', left: '50%', top: '50%', width: PACK_W, height: PACK_H, marginLeft: -PACK_W / 2, marginTop: -PACK_H / 2 + PACK_DY, zIndex: 5, perspective: 900, pointerEvents: 'none' }}>
+    <motion.div initial={calm ? false : away || { opacity: 0, y: 16 }} animate={away || { opacity: 1, y: 0, scale: 1 }} transition={rise || { duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.28 }} exit={{ y: 640, transition: calm ? { duration: 0 } : PACK_OFF }} style={{ position: 'absolute', left: '50%', top: '50%', width: PACK_W, height: PACK_H, marginLeft: -PACK_W / 2, marginTop: -PACK_H / 2 + PACK_DY + dy, zIndex: 5, perspective: 900, pointerEvents: 'none' }}>
       {/* the pack's shadow on the ground: a painted gradient, not a CSS filter (filters on moving things stutter and box in on iPhones) */}
-      <motion.div style={{ position: 'absolute', left: '16%', right: '16%', bottom: 6, height: 40, x: shadowX, background: 'radial-gradient(closest-side, var(--pk-ground), transparent)' }} />
-      <motion.div animate={off && !calm ? { scaleX: [1, 1.035, 1.01], scaleY: [1, 0.985, 1] } : {}} transition={{ duration: 0.8 * SLOW, times: [0, 0.35, 1] }} style={{ ...fill, x: slideX, y: slideY, rotateY: turnY, rotateX: leanX }}>
+      <motion.div style={{ position: 'absolute', left: '16%', right: '16%', bottom: 6, height: 40, x: shadowX, scale: k, background: 'radial-gradient(closest-side, var(--pk-ground), transparent)' }} />
+      <motion.div animate={off && !calm ? { scaleX: [1, 1.035, 1.01], scaleY: [1, 0.985, 1] } : {}} transition={{ duration: 0.8 * SLOW, times: [0, 0.35, 1] }} style={{ ...fill, x: slideX, y: slideY, rotateY: turnY, rotateX: leanX, scale: k }}>
         <div style={{ ...skin, clipPath: rest }} />
         {/* the print on the foil: slice's wordmark and Rubik (DLS Header/H3), not the image model's lettering */}
         {kind.print != null && (
@@ -1049,7 +1046,7 @@ const ShareAction = ({ onShare, copied }) => (
 // A fingertip, drawn as a dot (the DLS has no hand icon). It shows the gesture, in place of a line of text.
 // tap: it presses, and a ring goes out. slash: it sweeps across the top of the pack with a tail behind it.
 // at: where, px from the centre of the screen.
-function Touch({ kind, at }) {
+function Touch({ kind, at, span = SPAN }) {
   const dot = { position: 'absolute', left: -14, top: -14, width: 28, height: 28, borderRadius: '50%' };
   const tip = { ...dot, background: 'rgba(255,255,255,0.92)', border: '1px solid rgba(0,0,0,0.08)', boxShadow: '0 1px 6px rgba(0,0,0,0.25)' };
   return (
@@ -1065,7 +1062,7 @@ function Touch({ kind, at }) {
           <img src="/assets/gen_hand.svg" alt="" draggable={false} style={{ position: 'absolute', left: -24, top: -7, width: 56, height: 56, maxWidth: 'none', filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.35))' }} />
         </motion.div>
       ) : (
-        <motion.div animate={{ x: [-SPAN / 2, SPAN / 2], y: [8, -8], opacity: [0, 1, 1, 0] }} transition={{ duration: 1, times: [0, 0.15, 0.8, 1], repeat: Infinity, repeatDelay: 0.8, ease: 'easeInOut' }}>
+        <motion.div animate={{ x: [-span / 2, span / 2], y: [8, -8], opacity: [0, 1, 1, 0] }} transition={{ duration: 1, times: [0, 0.15, 0.8, 1], repeat: Infinity, repeatDelay: 0.8, ease: 'easeInOut' }}>
           {/* from one edge of the pack to the other, not from the edge of the screen; the tail grows out of the finger, so it never
               sticks out past the pack. The finger is one plain shape. His notes, 8 Dec: "more prominent.. maybe with a finger", then
               "the swiping motion was good before.. a simple finger silhouette.. on the edge of the card to the other". */}
@@ -1191,18 +1188,14 @@ export default function PackGame({ onClose }) {
   const helloAt = useRef(null); const [helloH, setHelloH] = useState(96); useLayoutEffect(() => { if (helloAt.current) setHelloH(helloAt.current.offsetHeight); }, [wide, who, sealed, hello]);
   // It also sits midway between the words' last line and the hint line under them (60 off the bottom, 20 tall). His note, 10 Dec:
   // "the card pack can be lower, between the top text and the bottom text".
-  const sink = hello && tucked ? Math.max(0, Math.round(under + 24 + helloH + 40 - (high / 2 + TUCK_TOP)), Math.round((under + 24 + helloH - 80) / 2 - TUCK_DY)) : 0;
+  const sink = hello && !lidded ? Math.max(0, Math.round(under + 24 + helloH + 40 - (high / 2 + TUCK_TOP)), Math.round((under + 24 + helloH - 80) / 2 - TUCK_DY)) : 0;
+  // The picture pack is drawn as tall as the tuck box and in its place, sunk the same way under the words (his note, 10 Dec: "Tuck box size and position is correct, match that").
+  const picturePack = !tucked && !lidded; const packK = picturePack ? TUCK_H / (PACK_H - 40) : 1; /* the pack fills y 20 to 420 of its box: that part, not the whole box, is as tall as the tuck box */ const packY = picturePack ? TUCK_DY - PACK_DY + sink : 0;
+  const onScreen = (u, v) => { const el = stage.current; return [el.offsetWidth / 2 + (u - PACK_W / 2) * packK, el.offsetHeight / 2 + PACK_DY + packY + (v - PACK_H / 2) * packK]; }; // a point of the pack's box, where it is on the stage
   const travel = high / 2 - under - 24 - helloH / 2; // how far the words go up: from the middle of the screen to 24 under the app bar
   const boxAway = hello && intro === 'hold' ? { ...I.away, y: travel + I.away.y } : undefined;
   const boxRise = hello && intro !== 'rest' ? { duration: I.rise[1] * SLOW, delay: I.rise[0] * SLOW, ease: GLIDE, opacity: { duration: 0.5 * SLOW, delay: I.rise[0] * SLOW, ease: 'easeOut' } } : undefined;
   const done = open && step === N; const last = step === N - 1;
-  // Each card of the pile lands already turned a little, a different way each time, and settles flat on a slow, soft spring,
-  // so its gloss sweeps across as it arrives (the reflective card's intro: it comes in leaned and eases out over about 1.4s).
-  // With the phone's tilt live the phone has the card, so nothing is added.
-  useEffect(() => { if (!stack || !open || done || gyro.current || calm) return undefined; const k = step % 3;
-    rawY.set((step % 2 ? -1 : 1) * (9 + k * 3)); rawX.set((k - 1) * 5);
-    const a = animate(rawY, 0, { type: 'spring', stiffness: 30, damping: 8 }); const b = animate(rawX, 0, { type: 'spring', stiffness: 30, damping: 8 });
-    return () => { a.stop(); b.stop(); }; }, [step, stack, open]); // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = open && step === 0 && !flipped; // the cards have just come out
   // The strip's end is played like a step: the item shown (focus; none is the summary, the last card) is the card in play,
   // big in the middle, its row place empty, and every change is the step move. His notes, 10 Dec: "If I go back or forward, or
@@ -1330,7 +1323,7 @@ export default function PackGame({ onClose }) {
     raf = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(raf); idle.current = false; rawX.set(0); rawY.set(0); };
   }, [picked, calm, rawX, rawY]);
-  const hint = !flipped ? 'Tap to flip' : last ? 'Tap to finish' : 'Tap for the next card';
+  const hint = !flipped && !stack ? 'Tap to flip' : stack && !last ? 'Swipe or tap for the next card' : last ? 'Tap to finish' : 'Tap for the next card';
   // The hint waits. It shows after a few seconds of nothing, or right after a slide that did not open the pack.
   const [nudge, setNudge] = useState(false);
   useEffect(() => { setNudge(false); if (phase === 'sealed' && intro !== 'rest') return undefined; /* the opening first: the hint waits for the box to land */ const t = setTimeout(() => setNudge(true), phase === 'sealed' ? 1600 : 30000); /* the slash hint and its line come soon (nothing else says how to open it); the tap hint only after 30s of doing nothing */ return () => clearTimeout(t); }, [phase, step, flipped, intro]);
@@ -1356,6 +1349,8 @@ export default function PackGame({ onClose }) {
   // One move at a time around going back (his note, 8 Dec: "multiple should not be allowed at the same time"): while a card is
   // on its way back in, taps wait; and a tap to go back waits for a card that is still coming over. Tapping on through the
   // cards is not held up. busy: when the move now running ends, and whether it is a move back.
+  const throwX = useMotionValue(0); const [thrownAt, setThrownAt] = useState(-1); // the pile: the card just thrown keeps the finger's offset on its own value while it flies out, so the next card's `pull` can start from 0
+  useLayoutEffect(() => { if (thrownAt >= 0) pull.jump(0); }, [thrownAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const pull = useMotionValue(0); const sides = useRef({}); // pull: the sideways drag on the card in play, px. sides: which way each card was swiped off (-1 left), so it leaves and comes back that way
   const busy = useRef({ till: 0, back: false });
   const free = (back) => performance.now() >= busy.current.till || (!back && !busy.current.back);
@@ -1372,7 +1367,7 @@ export default function PackGame({ onClose }) {
     if (stack) { if (last) { setStep(N); setFlipped(false); } else { setFlipped(true); setStep(step + 1); } } /* the pile: every tap is the next card, none is spent turning one */ else if (!flipped) setFlipped(true); else if (last) { setStep(N); setFlipped(false); } else setStep(step + 1);
     if (strip && flipped && step + 1 === N - 1) toEnd.current = setTimeout(() => { setStep(N); setFlipped(false); }, calm ? 0 : (sw ? 0.3 : EXIT + 0.85) * 1000 * SLOW); }; // EXIT, then the 0.7s move with its turn settling a little after
   // back a card: the one face up goes back on the deck and the one before it comes back in. From the first card, it turns face down again.
-  const prev = () => { if (stack && step === 0) return; if (strip ? step === 0 /* the strip: nothing before the first card, and it does not turn face down again */ || (fastKind === 'wait' && moving()) : !free(true)) return; const sw = strip && fastKind === 'switch' && step > 0 && moving();
+  const prev = () => { if (stack && step === 0) return; if (stack) setThrownAt(-1); if (strip ? step === 0 /* the strip: nothing before the first card, and it does not turn face down again */ || (fastKind === 'wait' && moving()) : !free(true)) return; const sw = strip && fastKind === 'switch' && step > 0 && moving();
     clearTimeout(toEnd.current); tick(BUZZ.across); changed(); setSwap(sw); mark(sw ? 0.3 : EXIT + BACK_IN, true); if (step > 0) setStep(step - 1); else setFlipped(false); };
   // go(j): straight to card j with the step move, timed as next (on) or prev (back): a tap on a card already opened in the row
   // while flipping, and every change at the end (pStep). His note, 10 Dec: "I should also be able to go back to the first card
@@ -1422,7 +1417,7 @@ export default function PackGame({ onClose }) {
   };
   // slice: one more stretch of the finger's path, in the pack's own px (X across, Y down from its top). Every sliver edge the
   // stretch crosses is cut to the finger's depth; where the path is above what is left of the top, the cut runs out there, thin.
-  const inPack = (p) => ({ X: p[0] - (stage.current.offsetWidth / 2 - PACK_W / 2), Y: p[1] - (stage.current.offsetHeight / 2 - PACK_H / 2 + PACK_DY) });
+  const inPack = (p) => ({ X: PACK_W / 2 + (p[0] - stage.current.offsetWidth / 2) / packK, Y: PACK_H / 2 + (p[1] - (stage.current.offsetHeight / 2 + PACK_DY + packY)) / packK }); // and back: a point on the stage, in the box's own px
   const slice = (p, d) => {
     const c = cutNow.current; const g = press.current;
     const now = inPack(p);
@@ -1474,11 +1469,11 @@ export default function PackGame({ onClose }) {
     if (tucked) { untuck(); return; }
     if (calm || lidded || !freeCut) { tearByKey(); return; } // those have their own opening: none, the lid, the straight tear
     if (auto.current) return;
-    const el = stage.current; const top = el.offsetHeight / 2 - PACK_H / 2 + PACK_DY; const x0 = el.offsetWidth / 2 - PACK_W / 2 + PACK_L - 28; const x1 = x0 + SPAN + 56;
+    const [x0, y0] = onScreen(PACK_L - 28, TEAR_Y - 6); const [x1] = onScreen(PACK_R + 28, 0);
     auto.current = true; setDir(1); zip.current = 0;
-    press.current = { from: [x0, top + TEAR_Y - 6], moved: true, at: inPack([x0, top + TEAR_Y - 6]) };
+    press.current = { from: [x0, y0], moved: true, at: inPack([x0, y0]) };
     const end = () => { if (!auto.current) return; auto.current = false; setTrail([]); if (press.current) { press.current = null; if (!settle(1, true)) tearByKey(); } }; // the slash left the pack and opened it (detach clears press); if it somehow did not, it still opens
-    animate(0, 1, { duration: 0.45 * SLOW, ease: [0.4, 0, 0.6, 1], onUpdate: (t) => { if (!auto.current || !press.current) return; const q = [x0 + (x1 - x0) * t, top + TEAR_Y - 6 + 16 * t]; setTrail((tr) => [...recent(tr), [...q, performance.now()]]); slice(q, 1); }, onComplete: end });
+    animate(0, 1, { duration: 0.45 * SLOW, ease: [0.4, 0, 0.6, 1], onUpdate: (t) => { if (!auto.current || !press.current) return; const q = [x0 + (x1 - x0) * t, y0 + 16 * packK * t]; setTrail((tr) => [...recent(tr), [...q, performance.now()]]); slice(q, 1); }, onComplete: end });
   };
   const down = (e) => {
     startMusic(); // the first tap (on the box) starts the intro music: iPhone only lets sound start inside a tap. Safe to call on every tap
@@ -1486,7 +1481,7 @@ export default function PackGame({ onClose }) {
     if (!sealed && !open) return;
     // not on iPhone: capture hands the lift, and so the click, to the stage, and the switch under the finger (Feel) would never toggle. A touch stays with what it landed on anyway.
     if (!IPHONE) try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* no such pointer: the drag still works while it stays over the stage */ }
-    const at = local(e); press.current = { from: at, moved: false, at: inPack(at) }; zip.current = 0; shake(null); setTrail(sealed && !lidded && !tucked ? [[...at, performance.now()]] : []);
+    const at = local(e); press.current = { from: at, moved: false, at: inPack(at) }; zip.current = 0; shake(null); setTrail((t) => (sealed && !lidded && !tucked ? [[...at, performance.now()]] : t.length ? [] : t)); // an empty trail stays the same array, so a press on the cards does not redraw the whole pack
   };
   const drag = (e) => {
     if (auto.current) return;
@@ -1512,15 +1507,16 @@ export default function PackGame({ onClose }) {
       if (!d) return;
       if (freeCut) { slice(p, d); return; }
       // A slash can start beside the pack: the cut begins at the pack's edge, or where the finger went down if that was on the pack.
-      const left = stage.current.offsetWidth / 2 - PACK_W / 2 + PACK_L;
+      const left = onScreen(PACK_L, 0)[0];
       const gone = d > 0 ? p[0] - Math.max(from[0], left) : p[0] - Math.min(from[0], left + SPAN);
       const pulled = gone * d > 0 ? clamp(gone, SPAN) : 0; // only the way you started
       tear.set(pulled);
       if (Math.abs(pulled) - zip.current >= 12) { zip.current = Math.abs(pulled); tick(BUZZ.zip + Math.round(Math.abs(pulled) / SPAN * 14)); shake(p[0]); }
       if (Math.abs(pulled) >= cutDone) detach(d);
     } else if (shown && strip) { if (press.current.moved) { rawY.set(clamp(dx / 6, 14)); rawX.set(clamp(-(p[1] - from[1]) / 8, 10)); } } // the strip: a finger only tilts the card where it stands, gently, to show its film; `up` lays it flat. His note, 10 Dec: "When I swipe the card right and left, it moves a lot.. When I swipe on the card, it should sort of tilt here and there to showcase the holographic effect or the shine."
+    else if (shown && stack) { /* the pile: no turn while it is dragged. The turn repaints every blended film layer each frame, which cost frames on a slow phone; the card just goes with the finger (pull) */ }
     else if (shown) { rawY.set(clamp(dx / 5, 22)); rawX.set(clamp(-(p[1] - from[1]) / 7, 14)); }
-    if (open && !done) { press.current.last = p; if (!strip) pull.set(dx); } // the card in play comes along with the finger (see `up`: far enough and it is swiped away); not in the strip, where it stays put (his note, 10 Dec: "It is not moving left or right. It is just tilting on touch. That is how it should be.")
+    if (open && !done) { const pc = press.current; const now = performance.now(); if (pc.last && now > pc.t) pc.vx = 0.6 * ((p[0] - pc.last[0]) / (now - pc.t)) + 0.4 * (pc.vx || 0); pc.t = now; pc.last = p; if (stack) pull.set(dx < 0 || step > 0 ? dx : dx * 0.25); else if (!strip) pull.set(dx); } /* vx: the finger's sideways speed, px/ms, smoothed; on the first card there is nothing to go back to, so a pull right only gives a little */ // the card in play comes along with the finger (see `up`: far enough and it is swiped away); not in the strip, where it stays put (his note, 10 Dec: "It is not moving left or right. It is just tilting on touch. That is how it should be.")
   };
   const up = () => {
     if (auto.current) return;
@@ -1554,7 +1550,11 @@ export default function PackGame({ onClose }) {
       // way it was going and the next card comes; short of that it settles back. A tap still does the same as before.
       // His note, 8 Dec: "I should be able to swipe, pick, and swipe the card to go to the next, rather than just tapping".
       const to = press0.last || from; const dx = to[0] - from[0]; const dy = to[1] - from[1];
-      if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.2) { if (stack) act(dx < 0 ? next : prev); /* the pile: swipe left for the next card, right for the one before */ else { if (!strip) sides.current[step] = Math.sign(dx); act(next); } } // the strip: no throw, no mirroring, just the step (10 Dec)
+      const vx = press0.vx || 0;
+      if (stack) { // the pile: far enough (90px) or fast enough (a flick) and it goes; left is the next card, right the one before
+        if (dx < -90 || (vx < -0.45 && dx < -24)) { throwX.jump(pull.get()); setThrownAt(step); animate(throwX, -(stage.current.offsetWidth + 120), { type: 'spring', velocity: Math.min(vx, -0.8) * 1000, stiffness: 140, damping: 26 }); act(next); return; }
+        if (step > 0 && (dx > 90 || (vx > 0.45 && dx > 24))) act(prev);
+      } else if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.2) { if (!strip) sides.current[step] = Math.sign(dx); act(next); } // the strip: no throw, no mirroring, just the step (10 Dec)
     }
     animate(pull, 0, { type: 'spring', stiffness: 320, damping: 30 });
   };
@@ -1661,7 +1661,7 @@ export default function PackGame({ onClose }) {
             )}
           </AnimatePresence>
           {hand.map((card, i) => {
-            const at = !open ? (tucked ? boxed(i, N, out, sink) : emerge(i, N)) : summary && done && !strip && focus !== i ? rowOf(i, N, high, foot, wide, focus, lastFocus, rowKind) : poseOf(i, pStep, pFlip, high, focus, lastFocus, vary, foot, layout, N, wide, under, words, cols, rowKind, strip, opened); // under the summary card the cards lie in a row; a picked card is placed as on the grid
+            const at = !open ? { ...(tucked ? boxed(i, N, out, sink) : emerge(i, N, sink)), ...(stack ? { rotateY: 180 } : null) } /* the pile: the cards come out insight side up and are never turned (his note, 10 Dec: "the card should open with insight side up.. and they wont ever flip") */ : summary && done && !strip && focus !== i ? rowOf(i, N, high, foot, wide, focus, lastFocus, rowKind) : poseOf(i, pStep, pFlip, high, focus, lastFocus, vary, foot, layout, N, wide, under, words, cols, rowKind, strip, opened); // under the summary card the cards lie in a row; a picked card is placed as on the grid
             const tucked1 = !nav && strip && done && i === N - 1 && !lastHome && N > 1; // the last card's row card, not yet in the row: exactly behind the card before it
             const pose = tucked1 ? { ...at, ...(({ x, y }) => ({ x, y }))(poseOf(i - 1, step, flipped, high, 0, lastFocus, vary, foot, layout, N, wide, under, words, cols, rowKind, strip, opened)), zIndex: 0 } : strip && hover === i ? { ...at, y: at.y - 10 } /* nav: selected in the row, lifted 10, nothing else (10 Dec: "more of a select with haptics") */ : swapping && i === step ? { ...at, opacity: 0 } /* a switch in place: its copy shows it (middle) */ : done && solo === i ? { ...at, y: at.y + lift } : open && !done && !strip && i < step && sides.current[i] < 0 ? { ...at, x: -at.x, rotate: -(at.rotate || 0) } : at; // picked on a scrolled page: the middle of what is on screen, not of the page
             // Forming the collection: the cards fly in together, visible the whole way, each a beat after the last. (A version that
@@ -1681,8 +1681,8 @@ export default function PackGame({ onClose }) {
             // In the strip a card seen keeps its words on it in the row, the same face as in the middle (his note, 10 Dec: "The bottom
             // card should also have the same layout as the card above when it goes down. The layout should be maintained so that it looks consistent.").
             const row = layout === 'inside' && open && !pDone && !fresh && i !== pStep; // 'Words in card': the cards of the row, and the one leaving, move on one smooth curve, not a spring (his note: cards "should come and go at the bottom elegantly")
-            const move = swapping ? { duration: 0, snap: true } /* a switch in place: every card is at once where it belongs, turned at once */ : calm || (strip && done && card.summary && focus == null && lastFocus == null) ? { duration: 0 } : !open ? /* the strip's end begins: the summary, landed big, hands over at once to its copy in the same place, and is at once in its row place */ (tucked ? { duration: 0.56 * SLOW, ease: [0.3, 0.9, 0.3, 1] } : { duration: 0.2 }) : fresh ? { duration: 0.8 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : open && !done && !strip && i < step ? { duration: EXIT * (stack ? 0.88 + (i % 3) * 0.12 : 1) * SLOW, ease: [0.5, 0, 0.9, 0.6], opacity: { delay: 0.03 * SLOW } } : across ? { duration: (backing ? BACK_IN : 0.7) * SLOW, ease: [0.45, 0, 0.3, 1], delay: hold * SLOW, opacity: { duration: 0.25 * SLOW, delay: hold * SLOW }, skewX: { duration: 0.2 * SLOW, delay: hold * SLOW }, scaleY: { duration: 0.2 * SLOW, delay: hold * SLOW } } : strip && row && !dealt && (Math.abs(i - step) === 1 || (nav && i === wasStep.current)) /* nav: or the one leaving after a jump (go) */ ? { duration: (backing ? 0.35 : 0.4) * SLOW, ease: [0.4, 0, 0.2, 1] } /* the strip: the card leaving slides down into its place at once, ahead of the one coming up (see hold) */ : row && dealt ? { duration: dealt * SLOW, ease: [0.45, 0, 0.3, 1], x: fan(i), rotate: fan(i), skewX: fan(i), scaleY: fan(i) } : row ? { duration: (backing ? 0.35 : 0.6) * SLOW, ease: [0.45, 0, 0.3, 1], delay: (i > step ? (i - step - 1) * 0.02 : 0) * SLOW, opacity: { duration: 0.3 * SLOW, delay: 0.1 * SLOW } } : done ? { duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } }; // the last page: one short glide each, 25ms apart, no spring (twelve springs at once were the slow part)
-            return <Card key={card.id} ink={ink} card={card} lead={statFirst ? 'stat' : 'quirk'} set={set} back={backArtNow} from={tucked ? boxed(i, N, false, sink) : undefined} pose={pose} move={!nav && strip && done && i === N - 1 ? (tucked1 || calm ? { duration: 0 } : { duration: 0.5 * SLOW, ease: [0.3, 0, 0.2, 1] }) : rowOk && !calm && i === liftedAt.current && i !== pStep && i !== wasStep.current ? { duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1] } /* a row card lifting or settling as it is selected, the end's lift glide as before */ : unswap && i === wasStep.current ? { ...move, opacity: { duration: 0 } } : move} tilt={tilt} pull={open && !done && i === step ? pull : null} still={live ? null : i} zWait={strip && across && !calm ? (hold + 0.26) * SLOW : 0} shine={strip && open ? { at: i, on: true } : undefined} active={(open && !pDone && (i === pStep || fresh || (strip && i === rest))) || solo === i} wait={across ? 180 + hold * 1000 : 0} calm={calm} onPick={done && focus == null && !strip ? () => pick(i) : undefined} loose={done && solo === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} words={layout === 'inside' && !card.summary ? { lead: copyFor(card, statFirst ? 'stat' : 'quirk').heading, sub: copyFor(card, statFirst ? 'stat' : 'quirk').subtext, on: (stack && open) || (open && !done && i === step && flipped) || solo === i || (strip && open && (i < step || i <= opened || done)) } : null} foil={strip && open ? true /* every card of the strip is a layer of its own for good: switching that on a card in the row redrew it, which showed */ : done ? solo === i : i === step || i === step + 1} title={done && cols === 2 && !summary && !stack && focus !== i ? grid.size : 0} /* the pile's grid shows each card's own face, scaled down (his note, 10 Dec: "the actual cards scaled down") */ />;
+            const move = stack && open && !done && !calm ? STACK_MOVE /* the pile: every card on one spring, so a card interrupted mid-move carries on from where it is */ : swapping ? { duration: 0, snap: true } /* a switch in place: every card is at once where it belongs, turned at once */ : calm || (strip && done && card.summary && focus == null && lastFocus == null) ? { duration: 0 } : !open ? /* the strip's end begins: the summary, landed big, hands over at once to its copy in the same place, and is at once in its row place */ (tucked ? { duration: 0.56 * SLOW, ease: [0.3, 0.9, 0.3, 1] } : { duration: 0.2 }) : fresh ? { duration: 0.8 * SLOW, ease: [0.25, 0.9, 0.3, 1] } : open && !done && !strip && i < step ? { duration: EXIT * SLOW, ease: [0.5, 0, 0.9, 0.6], opacity: { delay: 0.03 * SLOW } } : across ? { duration: (backing ? BACK_IN : 0.7) * SLOW, ease: [0.45, 0, 0.3, 1], delay: hold * SLOW, opacity: { duration: 0.25 * SLOW, delay: hold * SLOW }, skewX: { duration: 0.2 * SLOW, delay: hold * SLOW }, scaleY: { duration: 0.2 * SLOW, delay: hold * SLOW } } : strip && row && !dealt && (Math.abs(i - step) === 1 || (nav && i === wasStep.current)) /* nav: or the one leaving after a jump (go) */ ? { duration: (backing ? 0.35 : 0.4) * SLOW, ease: [0.4, 0, 0.2, 1] } /* the strip: the card leaving slides down into its place at once, ahead of the one coming up (see hold) */ : row && dealt ? { duration: dealt * SLOW, ease: [0.45, 0, 0.3, 1], x: fan(i), rotate: fan(i), skewX: fan(i), scaleY: fan(i) } : row ? { duration: (backing ? 0.35 : 0.6) * SLOW, ease: [0.45, 0, 0.3, 1], delay: (i > step ? (i - step - 1) * 0.02 : 0) * SLOW, opacity: { duration: 0.3 * SLOW, delay: 0.1 * SLOW } } : done ? { duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } } : { ...MOVE, delay: gather(i), opacity: { duration: 0.25 * SLOW, delay: gather(i) } }; // the last page: one short glide each, 25ms apart, no spring (twelve springs at once were the slow part)
+            return <Card key={card.id} ink={ink} card={card} lead={statFirst ? 'stat' : 'quirk'} set={set} back={backArtNow} from={tucked ? boxed(i, N, false, sink) : undefined} pose={pose} move={!nav && strip && done && i === N - 1 ? (tucked1 || calm ? { duration: 0 } : { duration: 0.5 * SLOW, ease: [0.3, 0, 0.2, 1] }) : rowOk && !calm && i === liftedAt.current && i !== pStep && i !== wasStep.current ? { duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1] } /* a row card lifting or settling as it is selected, the end's lift glide as before */ : unswap && i === wasStep.current ? { ...move, opacity: { duration: 0 } } : move} tilt={tilt} pull={stack && i === thrownAt ? throwX : open && !done && i === step ? pull : null} still={live ? null : i} zWait={strip && across && !calm ? (hold + 0.26) * SLOW : 0} shine={strip && open ? { at: i, on: true } : undefined} active={(open && !pDone && (i === pStep || fresh || (strip && i === rest))) || solo === i} wait={across ? 180 + hold * 1000 : 0} calm={calm} onPick={done && focus == null && !strip ? () => pick(i) : undefined} loose={done && solo === i} onLean={lean} flip={vary ? FLIPS[i % FLIPS.length] : FLIP} iris={iris} words={layout === 'inside' && !card.summary ? { lead: copyFor(card, statFirst ? 'stat' : 'quirk').heading, sub: copyFor(card, statFirst ? 'stat' : 'quirk').subtext, on: (stack && open) || (open && !done && i === step && flipped) || solo === i || (strip && open && (i < step || i <= opened || done)) } : null} foil={strip && open ? true /* every card of the strip is a layer of its own for good: switching that on a card in the row redrew it, which showed */ : done ? solo === i : i === step || i === step + 1} title={done && cols === 2 && !summary && !stack && focus !== i ? grid.size : 0} /* the pile's grid shows each card's own face, scaled down (his note, 10 Dec: "the actual cards scaled down") */ />;
           })}
           {/* the strip's end, two see-through layers: over the middle (a swipe or a tap goes to the next or the one before) and over
               the row (a finger down shows the nearest place, and dragging along scrubs through them, like the Photos strip) */}
@@ -1692,7 +1692,7 @@ export default function PackGame({ onClose }) {
       )}
 
       {tucked && (sealed || boxOn) && <TuckFront m={tuck} count={N} calm={calm} dy={sink} away={boxAway} rise={boxRise} />}
-      <AnimatePresence>{(sealed || phase === 'cut') && art && !tucked && <Pack key="pack" art={art} kind={packNow} count={N} calm={calm} tear={tear} dir={dir} off={!sealed} cut={freeCut && !lidded ? cut : null} tilt={tilt} away={boxAway} rise={boxRise} />}</AnimatePresence>
+      <AnimatePresence>{(sealed || phase === 'cut') && art && !tucked && <Pack key="pack" art={art} kind={packNow} count={N} calm={calm} tear={tear} dir={dir} off={!sealed} cut={freeCut && !lidded ? cut : null} tilt={tilt} away={boxAway} rise={boxRise} k={packK} dy={packY} />}</AnimatePresence>
       {phase === 'cut' && !tucked && <Sparks y={lidded ? packNow.lid : freeCut ? cut.line.slice(K_L, K_R + 1).reduce((a, b) => a + b, 0) / (K_R - K_L + 1) : TEAR_Y} />}
 
       {/* the slash: a short blade behind the finger, magenta with a white core, widest at the finger and a point at its tail. No blur, no glow. */}
@@ -1710,7 +1710,7 @@ export default function PackGame({ onClose }) {
 
       {/* what to do next, shown rather than said: a fingertip slashes the pack's top, or taps. With reduced motion it is a line of text (below). */}
       <AnimatePresence>
-        {!calm && nudge && sealed && !dir && (tucked ? <Touch key="open" kind="tap" at={[TUCK_NOTCH[0], TUCK_NOTCH[1] + sink]} /> : lidded ? <Touch key="lift" kind="lift" at={[0, -PACK_H / 2 + PACK_DY + packNow.lid - 30]} /> : <Touch key="slash" kind="slash" at={[0, -PACK_H / 2 + PACK_DY + TEAR_Y]} />)}
+        {!calm && nudge && sealed && !dir && (tucked ? <Touch key="open" kind="tap" at={[TUCK_NOTCH[0], TUCK_NOTCH[1] + sink]} /> : lidded ? <Touch key="lift" kind="lift" at={[0, -PACK_H / 2 + PACK_DY + packNow.lid - 30]} /> : <Touch key="slash" kind="slash" at={[0, (TEAR_Y - PACK_H / 2) * packK + PACK_DY + packY]} span={SPAN * packK} />)}
         {/* the first screen has no heading. If nothing happens for a moment, one line under the pack says what to do, with the finger
             (his notes, 8 Dec: "heading subtext can be removed.. the subtext can appear below the card if user is not swiping") */}
         {nudge && sealed && !dir && <motion.p key="how" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={GENTLE} style={{ ...text(14, 20, 400, 'var(--text-tertiary)'), letterSpacing: '0.28px', position: 'absolute', left: 24, right: 24, bottom: 'max(60px, calc(env(safe-area-inset-bottom, 0px) + 26px))', margin: 0, textAlign: 'center', pointerEvents: 'none' }}>{tucked ? 'Tap the box to open' : lidded ? 'Lift the lid or tap the box to open' : 'Slash or tap the pack to open'}</motion.p>} {/* Body Small, tertiary, 60 off the bottom: his frame. Its words there are "Slash to tap the pack to open", read as "or". */}

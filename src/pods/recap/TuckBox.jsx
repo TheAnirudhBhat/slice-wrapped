@@ -23,6 +23,7 @@ const TONGUE = 24; // the tuck tongue, px long
 const NOTCH = [22, 15]; // the thumb notch in the front board: half its width, and its depth
 const FAR = 900; const EYE = 300; // the eye: this far from the screen, and this far above the box's top edge
 const NEAR = FAR / (FAR - D / 2); // how much bigger the front board is drawn than the cards' own plane
+export const TUCK_H = H; // the box's height, px: the picture pack is drawn the same height (PackGame, Pack's k)
 export const TUCK_DY = 4; // the box's middle, px below the screen's: the cards inside (PackGame's DECK_DY, 8) sit 4 low in it, clear of the mouth
 export const TUCK_NOTCH = [0, TUCK_DY - EYE - H / 2 + EYE * NEAR + 7]; // where the notch is, px from the middle of the screen: the tap hint goes there
 export const TUCK_TOP = TUCK_DY - H / 2; // the box's top edge, px from the middle of the screen
