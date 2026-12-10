@@ -794,9 +794,10 @@ export default function RecapGame({ onClose }) {
 function Game({ onClose }) {
   const [opts, setOpts] = useState(loadSettings);
   useEffect(() => subscribeSettings(setOpts), []);
-  if (opts.game === 'pack') return <Later><PackGame key="pack" onClose={onClose} /></Later>;
+  const [run, setRun] = useState(0); // the pack's Replay: a new pack from the very start, as when it was opened (his note, 10 Dec: "the replay should start again")
+  if (opts.game === 'pack') return <Later><PackGame key={`pack-${run}`} onClose={onClose} onReplay={() => setRun((r) => r + 1)} /></Later>;
   if (opts.game === 'book') return <Later><PassbookGame key="book" onClose={onClose} opts={opts} /></Later>;
   if (opts.game === 'vbook') return <Later><PassbookVerticalGame key="vbook" onClose={onClose} opts={opts} /></Later>;
   if (opts.game === 'town') return <TownGame key="town" onClose={onClose} opts={opts} />;
-  return <Later><PackGame key="pack" onClose={onClose} /></Later>; // the quiz is archived (archive/town-quiz): a browser left on it opens the pack
+  return <Later><PackGame key={`pack-${run}`} onClose={onClose} onReplay={() => setRun((r) => r + 1)} /></Later>; // the quiz is archived (archive/town-quiz): a browser left on it opens the pack
 }

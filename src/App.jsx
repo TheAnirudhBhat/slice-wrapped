@@ -462,13 +462,15 @@ export default function App({ extraL1 = NO_L1, exploreExtraCards = NO_CARDS, ini
   const surface = !ready || (visuallyActive === 'pay' && !l1Open) ? '--brand-bg' : '--page-bg';
   useEffect(() => {
     if (!isMobile || !stageRef.current) return;
-    const color = getComputedStyle(stageRef.current).getPropertyValue(surface).trim();
+    // a screen on a dark surface (status-surface, above) gets a dark band too: iOS fills the top with this colour, and it
+    // showed as a white blur over the card pack's dark ground (his note, 10 Dec: "a weird white blur on the top on my iphone")
+    const color = statusSurface === 'dark' ? '#090B0C' : getComputedStyle(stageRef.current).getPropertyValue(surface).trim();
     if (!color) return;
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', color));
     [document.documentElement, document.body, document.getElementById('root')].forEach((el) => {
       if (el) el.style.backgroundColor = color;
     });
-  }, [isMobile, theme, surface]);
+  }, [isMobile, theme, surface, statusSurface]);
   // overlays covering the page (useStatusDim), by id → colour
   const [dims, setDims] = useState({});
   const statusDims = useMemo(
