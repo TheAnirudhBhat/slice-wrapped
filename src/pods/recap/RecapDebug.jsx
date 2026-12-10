@@ -8,8 +8,6 @@ import { loadSettings, saveSettings, subscribeSettings } from './data.js';
 // an option with no games listed always shows.
 const OPTIONS = [
   ['Card pack: music', 'music', [['lofi', 'Late night lo-fi'], ['glass', 'Glass ambient'], ['house', 'After hours house'], ['neon', 'Neon synthwave']], ['pack']],
-  ['Card pack: last page', 'packGrid', [['name', 'Name only'], ['full', 'Full card, scaled down']], ['pack']],
-  ['Card pack: intro words', 'packHello', [['one', 'One screen'], ['two', 'Two parts']], ['pack']],
   ['Card pack: background', 'packGround', [['bends', 'Colour bends'], ['ascii', 'Aurora + ASCII glow'], ['aurora', 'Aurora']], ['pack']],
   ['Card pack: pack', 'packLook', [['tuck', 'Tuck box'], ['lockup', 'slice wrapped 2026']], ['pack']],
   ['Card pack: row and paging', 'cardNav', [['live', 'As it is'], ['select', 'Select in the row']], ['pack']],

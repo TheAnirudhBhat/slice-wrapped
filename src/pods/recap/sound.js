@@ -217,8 +217,8 @@ export function whoosh() {
     const t = ctx.currentTime, k = 0.9 + Math.random() * 0.2;
     const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
     src.buffer = noise; bp.type = 'bandpass'; bp.Q.value = 1.2;
-    bp.frequency.setValueAtTime(500 * k, t); bp.frequency.exponentialRampToValueAtTime(2400 * k, t + 0.09); bp.frequency.exponentialRampToValueAtTime(900 * k, t + 0.26);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    bp.frequency.setValueAtTime(450 * k, t); bp.frequency.exponentialRampToValueAtTime(1600 * k, t + 0.09); bp.frequency.exponentialRampToValueAtTime(800 * k, t + 0.26);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.08); // softer and less hissy (his note, 10 Dec: "swish sounds when the cards change can be more subtle"; it peaked at 0.5 and 2400 Hz) g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
     src.connect(bp).connect(g).connect(master); src.start(t, Math.random() * 0.5); src.stop(t + 0.3);
   } catch { /* no sound rather than a crash */ }
 }
