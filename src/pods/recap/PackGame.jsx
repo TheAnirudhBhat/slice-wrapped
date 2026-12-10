@@ -1118,6 +1118,7 @@ function Sparks({ y = TEAR_Y }) {
   );
 }
 
+const PACK_IDS = new Set(['busy', 'milestone', 'regular', 'quick', 'bestie', 'lucky', 'interest', 'catch']);
 export default function PackGame({ onClose, onReplay }) {
   const calm = useReducedMotion();
   const stage = useRef(null); const deck = useRef(null); // deck: the layer the cards are on; it scrolls on the last page if the rows run past the button
@@ -1167,7 +1168,7 @@ export default function PackGame({ onClose, onReplay }) {
   useEffect(() => { if (BACKS[backKind]) return; loadBack().then(setBack, () => setBack(BACK_ART)); }, [backKind]); // only the 'weave' back needs this (a canvas pass and a JPEG encode on the main thread); it used to run on every open, in the middle of the page sliding in
   const [layout, setLayout] = useState(() => loadSettings().cardLayout); // where the card and its words sit: one of LAYOUT
   const [who, setWho] = useState(() => loadSettings().user); // whose year it is: one of USERS
-  const dealt0 = useMemo(() => deal(USERS[who] || USERS.heavy).slice(0, 8), [who]); /* 8 at most (his note, 10 Dec: "let's only keep 8 cards") */ // this user's insight cards: 3 to 8 (the deck, hand, is below: in the strip the summary is one more card)
+  const dealt0 = useMemo(() => deal(USERS[who] || USERS.heavy).filter((c) => PACK_IDS.has(c.id)), [who]); /* the pack's 8 insights by name, in deal()'s order (his notes, 10 Dec: the six mandatory cards, the 1000 club, Rush order, and "add the spark insight as well, maintain the 9 cards only") */ // this user's insight cards: 3 to 8 (the deck, hand, is below: in the strip the summary is one more card)
   const backArtNow = BACKS[backKind] || back || BACK_ART;
   useEffect(() => { new Image().src = backArtNow; }, [backArtNow]); // fetched before the cards come out
   const [cards, setCards] = useState(() => loadSettings().cardSet); // which set of card faces (the key was `cards`, then `cardArt`; renamed each time a new default has to show over an older saved choice)
@@ -1213,7 +1214,7 @@ export default function PackGame({ onClose, onReplay }) {
   // in the last one, lets make new visual which is consistent for it, keep it no card name just heading and subheading.. and same handling
   // like all the other cards".
   const sumCard = useMemo(() => { const t = togetherCopy(USERS[who] || USERS.heavy); const c = { heading: tie(t.heading), subtext: tie(t.subtext) }; return { id: 'summary', name: 'Thank you' /* his note, 10 Dec: "we can have thank you as the card name" */, art: 'summary', logos: [], short: [], copy: { quirk: c, stat: c }, hero: [c.heading, ''], foot: [c.heading, c.subtext], say: c.heading, stat: c.subtext, more: '', award: c.heading }; }, [who]);
-  const hand = useMemo(() => (strip ? [...dealt0, { id: 'summary', name: 'Summary', summary: { name: (USERS[who] || USERS.heavy).first_name, line: togetherCopy(USERS[who] || USERS.heavy) } }] : [...dealt0.slice(0, 7), sumCard] /* 8 in all, the summary one of them (his note, 10 Dec: "lets just have 8 cards, that should include the last summary") */), [dealt0, strip, who, sumCard]); const N = hand.length;
+  const hand = useMemo(() => (strip ? [...dealt0, { id: 'summary', name: 'Summary', summary: { name: (USERS[who] || USERS.heavy).first_name, line: togetherCopy(USERS[who] || USERS.heavy) } }] : [...dealt0, sumCard] /* 9 in all, the summary one of them: the 8 insights now take in the sparks card (his note, 10 Dec: "add the spark insight as well, maintain the 9 cards only") */), [dealt0, strip, who, sumCard]); const N = hand.length;
   const set = CARD_SETS[cards] || CARD_SETS.named;
   // fetch and decode this set's faces while the pack is still sealed, so no card waits on its image mid-flip
   useEffect(() => { hand.forEach((c) => { if (c.summary) return; const im = new Image(); im.src = faceOf(set, c); im.decode?.().catch(() => {}); }); }, [set, hand]);
@@ -1237,10 +1238,10 @@ export default function PackGame({ onClose, onReplay }) {
   const hello = layout === 'inside'; const hi = helloCopy(USERS[who] || USERS.heavy);
   // the line split at its comma: "Hey Rajan, 2026 dealt you a hand", then "Let's see how you played it" (his note, 10 Dec)
   const hiParts = (([a, ...b]) => [`${hi.heading}, ${a}`, b.length ? b.join(', ').replace(/^./, (c) => c.toUpperCase()) : a])(hi.subtext.split(', '));
-  const helloAt = useRef(null); const [helloH, setHelloH] = useState(96); useLayoutEffect(() => { if (helloAt.current) setHelloH(helloAt.current.offsetHeight); }, [wide, who, sealed, hello]);
+  const helloAt = useRef(null); const [helloH, setHelloH] = useState(96); useLayoutEffect(() => { if (helloAt.current) setHelloH(helloAt.current.offsetHeight); }, [wide, who, sealed, hello, second]);
   // It also sits midway between the words' last line and the hint line under them (60 off the bottom, 20 tall). His note, 10 Dec:
   // "the card pack can be lower, between the top text and the bottom text".
-  const sink = hello && !lidded && !hello2 /* two parts: the words go, so the box sits in the middle */ ? Math.max(0, Math.round(under + 32 + helloH + 40 - (high / 2 + TUCK_TOP)), Math.round((under + 32 + helloH - 80) / 2 - TUCK_DY)) : 0;
+  const sink = hello && !lidded ? Math.max(0, Math.round(under + 32 + helloH + 40 - (high / 2 + TUCK_TOP)), Math.round((under + 32 + helloH - 80) / 2 - TUCK_DY)) : 0;
   // The picture pack is drawn as tall as the tuck box and in its place, sunk the same way under the words (his note, 10 Dec: "Tuck box size and position is correct, match that").
   const picturePack = !tucked && !lidded; const packK = picturePack ? TUCK_H / (PACK_H - 40) : 1; /* the pack fills y 20 to 420 of its box: that part, not the whole box, is as tall as the tuck box */ const packY = picturePack ? TUCK_DY - PACK_DY + sink : 0;
   const onScreen = (u, v) => { const el = stage.current; return [el.offsetWidth / 2 + (u - PACK_W / 2) * packK, el.offsetHeight / 2 + PACK_DY + packY + (v - PACK_H / 2) * packK]; }; // a point of the pack's box, where it is on the stage
@@ -1681,12 +1682,12 @@ export default function PackGame({ onClose, onReplay }) {
       {/* the opening (INTROS): its colours at the top and bottom, and its words. They go when the box is opened; the card's own wash takes over */}
       <AnimatePresence>
         {hello && sealed && I.wash && [0, 1].map((k) => <motion.div key={`${introKind}${k}`} initial={calm ? false : intro === 'rest' ? { ...I.relax, opacity: 0 } : I.from} animate={intro === 'hold' ? I.bloom : I.relax} exit={LEAVE} transition={intro === 'hold' ? { duration: 1.2 * SLOW, ease: 'easeOut' } : { duration: SLOW, ease: GLIDE }} style={{ position: 'absolute', ...I.place, [k ? 'bottom' : 'top']: I.edge, background: I.wash[k], transformOrigin: k ? '50% 100%' : '50% 0%', pointerEvents: 'none', willChange: 'transform, opacity' }} />)}
-        {hello && sealed && !(hello2 && intro !== 'hold') /* two parts: after "Let's see how you played it" the words go and the box comes to the middle (his note, 10 Dec) */ && (
+        {hello && sealed /* two parts: "Let's see how you played it" stays and slides up like the one-screen words (his note, 10 Dec: "the second text should maintain on screen, just slide up") */ && (
           <motion.div key="hello" initial={intro === 'rest' && !calm ? { opacity: 0 } : false} animate={{ opacity: 1, y: intro === 'hold' ? travel : 0 }} exit={LEAVE} transition={{ opacity: GENTLE, y: intro === 'hold' ? { duration: 0 } : { duration: I.glide * SLOW, ease: GLIDE } }} style={{ position: 'absolute', left: 24, right: 24, top: under + 32 /* his frame "00 Opening" (279:12019, 10 Dec): 32 under the app bar */, textAlign: 'center', pointerEvents: 'none', willChange: 'transform, opacity' }}>
             <div ref={helloAt}>
               {hello2 ? (
                 <AnimatePresence mode="wait">{/* the two parts: one heading that blurs out and back in as the other (see hello2) */}
-                  <motion.h1 key={second ? 'line' : 'hey'} initial={intro === 'rest' ? false : { opacity: 0, filter: 'blur(8px)' }} animate={{ opacity: 1, filter: 'blur(0px)' }} exit={{ opacity: 0, filter: 'blur(8px)', transition: { duration: 0.35 * SLOW, ease: 'easeIn' } }} transition={{ duration: 0.55 * SLOW, ease: 'easeOut', delay: second ? 0 : I.at[0] * SLOW }} style={{ ...H1, willChange: 'opacity, filter' }}>{second ? hiParts[1] : hiParts[0]}</motion.h1>
+                  <motion.h1 key={second ? 'line' : 'hey'} initial={intro === 'rest' ? false : { opacity: 0, filter: 'blur(8px)' }} animate={{ opacity: 1, filter: 'blur(0px)', scale: intro === 'hold' ? 1 : 0.875 }} exit={{ opacity: 0, filter: 'blur(8px)', transition: { duration: 0.35 * SLOW, ease: 'easeIn' } }} transition={{ duration: 0.55 * SLOW, ease: 'easeOut', delay: second ? 0 : I.at[0] * SLOW, scale: { duration: I.glide * SLOW, ease: GLIDE } }} style={{ ...H1, transformOrigin: '50% 0', willChange: 'transform, opacity, filter' }}>{/* the line starts as big as "Hey Rajan" and shrinks to 28 as it slides up (his note, 10 Dec) */}{second ? hiParts[1] : hiParts[0]}</motion.h1>
                 </AnimatePresence>
               ) : <>
               <motion.h1 initial={intro === 'rest' ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...LINE_IN, delay: I.at[0] * SLOW }} style={{ ...H1, willChange: 'transform, opacity' }}>{hi.heading}</motion.h1>
