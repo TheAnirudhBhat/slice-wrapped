@@ -644,7 +644,7 @@ function Card({ card, lead, set, back, pose, move, tilt, active, wait = 0, from 
   // of something 26px off the card would (0.45px a degree, about 10px at the most the card leans). Its shine goes with it (onObject).
   const floatX = useTransform([tilt.y, on], ([lean, o]) => lean * o * 0.12); const floatY = useTransform(rotX, (b) => -b * 0.12); // from the lean alone, not the flip: off the whole turn it slid 40px as the card came over. 0.12px a degree: about 3px at the card's fullest lean (26 degrees). It was 0.45, near 12px. His note, 8 Dec: "The parallax effect on the objects is way too much. We need to reduce it and make it very subtle."
   const within = (v) => Math.max(0, Math.min(100, v));
-  const holoAt = useTransform([rotY, rotX], ([a, b]) => `${within(34 + (Math.abs(a) - 180) * 3.5)}% ${within(42 + b * 4.8)}%`); // kept inside 0 to 100: past it the repeating film showed its seam as a hard-edged rectangle at a steep tilt (his note, 10 Dec: "when I tilt it to the extreme.. there are the rectangle things")
+  const holoAt = useTransform([rotY, rotX], ([a, b]) => `${within(50 + (Math.abs(a) - 180) * 3.5)}% ${within(50 + b * 4.8)}%`); // at rest the gloss band crosses the middle of the card, so any tilt moves it (it rested at 34% 42%, which put the band low on the right: his note, 10 Dec: "right now it's somewhere on the right tilt... a user has to go out of his way to reach that tilt") // kept inside 0 to 100: past it the repeating film showed its seam as a hard-edged rectangle at a steep tilt (his note, 10 Dec: "when I tilt it to the extreme.. there are the rectangle things")
   const holoUp = useTransform([rotY, rotX], ([a, b]) => Math.min(0.42, 0.14 + (Math.abs(Math.abs(a) - 180) + Math.abs(b)) * 0.022)); /* the film answers the tilt about 1.6 times as much as before, in where it lies and how bright it gets, with the same ceilings (his note, 10 Dec: "make the holographic effect a little more sensitive to the gyro so that it's more prominent") */ // brighter the more it is turned, never enough to wash the art out
   const sheenUp = useTransform(holoUp, (v) => Math.min(0.9, v * 2.2)); // faint with the card flat, clear once it is turned
   // iridescent: the film slides a long way for a small turn (a few degrees is a new colour), its light the other way
@@ -820,7 +820,16 @@ const SPARKS = [[10, 30, 10, 0], [86, 17, 14, 1.1], [76, 36, 8, 2], [14, 63, 12,
 const SPARK = 'M12 0C12.9 7.6 16.4 11.1 24 12C16.4 12.9 12.9 16.4 12 24C11.1 16.4 7.6 12.9 0 12C7.6 11.1 11.1 7.6 12 0Z';
 const soft = (hex, a) => `radial-gradient(closest-side, ${[1, 0.78, 0.48, 0.22, 0.06, 0].map((k, i) => `${hex}${Math.round(a * k * 255).toString(16).padStart(2, '0')} ${i * 20}%`).join(', ')})`;
 const swap = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } };
-function Aurora({ id, hex, beat }) {
+// Changes that come quicker than SETTLE apart (a finger scrubbing along the row) are held and only the last is shown once
+// they stop: every change cross-fades the whole ground for a second, so a scrub through the row stacked a dozen copies of
+// its big soft layers, several hundred MB at 3x, and iPhone Safari killed the page. His note, 10 Dec: "App is crashing on the
+// phone when interacting with the bottom slider at the end". A single change (a tap, the next card) still shows at once.
+const SETTLE = 400;
+function Aurora(props) {
+  const [now, setNow] = useState(props); const lastAt = useRef(0);
+  useEffect(() => { const t = performance.now(); const quick = t - lastAt.current < SETTLE; lastAt.current = t; const next = { id: props.id, hex: props.hex, beat: props.beat };
+    if (!quick) { setNow(next); return undefined; } const wait = setTimeout(() => setNow(next), SETTLE); return () => clearTimeout(wait); }, [props.id, props.hex, props.beat]);
+  const { id, hex, beat } = now;
   const pose = POSES[beat % POSES.length]; const t = auroraTones(hex);
   return (
     <div style={{ ...fill, overflow: 'hidden', background: '#120428', pointerEvents: 'none' }}>
@@ -1516,7 +1525,7 @@ export default function PackGame({ onClose }) {
       if (e.gamma == null || e.beta == null) return; gyro.current = true;
       const g = gravity(e.beta, e.gamma); if (!zero.current) zero.current = g; // however the phone is held when the card comes up is flat
       if (press.current || held.current) return;
-      const [side, fore] = leanFrom(zero.current, g); rawY.set(clamp(side * 40, 18)); rawX.set(clamp(-fore * 15, 12));
+      const [side, fore] = leanFrom(zero.current, g); rawY.set(clamp(side * 55, 18)); rawX.set(clamp(-fore * 21, 12)); // gain up about 1.4x (was 40 and 15) so a small, natural tilt moves the shine; the limits are unchanged
     };
     // Every tap takes a new baseline, wherever it lands: how the phone is held a moment after the finger lifts is flat. The
     // moment (150ms) lets the knock of the tap itself die down first. (Before, it was only retaken when a new card came up, and

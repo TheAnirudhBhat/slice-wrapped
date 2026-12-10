@@ -1,8 +1,8 @@
 // Insight copy for the card pack and the two passbooks only.
 // Based on slice-wrapped-2026-insights 1 (1).pdf, 9 Dec 2026.
-// Each mode is written as one heading and one subtext, with no sentence stops or commas.
+// Each mode is written as one heading and one subtext, with no sentence stops or commas (numbers keep their Indian grouping commas).
 // Names and figures come from the user's record; no customer facts are baked into the artwork.
-export const number = (value) => value.toLocaleString('en-IN', { useGrouping: false });
+export const number = (value) => value.toLocaleString('en-IN'); // Indian grouping: ₹6,940, 1,00,000 (his note, 10 Dec: "Commas need to be added in numbers")
 export const money = (value) => `₹${number(value)}`;
 export const growth = (u) => Math.round(((u.rewards_2026 - u.rewards_2025) / u.rewards_2025) * 100);
 export const milestone = (u) => [5000, 2500, 2000, 1500, 1000, 500, 250, 100].find((n) => u.payments >= n);

@@ -75,7 +75,7 @@ export const TEMPLATES = [
   },
   {
     // the name is the club of the milestone the card marks (his note, 9 Dec: "Update name History Maker to 1000 club"; it was History maker)
-    id: 'milestone', name: (u) => `${stone(u)} club`, at: 50, glow: '#E0A23B',
+    id: 'milestone', name: (u) => `${num(stone(u))} club`, at: 50, glow: '#E0A23B',
     short: (u) => [`${num(stone(u))}th`, 'payment'],
     when: (u) => u.payments >= 100 && !!u.milestone_date,
     more: (u) => `Landed on ${day(u.milestone_date)}`,
