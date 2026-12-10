@@ -1,7 +1,7 @@
 'use client';
 
 // React Bits ColorBends (reactbits.dev), as he pasted it on 10 Dec; needs `three`. Three additions for the card pack, all
-// optional props: drive (a motion value, -1 to 1) leads the bends the way the pointer would, turn (a motion value, degrees) adds to their angle, mirror (-1 or 1) draws one half of the pattern at both the top and the bottom, push (a motion value, 0 up) runs
+// optional props: drive (a motion value, -1 to 1) leads the bends the way the pointer would, turn (a motion value, degrees) adds to their angle, push (a motion value, 0 up) runs
 // time faster without a jump (time is added up, not multiplied), and a new set of colours is eased in over about half a second
 // instead of cut to. His note, 10 Dec: "the colours of the background should be reactive to the card".
 
@@ -39,13 +39,11 @@ uniform float uNoise;
 uniform int uIterations;
 uniform float uIntensity;
 uniform float uBandWidth;
-uniform float uMirror; // 0: as drawn; -1 or 1: the pattern is mirrored top to bottom (the bottom half, or the top half, drawn at both ends)
 varying vec2 vUv;
 
 void main() {
   float t = uTime * uSpeed;
   vec2 p = vUv * 2.0 - 1.0;
-  if (uMirror != 0.0) p.y = uMirror * abs(p.y);
   p += uPointer * uParallax * 0.1;
   vec2 rp = vec2(p.x * uRot.x - p.y * uRot.y, p.x * uRot.y + p.y * uRot.x);
   vec2 q = vec2(rp.x * (uCanvas.x / uCanvas.y), rp.y);
@@ -150,8 +148,7 @@ export default function ColorBends({
   bandWidth = 6,
   drive = null,
   push = null,
-  turn = null,
-  mirror = 0
+  turn = null
 }) {
   const containerRef = useRef(null);
   const rendererRef = useRef(null);
@@ -207,8 +204,7 @@ export default function ColorBends({
         uNoise: { value: initial.noise },
         uIterations: { value: initial.iterations },
         uIntensity: { value: initial.intensity },
-        uBandWidth: { value: initial.bandWidth },
-        uMirror: { value: 0 }
+        uBandWidth: { value: initial.bandWidth }
       },
       premultipliedAlpha: true,
       transparent: true
@@ -218,11 +214,9 @@ export default function ColorBends({
     const mesh = new THREE.Mesh(geometry, material);
     scene.add(mesh);
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: false,
-      powerPreference: 'high-performance',
-      alpha: true
-    });
+    // No WebGL (an old phone, a blocked GPU, too many contexts): draw nothing, and the plain ground under this shows.
+    let renderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'default', alpha: true }); } catch { geometry.dispose(); material.dispose(); return undefined; }
     rendererRef.current = renderer;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setPixelRatio(1); // capped at 1 (was the screen's, up to 2): the bends are soft, and a quarter of the pixels keeps slow phones smooth
@@ -255,10 +249,15 @@ export default function ColorBends({
     let elapsed = 0;
     let visible = true;
     let resumed = false;
+    let lost = false; // iOS drops a WebGL context under memory pressure or in the background: stop drawing until it is back
+    const onLost = (e) => { e.preventDefault(); lost = true; if (rafRef.current !== null) { cancelAnimationFrame(rafRef.current); rafRef.current = null; } };
+    const onRestored = () => { lost = false; handleResize(); wake(); };
+    renderer.domElement.addEventListener('webglcontextlost', onLost);
+    renderer.domElement.addEventListener('webglcontextrestored', onRestored);
 
     const loop = () => {
       rafRef.current = null;
-      if (!visible || document.hidden) return;
+      if (!visible || document.hidden || lost) return;
       const delta = clock.getDelta();
       const dt = resumed ? 0 : delta;
       resumed = false;
@@ -283,7 +282,7 @@ export default function ColorBends({
     };
 
     const wake = () => {
-      if (rafRef.current !== null || !visible || document.hidden) return;
+      if (rafRef.current !== null || !visible || document.hidden || lost) return;
       resumed = true;
       rafRef.current = requestAnimationFrame(loop);
     };
@@ -305,6 +304,8 @@ export default function ColorBends({
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       visibility.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', onLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onRestored);
       document.removeEventListener('visibilitychange', handleVisibility);
       if (resizeObserverRef.current) resizeObserverRef.current.disconnect();
       else window.removeEventListener('resize', handleResize);
@@ -335,7 +336,6 @@ export default function ColorBends({
     material.uniforms.uIterations.value = iterations;
     material.uniforms.uIntensity.value = intensity;
     material.uniforms.uBandWidth.value = bandWidth;
-    material.uniforms.uMirror.value = mirror;
 
     const toVec3 = hex => {
       const h = hex.replace('#', '').trim();
@@ -367,7 +367,6 @@ export default function ColorBends({
     iterations,
     intensity,
     bandWidth,
-    mirror,
     colors,
     transparent
   ]);

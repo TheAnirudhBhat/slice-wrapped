@@ -9,6 +9,7 @@ import { T, INK, MAGENTA, loadArt, loadStickers, renderGround } from './art.js';
 import { PAGE_BG, TEXT_PRIMARY, TEXT_SECONDARY, V_100, WHITE } from '../../tokens.js';
 import { buildTown, buildIsoTown } from './maps.js';
 import PackGame from './PackGame.jsx';
+import Safe from './Safe.jsx';
 import PassbookGame from './PassbookGame.jsx';
 import PassbookVerticalGame from './PassbookVerticalGame.jsx';
 import { STOPS, SECRETS, NOTES, SHARE, MOOD, EARNED, VERDICT, QUIZ_PICK, loadRecap, saveRecap, resetRecap, loadSettings, subscribeSettings } from './data.js';
@@ -771,7 +772,26 @@ function Later({ children }) {
   return go ? children : null;
 }
 
+// The page shown if the recap itself fails: the app goes on, with a way out and a way to try again.
+function Oops({ onClose, retry }) {
+  const btn = { height: 48, padding: '0 24px', borderRadius: 24, border: 'none', fontFamily: 'Rubik, sans-serif', fontWeight: 500, fontSize: 16, cursor: 'pointer' };
+  return (
+    <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24, background: PAGE_BG, fontFamily: 'Rubik, sans-serif', textAlign: 'center' }}>
+      <p style={{ margin: 0, fontWeight: 500, fontSize: 20, lineHeight: '24px', color: TEXT_PRIMARY }}>Your recap hit a snag</p>
+      <p style={{ margin: 0, fontSize: 14, lineHeight: '20px', color: TEXT_SECONDARY }}>Give it another go</p>
+      <div style={{ display: 'flex', gap: 12, marginTop: 8 }}>
+        <button type="button" onClick={onClose} style={{ ...btn, background: V_100, color: MAGENTA }}>Close</button>
+        <button type="button" onClick={retry} style={{ ...btn, background: MAGENTA, color: WHITE }}>Try again</button>
+      </div>
+    </div>
+  );
+}
+
 export default function RecapGame({ onClose }) {
+  return <Safe fallback={(retry) => <Oops onClose={onClose} retry={retry} />}><Game onClose={onClose} /></Safe>;
+}
+
+function Game({ onClose }) {
   const [opts, setOpts] = useState(loadSettings);
   useEffect(() => subscribeSettings(setOpts), []);
   if (opts.game === 'pack') return <Later><PackGame key="pack" onClose={onClose} /></Later>;

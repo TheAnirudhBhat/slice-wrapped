@@ -94,12 +94,16 @@ function fadeTo(v, secs) {
 }
 
 // Play when started, not muted and the page is visible; otherwise fade out and suspend.
+// Never throws: a phone with no Web Audio, or one that refuses to start it, just has no music.
 function sync() {
+  try { run(); } catch { /* no sound rather than a crash */ }
+}
+function run() {
   const play = wanted && !muted && !document.hidden;
   if (play) {
     if (!ctx) build();
     clearTimeout(suspendTimer);
-    ctx.resume();
+    ctx.resume().catch(() => {}); // refused outside a tap: it starts on the next one
     if (!timer) {
       nextAt = Math.max(nextAt, ctx.currentTime + 0.05);
       schedule();
@@ -110,7 +114,7 @@ function sync() {
     clearInterval(timer); timer = 0;
     fadeTo(0, FADE_OUT);
     clearTimeout(suspendTimer);
-    suspendTimer = setTimeout(() => ctx.suspend(), FADE_OUT * 1000 + 50);
+    suspendTimer = setTimeout(() => { ctx.suspend().catch(() => {}); }, FADE_OUT * 1000 + 50);
   }
 }
 

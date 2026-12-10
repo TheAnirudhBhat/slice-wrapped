@@ -13,7 +13,10 @@ import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, use
 import { startMusic, stopMusic } from './sound.js';
 import MuteButton from './MuteButton.jsx';
 import GradientASCII from './GradientASCII.jsx';
-import ColorBends from './ColorBends.jsx';
+import Safe from './Safe.jsx';
+// The colour bends ground is three.js (about 600 KB): loaded only when the pack opens, not with the app, and if it cannot load
+// or start (no WebGL, a lost context) the plain ground under it shows instead of a crash.
+const ColorBends = React.lazy(() => import('./ColorBends.jsx'));
 import { V_500 as MAGENTA, WHITE } from '../../tokens.js';
 import AppBar from '../../components/AppBar.jsx';
 import { loadSettings, subscribeSettings } from './data.js';
@@ -867,8 +870,7 @@ function Aurora(props) {
   return (
     <div style={{ ...fill, overflow: 'hidden', background: '#120428', pointerEvents: 'none' }}>
       <AnimatePresence initial={false}><motion.div key={t.ground} {...swap} transition={{ duration: 1 * SLOW }} style={{ ...fill, background: t.ground, willChange: 'opacity' }} /></AnimatePresence>
-      {/* the bands lie across the screen, drawn large (scale 1.35), and the pattern's lower half is mirrored to the top, so the same light frames the screen at the top and the bottom and the middle, where the greeting, the box and the card sit, stays dark (his note, 10 Dec: "the pattern is just at the bottom, not on the top"): the pattern itself, nothing laid over it (his notes, 10 Dec: "the colour bleed don't intersect with the main object"; "the background pattern needs to be tweaked, no mods on top of it") */}
-      {kind === 'bends' && <ColorBends drive={props.drive} push={props.push} turn={props.turn} colors={[hsl(hueOf(hex), 0.8, 0.28), hsl(hueOf(hex), 0.85, 0.5), hsl(hueOf(hex), 0.9, 0.7)]} rotation={180} speed={0.2} scale={1.35} mirror={-1} frequency={1} warpStrength={1} mouseInfluence={1} noise={0.15} parallax={0.5} iterations={1} intensity={1.5} bandWidth={6} transparent style={{ ...fill, opacity: 0.6 }} />}
+      {kind === 'bends' && <Safe><React.Suspense fallback={null}><ColorBends drive={props.drive} push={props.push} turn={props.turn} colors={[hsl(hueOf(hex), 0.8, 0.28), hsl(hueOf(hex), 0.85, 0.5), hsl(hueOf(hex), 0.9, 0.7)]} rotation={90} speed={0.2} scale={1} frequency={1} warpStrength={1} mouseInfluence={1} noise={0.15} parallax={0.5} iterations={1} intensity={1.5} bandWidth={10} /* thinner rings than React Bits' 6, more dark between them (his note, 10 Dec: "the original one, but with more space between the rings") */ transparent style={{ ...fill, opacity: 0.6 }} /></React.Suspense></Safe>}
       {kind !== 'bends' && BLOBS.map(([at, size, dx, dy, ds, sec, tone], i) => (
         <motion.div key={i} animate={{ x: pose[i][0], y: pose[i][1] }} transition={{ duration: 1.8 * SLOW, ease: GLIDE }} style={{ position: 'absolute', ...at, width: size, height: size, willChange: 'transform' }}>
           <div className="pk-drift" style={{ ...fill, '--dx': `${dx}px`, '--dy': `${dy}px`, '--ds': ds, animationDuration: `${sec}s`, animationDelay: `${-i * 4}s` }}>
