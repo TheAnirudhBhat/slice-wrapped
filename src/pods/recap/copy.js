@@ -89,10 +89,7 @@ export const togetherCopy = (u) => pair(
 // His note, 10 Dec: "It should say something like "Hey" and the name. The subtitle shouldn't be "Here's your 2026 recap." It
 // should be something more insightful, like "It's been a while with us" or "Your time with Slice: it's been a year. Wow, didn't
 // even notice."" Whole years, or whole months under a year; it does not repeat the summary card's days.
-export const helloCopy = (u) => {
-  const d = u.days_together; const years = Math.floor(d / 365); const months = Math.max(1, Math.floor(d / 30.4));
-  return pair(`Hey ${u.first_name}`, d >= 730 ? `It’s been ${years} years with slice. Wow, didn’t even notice`
-    : d >= 365 ? 'It’s been a year with slice. Wow, didn’t even notice'
-      : `It’s been ${months === 1 ? 'a month' : `${months} months`} with slice. Feels like we go way back`);
-};
-if (import.meta.env.DEV) { const s = (d) => helloCopy({ first_name: 'A', days_together: d }).subtext; console.assert(helloCopy({ first_name: 'A', days_together: 1 }).heading === 'Hey A' && s(1240).startsWith('It’s been 3 years') && s(730).startsWith('It’s been 2 years') && s(486).startsWith('It’s been a year') && s(112).startsWith('It’s been 3 months') && s(10).startsWith('It’s been a month'), 'helloCopy'); }
+// The opening page. No years with slice here: it read as a recap of all of them (his note, 10 Dec: "Lets not add the 3 years with
+// slice here bcz it feels like a 3 year recap then"). This year only, the same line for everyone.
+export const helloCopy = (u) => pair(`Hey ${u.first_name}`, 'We looked back at your 2026. Here’s what stood out');
+if (import.meta.env.DEV) console.assert(helloCopy({ first_name: 'A' }).heading === 'Hey A' && !/year[s ]+with/.test(helloCopy({ first_name: 'A' }).subtext), 'helloCopy');

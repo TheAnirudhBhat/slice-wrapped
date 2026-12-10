@@ -518,6 +518,11 @@ const THEME = `.pk{--pk-ground:rgba(0,0,0,0.16);text-wrap:pretty}
 .pk-pill{background:rgba(0,0,0,0.06);color:var(--text-primary)}
 .pk-deck{scrollbar-width:none}.pk-deck::-webkit-scrollbar{display:none}
 [data-theme="dark"] .pk-pill,.pk-on .pk-pill{background:rgba(255,255,255,0.14);color:#FFFFFF}
+.pk-drift{will-change:transform;animation:pk-drift 15s ease-in-out infinite alternate}
+@keyframes pk-drift{to{transform:translate3d(var(--dx),var(--dy),0) scale(var(--ds))}}
+.pk-spark{opacity:0;will-change:transform,opacity;animation:pk-spark 3.2s ease-in-out infinite;filter:drop-shadow(0 0 4px rgba(255,255,255,0.8))}
+@keyframes pk-spark{0%,100%{opacity:0;transform:scale(0.4) rotate(0deg)}50%{opacity:0.6;transform:scale(1) rotate(45deg)}}
+@media (prefers-reduced-motion:reduce){.pk-drift,.pk-spark{animation:none}.pk-spark{opacity:0.6}}
 `;
 const PRINT = { position: 'absolute', margin: 0, fontFamily: FONT, fontWeight: 400, fontSize: 10, lineHeight: '12px', letterSpacing: '0.5px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.8)', textShadow: '0 1px 2px rgba(0,0,0,0.5)' }; // a card's small print: DLS Metadata (10 Regular, uppercase), the smallest token
 
@@ -788,7 +793,55 @@ const GLIDE = [0.65, 0, 0.35, 1]; const LINE_IN = { duration: 0.8 * SLOW, ease: 
 const INTROS = {
   glow: { at: [0.35, 0.6], hold: 2.6, glide: 1, away: { opacity: 0, y: 24, scale: 0.96 }, rise: [0.04, 1], from: { opacity: 0, scale: 0.8 }, bloom: { opacity: 1, scale: 1 }, relax: { opacity: 0.7, scale: 0.9 }, place: { left: '-25%', right: '-25%', height: '70%' }, edge: '-30%',
     wash: ['radial-gradient(closest-side, rgba(211,10,215,0.18), rgba(180,140,255,0.09) 55%, rgba(180,140,255,0))', 'radial-gradient(closest-side, rgba(255,176,143,0.26), rgba(180,140,255,0.09) 55%, rgba(180,140,255,0))'] },
+  // aurora (the default): a deep violet ground with the box's foil colours drifting over it and a few sparkles. Feedback on the
+  // glow, 10 Dec: "can we jazz up this page.. No white bg or static gradients". The same timings as glow; the ground is on
+  // from the first frame and stays under every card, in that card's colours. Each blob is a plain gradient moved on its own layer (Aurora, below).
+  aurora: { at: [0.35, 0.6], hold: 2.6, glide: 1, away: { opacity: 0, y: 24, scale: 0.96 }, rise: [0.04, 1], dark: true },
 };
+// The aurora. His notes, 10 Dec: keep it "throughout all cards", "more subtle, more elegant, and each color change should emphasize
+// the card in the center", "the blobs can also move a little. With every card switch.. At the flip moment, the background can react".
+// So: a halo in the face-up card's own colour (CARD_SETS.cut.ground) sits behind the card and blooms in when it flips; three
+// corner glows drift on their own (pk-drift) and shift to a new place on every card (POSES); the third takes the card's colour.
+// Every glow fades out over six stops, so no edge shows. Only transform and opacity move, each glow on its own layer.
+// No muddy middles (his note, 10 Dec: "The gradients you're using get muddy.. in the middle of the colors"): two colours far
+// apart on the wheel turn grey or brown where they meet, so every colour on screen comes from the card's own hue (tones):
+// the ground and the glows step from it toward violet (hue 280) along the short way round, never more than about 60deg apart.
+// BLOBS: [where, size px, drift x, drift y, grow, seconds, which tone]. Sparkles: [left %, top %, size px, delay s].
+const BLOBS = [
+  [{ left: -230, top: -210 }, 640, 70, 60, 1.1, 16, 'far'],
+  [{ right: -250, top: '30%' }, 580, -60, 50, 1.08, 19, 'mid'],
+  [{ left: -210, bottom: -250 }, 660, 60, -70, 1.1, 17, 'near'],
+];
+const hueOf = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255); const M = Math.max(r, g, b); const d = M - Math.min(r, g, b); if (!d) return 280; const h = M === r ? ((g - b) / d) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
+const hsl = (h, sat, l) => { const a = sat * Math.min(l, 1 - l); const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`; };
+const auroraTones = (hex) => { const h = hueOf(hex); const to = (f) => (h + f * ((((280 - h) % 360) + 540) % 360 - 180) + 360) % 360; // f of the way from the card's hue to violet
+  return { ground: hsl(to(0.4), 0.6, 0.08), far: hsl(to(0.55), 0.8, 0.5), mid: hsl(to(0.25), 0.85, 0.52), near: hsl(h, 0.85, 0.5), halo: hsl(h, 0.9, 0.58) }; };
+if (import.meta.env.DEV) { const t = auroraTones("#c85005"); console.assert(hsl(0, 1, 0.5) === '#ff0000' && Math.round(hueOf('#00ff00')) === 120 && hueOf(t.ground) > 300 && hueOf(t.ground) < 360, 'aurora tones'); } // orange's ground goes the short way to violet, through rose, not round through green
+const POSES = [[[0, 0], [0, 0], [0, 0]], [[60, 40], [-40, 60], [50, -30]], [[-30, 80], [-70, -20], [80, 20]], [[40, -20], [30, 70], [-20, -60]], [[-50, 30], [-30, -50], [40, 40]]];
+const REST = '#9B2BE0'; // the halo's colour while no card is face up: the opening, between cards, the summary
+const SPARKS = [[10, 30, 10, 0], [86, 17, 14, 1.1], [76, 36, 8, 2], [14, 63, 12, 0.6], [85, 70, 10, 1.7], [22, 88, 8, 2.6], [80, 91, 12, 0.3], [62, 9, 8, 1.4]];
+const SPARK = 'M12 0C12.9 7.6 16.4 11.1 24 12C16.4 12.9 12.9 16.4 12 24C11.1 16.4 7.6 12.9 0 12C7.6 11.1 11.1 7.6 12 0Z';
+const soft = (hex, a) => `radial-gradient(closest-side, ${[1, 0.78, 0.48, 0.22, 0.06, 0].map((k, i) => `${hex}${Math.round(a * k * 255).toString(16).padStart(2, '0')} ${i * 20}%`).join(', ')})`;
+const swap = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } };
+function Aurora({ id, hex, beat }) {
+  const pose = POSES[beat % POSES.length]; const t = auroraTones(hex);
+  return (
+    <div style={{ ...fill, overflow: 'hidden', background: '#120428', pointerEvents: 'none' }}>
+      <AnimatePresence initial={false}><motion.div key={t.ground} {...swap} transition={{ duration: 1 * SLOW }} style={{ ...fill, background: t.ground, willChange: 'opacity' }} /></AnimatePresence>
+      {BLOBS.map(([at, size, dx, dy, ds, sec, tone], i) => (
+        <motion.div key={i} animate={{ x: pose[i][0], y: pose[i][1] }} transition={{ duration: 1.8 * SLOW, ease: GLIDE }} style={{ position: 'absolute', ...at, width: size, height: size, willChange: 'transform' }}>
+          <div className="pk-drift" style={{ ...fill, '--dx': `${dx}px`, '--dy': `${dy}px`, '--ds': ds, animationDuration: `${sec}s`, animationDelay: `${-i * 4}s` }}>
+            <AnimatePresence initial={false}><motion.div key={t[tone]} {...swap} transition={{ duration: 1 * SLOW }} style={{ ...fill, background: soft(t[tone], 0.36), willChange: 'opacity' }} /></AnimatePresence>
+          </div>
+        </motion.div>
+      ))}
+      <AnimatePresence initial={false}>
+        <motion.div key={id} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: [0, 1, 0.85], scale: [0.6, 1.12, 1] }} exit={{ opacity: 0, scale: 1.15, transition: { duration: 0.8 * SLOW, ease: 'easeOut' } }} transition={{ duration: 1.3 * SLOW, ease: 'easeOut' }} style={{ position: 'absolute', left: '50%', top: '44%', width: 720, height: 720, margin: '-360px 0 0 -360px', background: soft(t.halo, id === 'rest' ? 0.42 : 0.6), willChange: 'transform, opacity' }} />
+      </AnimatePresence>
+      {SPARKS.map(([x, y, size, delay], i) => <svg key={i} className="pk-spark" viewBox="0 0 24 24" width={size} height={size} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, animationDelay: `${delay}s` }}><path d={SPARK} fill="#FFFFFF" /></svg>)}
+    </div>
+  );
+}
 const TAIL = 160; // ms of the finger's path the slash shows
 const SLIVERS = 22; const SLIVER = PACK_W / SLIVERS;
 const CURL = 0.0016; // the curve: rise = CURL x (px behind the cut) squared. About 70px at the free end of a full tear
@@ -1084,7 +1137,7 @@ export default function PackGame({ onClose }) {
   // The screen follows the app's theme (white in light, near-black in dark). While a card is face
   // up in a set with stage colours, the whole screen takes that colour: then text and icons go
   // white (class pk-on) and the app is asked for light status-bar icons (App.jsx listens).
-  const onColour = STAGE && phase === 'open' && step < N && flipped; // a card is up on its mesh: text and icons go white
+  const onColour = (STAGE && phase === 'open' && step < N && flipped) || !!I.dark; // a card is up on its mesh, or the pack is on its dark ground (INTROS.aurora, the whole way through): text and icons go white
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('status-surface', { detail: onColour ? 'dark' : null }));
     return () => window.dispatchEvent(new CustomEvent('status-surface', { detail: null }));
@@ -1493,14 +1546,15 @@ export default function PackGame({ onClose }) {
         {STAGE && shown && <motion.div key={shown.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, delay: 0.25 * SLOW }} style={{ ...fill, background: mesh(MESH[shown.id] || MESH.busy) }} />}
       </AnimatePresence>
       {STAGE && <motion.div animate={{ backgroundColor: shown ? shown.glow : '#2A0B3A', opacity: STAGE && shown ? 0.3 : 0 }} transition={{ duration: 0.5 }} style={{ position: 'absolute', right: -90, bottom: 40, width: 440, height: 440, borderRadius: '50%', filter: 'blur(70px)' }} />}
-      {/* the quiet wash, per card: on while a card is face up or picked out of the collection */}
+      {I.dark && (() => { const c = shown || picked; const g = c && !c.summary && CARD_SETS.cut.ground[c.id]; return <Aurora id={g ? c.id : 'rest'} hex={g || REST} beat={done ? POSES.length - 1 : step} />; })()}
+      {/* the quiet wash, per card: on while a card is face up or picked out of the collection (light ground only) */}
       <AnimatePresence>
-        {(shown || picked) && !(shown || picked).summary && <motion.div key={(shown || picked).id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.7, delay: 0.2 * SLOW }} style={{ ...fill, background: wash(WASH[(shown || picked).id] || WASH.busy), pointerEvents: 'none' }} />}
+        {!I.dark && (shown || picked) && !(shown || picked).summary && <motion.div key={(shown || picked).id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.7, delay: 0.2 * SLOW }} style={{ ...fill, background: wash(WASH[(shown || picked).id] || WASH.busy), pointerEvents: 'none' }} />}
       </AnimatePresence>
 
       {/* the opening (INTROS): its colours at the top and bottom, and its words. They go when the box is opened; the card's own wash takes over */}
       <AnimatePresence>
-        {hello && sealed && [0, 1].map((k) => <motion.div key={`${introKind}${k}`} initial={calm ? false : intro === 'rest' ? { ...I.relax, opacity: 0 } : I.from} animate={intro === 'hold' ? I.bloom : I.relax} exit={LEAVE} transition={intro === 'hold' ? { duration: 1.2 * SLOW, ease: 'easeOut' } : { duration: SLOW, ease: GLIDE }} style={{ position: 'absolute', ...I.place, [k ? 'bottom' : 'top']: I.edge, background: I.wash[k], transformOrigin: k ? '50% 100%' : '50% 0%', pointerEvents: 'none', willChange: 'transform, opacity' }} />)}
+        {hello && sealed && I.wash && [0, 1].map((k) => <motion.div key={`${introKind}${k}`} initial={calm ? false : intro === 'rest' ? { ...I.relax, opacity: 0 } : I.from} animate={intro === 'hold' ? I.bloom : I.relax} exit={LEAVE} transition={intro === 'hold' ? { duration: 1.2 * SLOW, ease: 'easeOut' } : { duration: SLOW, ease: GLIDE }} style={{ position: 'absolute', ...I.place, [k ? 'bottom' : 'top']: I.edge, background: I.wash[k], transformOrigin: k ? '50% 100%' : '50% 0%', pointerEvents: 'none', willChange: 'transform, opacity' }} />)}
         {hello && sealed && (
           <motion.div key="hello" initial={intro === 'rest' && !calm ? { opacity: 0 } : false} animate={{ opacity: 1, y: intro === 'hold' ? travel : 0 }} exit={LEAVE} transition={{ opacity: GENTLE, y: intro === 'hold' ? { duration: 0 } : { duration: I.glide * SLOW, ease: GLIDE } }} style={{ position: 'absolute', left: 24, right: 24, top: under + 24, textAlign: 'center', pointerEvents: 'none', willChange: 'transform, opacity' }}>
             <div ref={helloAt}>

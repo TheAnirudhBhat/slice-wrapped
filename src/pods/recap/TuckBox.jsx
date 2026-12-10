@@ -150,7 +150,7 @@ export function TuckFront({ m, count, calm, ...place }) {
       </div>
       {[-1, 1].map((s) => <div key={s} style={{ position: 'absolute', top: 0, left: (s < 0 ? 0 : W) - D / 2, width: D, height: H, ...ONE, ...board(OUT), transform: `rotateY(${s * 90}deg)` }}><div style={{ ...fill, background: 'rgba(20,0,26,0.3)' }} /></div>)}
       <div style={{ ...fill, ...ONE, overflow: 'hidden', borderRadius: 2, ...board(OUT), transform: `translateZ(${D / 2}px)`, WebkitMaskImage: CUT, maskImage: CUT }}>
-        <img src={ART} alt="slice wrapped 2026" draggable={false} style={{ ...fill, width: '100%', height: '100%', maxWidth: 'none', objectFit: 'cover' }} />
+        <img src={ART} alt="Year in slice 2026" draggable={false} style={{ ...fill, width: '100%', height: '100%', maxWidth: 'none', objectFit: 'cover' }} />
         <div style={{ ...fill, background: `${RIM}, linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0) 34%, rgba(20,0,26,0.12))`, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -1px 0 rgba(20,0,26,0.2), inset 1px 0 0 rgba(255,255,255,0.08), inset -1px 0 0 rgba(20,0,26,0.1)' }} />
         <motion.div style={{ position: 'absolute', top: -20, bottom: -20, left: 0, width: SHINE_W, skewX: -10, x: shineX, background: SHINE }} />
         {/* the lettering, as on the Passbook cover: the wordmark top left, what it is at the foot. Top right, what a deck box says: how many are inside */}
