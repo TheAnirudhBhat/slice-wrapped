@@ -98,7 +98,7 @@ export function useTuck(tilt, { idle, slow = 1 }) {
 // words are up; rise: how it comes in from there. Without them it fades up 16px on its own, a moment after the screen opens.
 function Scene({ m, z, calm, under, children, dy = 0, away, rise }) {
   return (
-    <motion.div initial={calm ? false : away || { opacity: 0, y: 16 }} animate={away || { opacity: 1, y: 0, scale: 1 }} transition={rise || { duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.28 }} style={{ position: 'absolute', left: '50%', top: '50%', width: W, height: H, marginLeft: -W / 2, marginTop: -H / 2 + TUCK_DY + dy, zIndex: z, willChange: 'transform, opacity', perspective: FAR, perspectiveOrigin: `50% ${-EYE}px`, pointerEvents: 'none' }}>
+    <motion.div initial={calm ? false : away || { opacity: 0, y: 16 }} animate={away || { opacity: 1, y: 0, scale: 1, rotate: 0 }} transition={rise || { duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: 0.28 }} style={{ position: 'absolute', left: '50%', top: '50%', width: W, height: H, marginLeft: -W / 2, marginTop: -H / 2 + TUCK_DY + dy, zIndex: z, willChange: 'transform, opacity', perspective: FAR, perspectiveOrigin: `50% ${-EYE}px`, pointerEvents: 'none' }}>
       {under}
       <motion.div style={{ ...fill, transformStyle: 'preserve-3d', x: m.slideX, y: m.drop, scale: m.press, rotateX: m.turnX, rotateY: m.turnY }}>{children}</motion.div>
     </motion.div>

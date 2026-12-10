@@ -15,7 +15,7 @@
 //        — Save | Transfer button row (Save replaced Request, matching the live app) (white-20 bg, 16/24 Medium, equal flex)
 //   6. Bottom nav (rendered by App.jsx)
 
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useL1 } from '../../components/L1Stack.jsx';
 import { SPLASH_EXIT_MS, useBoot } from '../../boot.js';
@@ -494,6 +494,13 @@ export default function L0ValentinoHome({ onScrollChange }) {
   // eslint-disable-next-line no-unused-vars
   const _ = onScrollChange; // R24 cont-13: Pay/Valentino is immersive (no scroll-elevation chrome) — accept and ignore.
   const [amount, setAmount] = useState('0');
+  // Ask for the phone's tilt on the first tap on this screen, not when the recap opens (his note, 10 Dec: "The motion permission
+  // should be taken as soon as the proto is opened on the homepage"). iOS only asks from inside a tap, so it can't come sooner.
+  useEffect(() => {
+    const ask = () => askMotion();
+    window.addEventListener('touchend', ask, true); window.addEventListener('click', ask, true);
+    return () => { window.removeEventListener('touchend', ask, true); window.removeEventListener('click', ask, true); };
+  }, []);
   const { push } = useL1();
 
   const handleKey = (key) => {

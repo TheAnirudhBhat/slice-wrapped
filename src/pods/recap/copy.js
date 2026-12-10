@@ -24,7 +24,7 @@ const frequency = (orders) => orders > 334
 
 const COPY = {
   busy: (u) => ({
-    quirk: pair(`You made ${number(u.payments)} payments this year`, u.payments >= 365 ? 'That’s one payment every day!' : `That’s one every ${Math.round(365 / u.payments)} days`),
+    quirk: pair(`You made ${number(u.payments)} payments this year`, u.payments > 400 ? `That’s one payment every ${Math.round((334 * 24) / u.payments)} hours` : u.payments >= 365 ? 'That’s one payment every day!' : `That’s one every ${Math.round(365 / u.payments)} days`),
     stat: pair(`${number(u.payments)} payments this year`, `Your thumb clocked in on ${u.payment_days} days`),
   }),
   milestone: (u) => ({

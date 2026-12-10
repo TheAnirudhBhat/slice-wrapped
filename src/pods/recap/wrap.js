@@ -2,7 +2,7 @@
 //
 // A user's year arrives as ONE record, the way last year's did (table `yearly_rewind`: user_uuid plus one JSON column of
 // flat snake_case keys). USERS holds three made-up records in that shape, so the same templates can be seen on a heavy,
-// a middling and a light user (debug panel, Card pack: user). Every number in them is invented.
+// a middling and a light user. Every number in the last two is invented; heavy is Rajan's real year (10 Dec).
 //
 // TEMPLATES is the set. A template says who gets the card (`when`) and which visual it uses, each a
 // function of the record: nothing about a person is written into a template. deal(user) gives that user's pack: only the
@@ -16,21 +16,22 @@
 import { number as num, money as inr, date as day, milestone as stone, growth, MOODS, insightCopy } from './copy.js';
 
 export const USERS = {
-  // pays with slice every day: qualifies for everything
+  // Rajan's real year, from his table (10 Dec: "update to these insights"). One number is faked: he paid Samarth, his #1, only 6
+  // times, under the card's 10, so it says 12 (his note: "we can fake the 6 payments to 10ish"). Not shown for him: the cards his
+  // table leaves out (Rush order, Level up, Glow up, mood).
   heavy: {
-    days_together: 1240, // days with slice, to the wrap's 30 November cut: the vertical passbook summary's line (copy.js, togetherCopy)
-    first_name: 'Rajan', // the reader's own first name, for the passbook summary's line
-    payments: 365, payment_days: 318, milestone_n: 1000, // his insight copy, 10 Dec: 365 payments, the 1,000th payment on slice
-    top_brand: 'Swiggy', top_brand_logo: '/assets/brand_c.png', top_brand_visits: 214, top_brand_percentile: 1, top_brand_slicers: 4200, // a brand the proto has a logo for (it was Third Wave), so the logo slot shows a real one
-    sparks_brands: [{ name: 'Nike', logo: '/assets/brand_d.png' }, { name: 'Flipkart', logo: '/assets/brand_b.png' }, { name: 'Nykaa', logo: '/assets/brand_e.png' }], quick_app_logo: '/assets/brand_b.png', // every sample brand is one the proto has an official logo for (he: "dont use the dummy avatar. Use the proper official logo in a circle")
-    top_person: 'Rahul', top_person_payments: 86, top_person_paid_back: 12, people_paid: 23,
+    days_together: 2003, // with slice since 1 Jul 2021: the Thank you card's line
+    first_name: 'Rajan',
+    payments: 579, payment_days: 168, milestone_n: 500, milestone_date: '2026-11-18', // 500th, not 1,000th: he hasn't reached 1,000
+    top_brand: 'Instamart', top_brand_visits: 34, top_brand_percentile: 1, top_brand_slicers: 4200, // no Instamart logo in the proto yet (the Starbucks one stood in for Swiggy)
+    sparks_brands: [{ name: 'Nike', logo: '/assets/brand_d.png' }, { name: 'Flipkart', logo: '/assets/brand_b.png' }, { name: 'Nykaa', logo: '/assets/brand_e.png' }],
+    top_person: 'Samarth', top_person_payments: 12, top_person_paid_back: 3, people_paid: 132,
     longest_streak_days: 41, longest_streak_from: '2026-09-09', longest_streak_to: '2026-10-19',
-    interest_earned: 1000, interest_covers_units: 14, interest_covers_what: 'Swiggy orders',
-    sparks_paid: 14, sparks_cashback: 1120, sparks_best_brand: 'Nike',
-    fire_games: 212, fire_wins: 31, fire_best_win: 9000, fire_best_day: '2026-03-14', fire_luck_percentile: 90,
-    merchant_payments: 940, mood: 'out_of_office',
-    milestone_date: '2026-09-03', quick_app: 'Zepto', quick_orders: 120, // it was Blinkit; the proto has no Blinkit logo yet
-    monies_slab_from: 1, monies_slab_to: 2, monies_earned: 12400, rewards_2025: 1240, rewards_2026: 4588,
+    interest_earned: 16687, interest_covers_units: 0, interest_covers_what: '', // savings + atom; FDs not in yet
+    sparks_paid: 26, sparks_cashback: 3953, sparks_best_brand: 'Nike',
+    fire_games: 731, fire_wins: 413, fire_best_win: 5860, fire_best_day: '2026-06-18', fire_luck_percentile: 99,
+    merchant_payments: 0, mood: '', quick_app: '', quick_orders: 0,
+    monies_slab_from: 1, monies_slab_to: 1, monies_earned: 0, rewards_2025: 0, rewards_2026: 0,
   },
   // a few payments a week: misses the brand rank and the Spark haul
   regular: {
@@ -155,8 +156,11 @@ if (import.meta.env.DEV) console.assert(tie('Tap one for a closer look') === 'Ta
 
 // Cards out of every pack for now, their templates kept for when they come back. His note, 9 Dec: "lets remove the streak card for now..."
 const OFF = new Set(['streak']);
+// slice's own insights come first (payments, the fire game, interest, sparks, monies, rewards), then the ones about other
+// brands, people and moods (his note, 10 Dec: "we should also show slice specific insights first.. and then the Zepto, Swiggy ones").
+const OUTSIDE = new Set(['regular', 'quick', 'bestie', 'vibe']);
 export function deal(user) {
-  return TEMPLATES.filter((t) => !OFF.has(t.id) && t.when(user)).map(({ when, name, art, logos, short, more, ...card }) => {
+  return TEMPLATES.filter((t) => !OFF.has(t.id) && t.when(user)).sort((a, b) => OUTSIDE.has(a.id) - OUTSIDE.has(b.id)).map(({ when, name, art, logos, short, more, ...card }) => {
     const copy = Object.fromEntries(Object.entries(insightCopy(card.id, user)).map(([mode, pair]) => [
       mode, { heading: tie(pair.heading), subtext: tie(pair.subtext) },
     ]));
@@ -174,5 +178,5 @@ export function deal(user) {
 if (import.meta.env.DEV) { // the check: a heavy user gets every card, a light one a thin pack, and no template leaks a blank
   const sizes = Object.values(USERS).map((u) => deal(u).length).join(',');
   const blank = Object.values(USERS).flatMap(deal).some((c) => /undefined|NaN/.test(c.name + c.say + c.stat + c.more + c.award + c.short.join(' ') + c.hero.join(' ') + c.foot.join(' ') + c.logos.map((l) => l.name).join(' ')));
-  console.assert(sizes === `${TEMPLATES.length - OFF.size},7,3` && TEMPLATES.length >= 12 && !blank, 'wrap.js deal()', sizes);
+  console.assert(sizes === '7,7,3' && TEMPLATES.length >= 12 && !blank, 'wrap.js deal()', sizes);
 }
