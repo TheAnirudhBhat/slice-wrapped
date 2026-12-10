@@ -1709,7 +1709,7 @@ export default function PackGame({ onClose, onReplay }) {
               </motion.div>
             ); })()}
             {done && !picked && !summary && (
-              <motion.div key="wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={{ duration: 0.45 * SLOW, ease: 'easeOut', delay: calm ? 0 : (stack ? 0.65 : 0.1) * SLOW }} style={{ position: 'absolute', left: 24, right: 24, top: under + 16, pointerEvents: 'none' }}>
+              <motion.div key="wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={LEAVE} transition={lastFocus != null ? { duration: 0.2, ease: 'easeOut' } /* back from a picked card: the page is just there again, like an overlay closing (his note, 10 Dec) */ : { duration: 0.45 * SLOW, ease: 'easeOut', delay: calm ? 0 : (stack ? 0.65 : 0.1) * SLOW }} style={{ position: 'absolute', left: 24, right: 24, top: under + 16, pointerEvents: 'none' }}>
                 {/* measured here, not on the motion.div: a ref on AnimatePresence's own child makes React 18 warn */}
                 <div ref={wrapUp}><h1 style={H2}>That&apos;s a wrap on 2026</h1><p style={BODY}>{tie(`Tap any of your ${N} cards for a closer look`)}</p></div>
               </motion.div>
@@ -1791,7 +1791,7 @@ export default function PackGame({ onClose, onReplay }) {
           CTA Replay on the bottom of the last screen, with elevation.. maintain distance from the bottom as well like the DLS". */}
       <AnimatePresence>
         {done && !picked && !summary && (
-          <motion.div key="replay" initial={calm ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={{ duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], delay: calm ? 0 : 0.9 * SLOW }} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 10, background: 'var(--page-bg)', boxShadow: more ? '0px -6px 8px rgba(0,0,0,0.05)' : 'none', transition: 'box-shadow 200ms ease', padding: '16px 24px max(50px, calc(env(safe-area-inset-bottom, 0px) + 16px))' }}>
+          <motion.div key="replay" initial={calm ? false : lastFocus != null ? { opacity: 0 } : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={lastFocus != null ? { duration: 0.2, ease: 'easeOut' } /* back from a picked card: fades in place, no slide (his note, 10 Dec) */ : { duration: 0.5 * SLOW, ease: [0.22, 1, 0.36, 1], delay: calm ? 0 : 0.9 * SLOW }} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 10, background: 'var(--page-bg)', boxShadow: more ? '0px -6px 8px rgba(0,0,0,0.05)' : 'none', transition: 'box-shadow 200ms ease', padding: '16px 24px max(50px, calc(env(safe-area-inset-bottom, 0px) + 16px))' }}>
             <button type="button" onClick={() => (onReplay ? onReplay() : again())} style={{ ...NO_SELECT, ...text(16, 24, 500, WHITE), letterSpacing: '0.32px', width: '100%', height: 48, padding: '12px 24px', border: 'none', borderRadius: 100, background: MAGENTA, cursor: 'pointer' }}>Replay</button>
           </motion.div>
         )}

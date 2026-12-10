@@ -395,7 +395,7 @@ export default function App({ extraL1 = NO_L1, exploreExtraCards = NO_CARDS, ini
   const { ready, progress } = useBootReady(preload);
   const [active, setActive] = useState(initialPod);
   const [visuallyActive, setVisuallyActive] = useState(initialPod);
-  const [theme, setTheme] = useState('light'); // light | dark — flips data-theme on the stage
+  const [theme, setTheme] = useState('dark'); // light | dark — flips data-theme on the stage. Dark by default (his note, 10 Dec: "make dark mode default in the proto")
   // User-state preset (canonical | new-user | high-balance | behind) — switched
   // from the debug panel's Persona group. Pods read it via useUserState();
   // default 'canonical' reproduces the calibrated screens exactly.
