@@ -1259,7 +1259,7 @@ export default function PackGame({ onClose, onReplay }) {
   // notice the object of the first card appears after the card has scaled up. It's not already there." ponytail: 8s at most, so a
   // dead network never locks the pack; past that a face can still come in late.
   const [faces, setFaces] = useState(false);
-  useEffect(() => { let on = true; setFaces(false); Promise.race([preloadImages(hand.filter((c) => !c.summary).map((c) => faceOf(set, c))), new Promise((s) => setTimeout(s, 8000))]).then(() => on && setFaces(true)); return () => { on = false; }; }, [set, hand]);
+  useEffect(() => { let on = true; setFaces(false); Promise.race([preloadImages(hand.filter((c) => !c.summary).map((c) => faceOf(set, c))).then(() => Promise.all([...(deck.current?.querySelectorAll('img') || [])].map((im) => im.decode?.().catch(() => {})))), new Promise((s) => setTimeout(s, 8000))]).then(() => on && setFaces(true)); /* and then the deck's own <img>s, the ones on screen: iPhone can decode a picture again for the element that shows it, so a decoded copy alone is not enough (his note, 10 Dec, on his phone: the picture "suddenly loads, and it jerks in") */ return () => { on = false; }; }, [set, hand]);
   // The screen follows the app's theme (white in light, near-black in dark). While a card is face
   // up in a set with stage colours, the whole screen takes that colour: then text and icons go
   // white (class pk-on) and the app is asked for light status-bar icons (App.jsx listens).
