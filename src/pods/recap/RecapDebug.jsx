@@ -21,9 +21,6 @@ const OPTIONS = [
   ['Passbook vertical: summary colour', 'vbookTone', [['own', 'As designed'], ['white', 'White'], ['blush', 'Blush'], ['night', 'Night'], ['valentino', 'Valentino'], ['plum', 'Plum'], ['brand', 'Valentino to blue']], ['vbook']],
   ['Passbooks: glass texture', 'pageTexture', [['none', 'None'], ['frost', 'Frosted grain'], ['reeded', 'Reeded glass'], ['caustics', 'Light caustics'], ['paper', 'Paper'], ['glitter', 'Prism glitter']], ['book', 'vbook']],
   ['Passbook vertical: page name', 'vbookName', [['label', 'Small label'], ['pattern', 'Name as background']], ['vbook']],
-  ['Town: style', 'style', [['toy', '3D toy'], ['day', 'Pixel, day']], ['town']],
-  ['Town: place pages', 'pages', [['town', 'Over the town'], ['flat', 'Flat']], ['town']],
-  ['Town: name tags', 'tags', [[true, 'On'], [false, 'Off']], ['town']],
 ];
 
 export default function RecapDebug() {
