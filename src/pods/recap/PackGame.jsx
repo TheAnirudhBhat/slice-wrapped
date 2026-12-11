@@ -74,7 +74,7 @@ const CARD_SETS = {
   // does. The .png files beside them are the set's first pictures (his own interest cut-out, and eleven cut from the in-app art).
   // ground: the card's colour, each picture's own backdrop. nudge: a picture moved by hand, % of its width and height, and enlarged.
   cut: { dir: '/recap/cards-cut', cut: true,
-    ground: { summary: '#2b197a', passport: '#113067', busy: '#6426c8', regular: '#183dc6', bestie: '#c42c5d', streak: '#3b28c8', interest: '#b4066d', catch: '#c85005', lucky: '#6c125f', vibe: '#9b53b5', milestone: '#a86602', quick: '#0a6a3b', slab: '#02606a', glowup: '#d1453c' }, // Every ground is at least 4.5:1 with white: three are a little deeper than their picture's backdrop for that (milestone, catch, glowup), and their objects were cut against the deeper colour. His note, 8 Dec: the text was hardest to read on the "Add to cart" card (the mood card)
+    ground: { summary: '#2b197a', passport: '#113067', triple: '#0c5d8e', busy: '#6426c8', regular: '#183dc6', bestie: '#c42c5d', streak: '#3b28c8', interest: '#b4066d', catch: '#c85005', lucky: '#6c125f', vibe: '#9b53b5', milestone: '#a86602', quick: '#0a6a3b', slab: '#02606a', glowup: '#d1453c' }, // Every ground is at least 4.5:1 with white: three are a little deeper than their picture's backdrop for that (milestone, catch, glowup), and their objects were cut against the deeper colour. His note, 8 Dec: the text was hardest to read on the "Add to cart" card (the mood card)
     look: { regular: 'close', quick: 'close', catch: 'top', slab: 'close' },
     // spot: a card's own place for its object, over its layout's: where the object's middle goes (% of the card) and its size.
     // Every object runs off one edge of the card, as the coin does in his frame; none floats in the middle. His notes, 8 Dec: "The
@@ -88,6 +88,7 @@ const CARD_SETS = {
     // the layout's place. The streak has no upright frame there (its page is sideways in the passbook), so it keeps its place.
     spot: {
       summary: { box: [60, 66, 230, 322] }, // the hand of glass cards sits low, clear of the words (his note, 10 Dec: "heavy overlap" on the last card)
+      triple: { box: [61.64, 52, 229.24, 320.62] }, // the gift box (Figma 342:4306, option B), laid like busy and 11 lower so the lid clears the words
       busy: { box: [61.64, 41.29, 229.24, 320.62] } /* 22 left of where it was: 44 in was too close to the name at the foot (his notes, 10 Dec) */, milestone: { box: [75.48, 54.81, 233.78, 326.94] }, regular: { box: [14.56, 24.64, 315.4, 441.06] }, quick: { box: [9.75, 27.71, 303.46, 424.32] },
       bestie: { box: [59.2, 28.21, 252.9, 353.67] }, interest: { box: [57.23, 38.33, 268.13, 374.97] }, catch: { box: [19.9, -161.51, 346.19, 447.5] } /* 40 into the card (his note, 10 Dec: "the spark object is way far to the right") */, lucky: { box: [40.27, -17.92, 303.91, 425.03] },
       slab: { box: [-29.57, -9.43, 350.1, 489.53] }, glowup: { box: [32.8, -5.52, 289.7, 405.14] }, vibe: { box: [57.65, 25.29, 280.82, 392.71] },
@@ -126,7 +127,7 @@ const cutBox = (look, nudge = [0, 0, 1]) => {
   const k = (nudge[2] || 1) * (look.zoom || 1); const width = 1.0589 * CARD_W * k; const height = 1.0589 * CARD_H * k;
   return { left: (look.at[0] / 100) * CARD_W - (0.49 - nudge[0] / 100) * width, top: (look.at[1] / 100) * CARD_H - (0.57 - nudge[1] / 100) * height, width, height };
 };
-const faceOf = (set, card) => (set.cut ? `${set.dir}/${card.id}.webp` : set.personal ? `${set.dir}/${card.id}.jpg` : set.named ? `${set.dir}/${card.art}.jpg` : `${FIRST.has(card.id) ? set.dir : CARD_SETS.app.dir}/${card.id}.jpg`);
+const faceOf = (set, card) => (set.cut ? `${set.dir}/${card.face || card.id}.webp` /* face: the picture deal() gave it (wrap.js) */ : set.personal ? `${set.dir}/${card.id}.jpg` : set.named ? `${set.dir}/${card.art}.jpg` : `${FIRST.has(card.id) ? set.dir : CARD_SETS.app.dir}/${card.id}.jpg`);
 
 // The screen behind a face-up card: a mesh of four soft blobs over a deep base. The colours are slice's own
 // (Valentino, violet, blue, coral) and are chosen against the card, so the card stands out on it instead of
@@ -716,8 +717,8 @@ function CardBody({ rowAt = null, pitch = 1, sway = null, sharp = false, card, l
   // us as they reach the middle. All of it from where the card is this frame (rowD), so the finger drives it directly. His notes,
   // 10 Dec: "the right left swipe needs to be more extravagant.. its too simple", then "like we are inside a circle of cards and
   // they are coming on screen from the outside of the phone".
-  const face = faceOf(set, card); const lift = set.lift?.[card.id] || 0; const sink = set.sink?.[card.id] || 0; const nudge = set.nudge?.[card.id];
-  const look = set.cut ? { ...(CUT_LOOKS[set.look[card.id]] || CUT_LOOKS.corner), ...set.spot?.[card.id] } : null; const pic = look ? cutBox(look, nudge) : null;
+  const face = faceOf(set, card); const pid = card.face || card.id; const lift = set.lift?.[pid] || 0; const sink = set.sink?.[pid] || 0; const nudge = set.nudge?.[pid];
+  const look = set.cut ? { ...(CUT_LOOKS[set.look[pid]] || CUT_LOOKS.corner), ...set.spot?.[pid] } : null; const pic = look ? cutBox(look, nudge) : null;
   // The cut-out set's shine is on the object only: each shine layer is drawn in the picture's box and masked by the picture
   // itself. Over the whole card it swept light bands across the flat ground behind the words (his note, 8 Dec: "The shine seems
   // to be reducing the legibility of text on some cards").
@@ -758,7 +759,7 @@ function CardBody({ rowAt = null, pitch = 1, sway = null, sharp = false, card, l
           {still == null && <motion.div style={{ ...(iris ? IRIS : HOLO), opacity: backUp, backgroundPosition: backAt }} />}
           {still == null && <motion.div style={{ ...fill, mixBlendMode: 'screen', background: glareBack }} />}
         </motion.div>
-        <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, rotateY: 180, filter: faceBlur, background: card.summary ? MAGENTA : set.cut ? set.ground[card.id] : '#1A0B33', boxShadow: 'var(--pk-shadow)' }}>
+        <motion.div initial={false} animate={fade} transition={fadeMove} style={{ ...side, rotateY: 180, filter: faceBlur, background: card.summary ? MAGENTA : set.cut ? set.ground[pid] : '#1A0B33', boxShadow: 'var(--pk-shadow)' }}>
           <div style={{ ...fill, backgroundImage: `url(${grain()})`, backgroundSize: '480px 14px', mixBlendMode: 'overlay', opacity: 0.07 }} /> {/* brushed grain: the ground's own noise, stretched (see GRAIN) */}
           {/* the strip's summary card: its own face, with the card's edge, in place of everything below; as the big card it wears the same film (10 Dec) */}
           {card.summary ? <SummaryFace {...card.summary} ground={still == null ? <><motion.div style={{ ...softFilm, opacity: iris ? irisUp : holoUp }} /><motion.div style={iris ? { ...IRIS_LIGHT, backgroundPosition: irisBack } : { ...SHEEN, opacity: sheenUp, backgroundPosition: holoAt }} /></> /* the film and its light at full strength, under the words: at a third the film barely showed on the bright Valentino ground */ : null} film={still == null ? film : null} ink={inked ? inkFilm : null} /> : <>
@@ -1155,7 +1156,7 @@ function Sparks({ y = TEAR_Y }) {
   );
 }
 
-const PACK_IDS = new Set(['busy', 'milestone', 'regular', 'quick', 'bestie', 'lucky', 'interest', 'catch', 'passport']);
+const PACK_IDS = new Set(['busy', 'milestone', 'regular', 'quick', 'bestie', 'lucky', 'interest', 'catch', 'passport', 'vibe', 'slab', 'payslip', 'triple', 'food', 'dineout', 'repeat', 'test', 'credited', 'holders']); // with the cards of Satvik's grids (11 Dec)
 export default function PackGame({ onClose, onReplay }) {
   const calm = useReducedMotion();
   const stage = useRef(null); const deck = useRef(null); // deck: the layer the cards are on; it scrolls on the last page if the rows run past the button

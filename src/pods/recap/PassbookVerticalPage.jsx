@@ -238,6 +238,6 @@ const Back = ({ lean }) => <div style={{ ...fill, background: COVER.board, color
 export { Back, COVER, Cover, Entry, FONT, H, Recap, Side, W, fill };
 
 if (import.meta.env.DEV) { // the check: every card the game deals has its object's box from his frames (the streak has no object)
-  const ids = Object.values(USERS).flatMap(deal).map((c) => c.id);
+  const ids = Object.values(USERS).flatMap(deal).map((c) => c.face); // the picture each card wears
   console.assert(ids.every((id) => id === 'streak' || BOX[id]), 'PassbookVerticalPage: BOX', ids.filter((id) => id !== 'streak' && !BOX[id]));
 }

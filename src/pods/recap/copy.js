@@ -18,6 +18,7 @@ export const MOODS = {
   build_mode: { name: 'Build mode', line: 'Your AI tools were on speed dial' },
 };
 const pair = (heading, subtext) => ({ heading, subtext });
+const every = (n) => Math.round(343 / n); // 1 Jan to 9 Dec, the grids' days (Satvik, 11 Dec)
 const frequency = (orders) => orders > 334
   ? `About ${Math.round(orders / 334)} orders a day`
   : Math.round(334 / orders) === 1 ? 'An order almost every day' : `An order every ${Math.round(334 / orders)} days`;
@@ -31,13 +32,16 @@ const COPY = {
     quirk: pair(`Welcome to the ${number(milestone(u))} Club`, `Your ${number(milestone(u))}th payment on slice landed on ${date(u.milestone_date, true)}`),
     stat: pair(`Your ${number(milestone(u))}th payment`, `A milestone moment on ${date(u.milestone_date)}`),
   }),
-  regular: (u) => ({
-    quirk: pair(`At this point, ${u.top_brand} owes you equity!`, `You paid them ${number(u.top_brand_visits)} times this year`),
-    stat: pair(`Top ${u.top_brand_percentile}% at ${u.top_brand}`, `${number(u.top_brand_visits)} visits made you one of their biggest fans on slice`),
+  regular: (u) => (u.top_brand_percentile ? { // with the top fan badge
+    quirk: pair(`At this point, ${u.top_brands[0]} owes you equity!`, `You paid them ${number(u.top_brand_visits)} times, top ${u.top_brand_percentile}% of their fans on slice`),
+    stat: pair(`Top ${u.top_brand_percentile}% at ${u.top_brands[0]}`, `${number(u.top_brand_visits)} visits made you one of their biggest fans on slice`),
+  } : { // without it: their top 3
+    quirk: pair('Your top 3 of 2026', `${u.top_brands[0]}, ${u.top_brands[1]} and ${u.top_brands[2]}`),
+    stat: pair('Your top 3 of 2026', `${u.top_brands[0]}, ${u.top_brands[1]} and ${u.top_brands[2]}`),
   }),
   quick: (u) => ({
-    quirk: pair('Planning ahead was never the plan', `${number(u.quick_orders)} orders from ${u.quick_app} this year`),
-    stat: pair(`${number(u.quick_orders)} ${u.quick_app} orders`, frequency(u.quick_orders)),
+    quirk: pair('Planning ahead was never the plan', `${number(u.quick_orders)} quick commerce orders, one every ${every(u.quick_orders)} days`),
+    stat: pair(`${number(u.quick_orders)} quick commerce orders`, frequency(u.quick_orders)),
   }),
   bestie: (u) => ({
     quirk: pair(`${u.top_person} was your #1 bestie this year`, `You paid them ${number(u.top_person_payments)} times`),
@@ -59,14 +63,14 @@ const COPY = {
   }),
   catch: (u) => ({
     quirk: pair('Full price missed you', `${u.sparks_paid} sparks activated with ${money(u.sparks_cashback)} cashback`),
-    stat: pair(`${money(u.sparks_cashback)} back from sparks`, `${u.sparks_paid} catches with ${u.sparks_best_brand} as your best one`),
+    stat: pair(`${money(u.sparks_cashback)} back from sparks`, `${u.sparks_paid} sparks activated`),
   }),
   lucky: (u) => ({
-    quirk: pair(`${date(u.fire_best_day)} was your luckiest day`, `Biggest fire win of ${number(u.fire_best_win)} monies`),
-    stat: pair(`${number(u.fire_best_win)} monies in one go`, `Your biggest fire win was on ${date(u.fire_best_day)}`),
+    quirk: pair(`${date(u.fire_best_day)} was your luckiest day`, `You won ${number(u.fire_best_win)} monies that day`), // the grids give the day's winnings, not one win (11 Dec)
+    stat: pair(`${number(u.fire_best_win)} monies in one day`, `Your luckiest fire day was ${date(u.fire_best_day)}`),
   }),
   slab: (u) => ({
-    quirk: pair('A raise with no appraisal', `You moved from the ${u.monies_slab_from}% slab to the ${u.monies_slab_to}% slab`),
+    quirk: pair('A raise with no appraisal', `You moved up to the ${u.monies_slab_to}% slab and earned ${number(u.monies_earned)} monies`),
     stat: pair(`You reached the ${u.monies_slab_to}% slab`, `${number(u.monies_earned)} monies earned along the way`),
   }),
   glowup: (u) => ({
@@ -74,8 +78,41 @@ const COPY = {
     stat: pair(`${growth(u)}% more rewards`, `${money(u.rewards_2026)} this year compared with ${money(u.rewards_2025)} in 2025`),
   }),
   vibe: (u) => ({
-    quirk: pair(MOODS[u.mood].line, `${MOODS[u.mood].name} was your mood for 2026`),
+    quirk: pair(MOODS[u.mood].line, `${MOODS[u.mood].name} was your mood for 2026, with ${u.mood_note}`),
     stat: pair(MOODS[u.mood].name, MOODS[u.mood].line),
+  }),
+  // the cards added on 11 Dec, from Satvik's grids
+  payslip: (u) => ({
+    quirk: pair('Your slice payslip is in', `${money(u.payslip_cash)} back this year, plus ${number(u.payslip_monies)} monies`),
+    stat: pair(`${money(u.payslip_cash)} back this year`, `Plus ${number(u.payslip_monies)} monies`),
+  }),
+  triple: (u) => ({
+    quirk: pair(`${number(u.triple_treats)} payments got all three`, 'A fire win, monies and spark cashback, all at once'),
+    stat: pair(`${number(u.triple_treats)} triple treats`, 'A fire win, monies and spark cashback on one payment'),
+  }),
+  food: (u) => ({
+    quirk: pair('Your kitchen took the year off', `You ordered food delivery ${number(u.food_orders)} times, mostly from ${u.food_app}`),
+    stat: pair(`${number(u.food_orders)} food deliveries`, `Mostly from ${u.food_app}`),
+  }),
+  dineout: (u) => ({
+    quirk: pair(`You ate out ${number(u.dineout_orders)} times this year`, `That’s a meal out every ${every(u.dineout_orders)} days`),
+    stat: pair(`${number(u.dineout_orders)} meals out`, `One every ${every(u.dineout_orders)} days`),
+  }),
+  repeat: (u) => ({
+    quirk: pair('You have a usual', `You paid ${money(u.repeat_amount)}, ${u.repeat_times} times, mostly around ${u.repeat_hour}`),
+    stat: pair(`${money(u.repeat_amount)}, ${u.repeat_times} times`, `Mostly around ${u.repeat_hour}`),
+  }),
+  test: (u) => ({
+    quirk: pair(`You sent ₹1, ${u.one_rupee_tests} times`, 'Just to check if UPI works'),
+    stat: pair(`₹1, ${u.one_rupee_tests} times`, 'Just to check if UPI works'),
+  }),
+  credited: (u) => ({
+    quirk: pair('We know your favourite notification', `Your account was credited ${number(u.credits)} times. ${u.credits_month} had the most`),
+    stat: pair(`Credited ${number(u.credits)} times`, `${u.credits_month} had the most`),
+  }),
+  holders: (u) => ({
+    quirk: pair('Your monies have monies', `Top ${u.holders_percentile}% of monies holders on slice, 1 in ${Math.round(100 / u.holders_percentile)}`),
+    stat: pair(`Top ${u.holders_percentile}% of monies holders`, `1 in ${Math.round(100 / u.holders_percentile)} on slice`),
   }),
 };
 export const insightCopy = (id, user) => COPY[id](user);

@@ -571,7 +571,7 @@ export default function PassbookGame({ onClose, opts }) {
 
 if (import.meta.env.DEV) { // the check: the streak's page and the ledger are sideways; a pack with no streak turns for the ledger alone
   const of = (u) => [...wideLeaves(deal(USERS[u]))].join(); const heavy = deal(USERS.heavy);
-  console.assert(of('heavy') === [heavy.findIndex((c) => c.id === 'streak') + 1, heavy.length + 1].filter(Boolean).join() && of('light') === `${deal(USERS.light).length + 1}`, 'PassbookGame wideLeaves', of('heavy'), of('light'));
+  console.assert(of('heavy') === [heavy.findIndex((c) => c.id === 'streak') + 1, heavy.length + 1].filter(Boolean).join() && of('kritin') === `${deal(USERS.kritin).length + 1}`, 'PassbookGame wideLeaves', of('heavy'), of('kritin'));
   // the fold: pulled straight across, the crease stands upright half-way to the finger; let go, a turn takes over where the finger's fold was; a board's edge keeps to the rounded corner
   const [[fb, ff], fv] = fingerFold([W, H], [W - 100, H]); const [tb, tf] = fingerFold([W, 0], [W - 60, 60])[0];
   console.assert(Math.abs(fb - (W - 50)) < 1e-6 && ff === 0 && Math.abs(fv - 50 / W) < 1e-6 && tf === -45 && Math.abs(tb - H * Math.tan((tf * Math.PI) / 180) * -1 - (W - 60)) < 1e-6, 'PassbookGame fingerFold', fb, ff, fv, tb, tf);
