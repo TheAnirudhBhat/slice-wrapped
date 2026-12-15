@@ -8,9 +8,9 @@
 // is a design artifact — stable dates keep screenshots reproducible).
 
 export const ACCOUNT = {
-  holder: 'Rajan',
+  holder: 'Rahul',
   savingsMask: '••••5732',
-  upiId: 'rajan@sliceaxis',
+  upiId: 'rahul@sliceaxis',
 };
 
 // Canonical balances (the values the calibrated screens were built with).

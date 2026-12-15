@@ -18,7 +18,7 @@ export const MOODS = {
   build_mode: { name: 'Build mode', line: 'Your AI tools were on speed dial' },
 };
 const pair = (heading, subtext) => ({ heading, subtext });
-const every = (n) => Math.round(343 / n); // 1 Jan to 9 Dec, the grids' days (Satvik, 11 Dec)
+const every = (n) => Math.round(343 / n); // 1 Jan to 9 Dec, the grids' days (11 Dec)
 const frequency = (orders) => orders > 334
   ? `About ${Math.round(orders / 334)} orders a day`
   : Math.round(334 / orders) === 1 ? 'An order almost every day' : `An order every ${Math.round(334 / orders)} days`;
@@ -81,7 +81,7 @@ const COPY = {
     quirk: pair(MOODS[u.mood].line, `${MOODS[u.mood].name} was your mood for 2026, with ${u.mood_note}`),
     stat: pair(MOODS[u.mood].name, MOODS[u.mood].line),
   }),
-  // the cards added on 11 Dec, from Satvik's grids
+  // the cards added on 11 Dec, from the data grids
   payslip: (u) => ({
     quirk: pair('Your slice payslip is in', `${money(u.payslip_cash)} back this year, plus ${number(u.payslip_monies)} monies`),
     stat: pair(`${money(u.payslip_cash)} back this year`, `Plus ${number(u.payslip_monies)} monies`),

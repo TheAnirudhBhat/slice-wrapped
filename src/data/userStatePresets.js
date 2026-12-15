@@ -32,7 +32,7 @@ export const USER_STATE_PRESETS = [
     label: 'New user',
     description: 'Day-zero: ₹0 balance, no FDs, empty activity — exercises empty states.',
     state: {
-      account: { ...ACCOUNT, holder: 'Rajan' },
+      account: { ...ACCOUNT, holder: 'Rahul' },
       savingsBalance: 0,
       navChip: '₹0',
       fixedDeposits: [],

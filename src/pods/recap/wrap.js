@@ -1,7 +1,7 @@
 // slice wrapped 2026: the card templates, and the user data that fills them.
 //
 // A user's year arrives as ONE record, the way last year's did (table `yearly_rewind`: user_uuid plus one JSON column of
-// flat snake_case keys). USERS holds four real people's records in that shape (11 Dec, below); the debug panel picks one.
+// flat snake_case keys). USERS holds one made-up record in that shape (below).
 //
 // TEMPLATES is the set. A template says who gets the card (`when`) and which visual it uses, each a
 // function of the record: nothing about a person is written into a template. deal(user) gives that user's pack: only the
@@ -13,73 +13,20 @@
 
 import { number as num, money as inr, date as day, milestone as stone, growth, MOODS, insightCopy } from './copy.js';
 
-// Four real years, from Satvik's "Year in slice" grids (Slack DM, 11 Dec; data 1 Jan to 9 Dec 2026). His note: "Check what this
-// bugger wants, and let's do it. Will keep Rajan's default. And make 11 to 12 slides for each of them." Each record holds only the
-// slides picked for that person: the must-haves their grid has (Satvik, 9 Dec: payments, fav brand and top fan, #1 person, luckiest
-// fire, interest, thank you and days together; plus the grid's mood), then their strongest optional ones, 11 cards and the Thank you.
-// A card shows only when its fields are here. Left out of each pack (in their grid, not picked) is noted above the record.
-// Rajan's earlier numbers were Satvik's year by mistake (Satvik, 11 Dec), so the faked 12 payments to Samarth are gone.
+// One made-up year (mock data, no real person's numbers). A card shows only when its fields are here.
 export const USERS = {
-  // Rajan (the default). Left out: mood (the grid flags his 147 "trips" as hotels and a golf club), quick commerce 40, eating out
-  // 252, spark haul (the same ₹1,225 as the payslip), favourite notification 62.
   heavy: {
-    first_name: 'Rajan', days_together: 3808, // joined 22 Jul 2016
-    payments: 1417, payment_days: 312, milestone_n: 1000, milestone_date: '2026-08-19',
-    top_brands: ['Swiggy', 'Amazon', 'BookMyShow'], top_brand_visits: 246, top_brand_percentile: 0.5, // rank 412 of 6,93,913 Swiggy payers
-    top_person: 'Sanjay', top_person_payments: 22, top_person_paid_back: 1, people_paid: 114,
-    fire_games: 924, fire_wins: 687, fire_best_win: 1920, fire_best_day: '2026-01-06', fire_luck_percentile: 97,
-    interest_earned: 237279, // savings ₹92,476, new Atom pots ₹8,176, FDs ₹1,36,628
-    payslip_cash: 1225, payslip_monies: 3225003,
-    triple_treats: 5,
-    food_orders: 246, food_app: 'Swiggy',
-    cities: 21, states: 8, home_city: 'Bengaluru', top_cities: ['Doddaballapura', 'Mumbai'], top_traveller: true, // Doddaballapura 37 payments, Mumbai 35
-    holders_percentile: 0.5,
-  },
-  // Kritin. No #1 person (335 people), no fan badge (Swiggy 3.16%). Left out: triple treat 1, food delivery 30, passport (18 cities,
-  // the grid says the names are not yet reliable), spark haul 8.
-  kritin: {
-    first_name: 'Kritin', days_together: 1494, // joined 22 Nov 2022
-    payments: 1047, payment_days: 318, milestone_n: 1000, milestone_date: '2026-11-26',
-    top_brands: ['Swiggy', 'Instamart', 'District'],
-    fire_games: 31, fire_wins: 18, fire_best_win: 1211, fire_best_day: '2026-05-04', fire_luck_percentile: 91,
-    interest_earned: 31628,
-    mood: 'build_mode', mood_note: '3 months of AI tools',
-    payslip_cash: 2221, payslip_monies: 233966,
-    dineout_orders: 32,
-    one_rupee_tests: 8,
-    credits: 46, credits_month: 'July',
+    first_name: 'Rahul', days_together: 2190,
+    payments: 1284, payment_days: 296, milestone_n: 1000, milestone_date: '2026-09-12',
+    top_brands: ['Swiggy', 'Amazon', 'BookMyShow'], top_brand_visits: 198, top_brand_percentile: 1,
+    top_person: 'Aditi', top_person_payments: 18, top_person_paid_back: 2, people_paid: 96,
+    fire_games: 640, fire_wins: 452, fire_best_win: 1500, fire_best_day: '2026-03-14', fire_luck_percentile: 94,
+    interest_earned: 48250,
+    payslip_cash: 1840, payslip_monies: 412500,
+    triple_treats: 7,
+    food_orders: 198, food_app: 'Swiggy',
+    cities: 12, states: 6, home_city: 'Bengaluru', top_cities: ['Mysuru', 'Mumbai'], top_traveller: true,
     holders_percentile: 1,
-  },
-  // Satvik. Left out: payslip and spark haul (₹3,953), food delivery 26, eating out 31, slice's busiest hour, favourite
-  // notification 72, top 0.5% of monies holders.
-  satvik: {
-    first_name: 'Satvik', days_together: 2003, // joined 1 Jul 2021
-    payments: 568, payment_days: 170, milestone_n: 500, milestone_date: '2026-11-26',
-    top_brands: ['Instamart', 'Blinkit', 'Swiggy'], top_brand_visits: 34, top_brand_percentile: 1, // rank 2,062 of 3,62,821 Instamart payers
-    top_person: 'Samarth', top_person_payments: 6, top_person_paid_back: 1, people_paid: 146,
-    fire_games: 779, fire_wins: 442, fire_best_win: 5860, fire_best_day: '2026-06-18', fire_luck_percentile: 99,
-    interest_earned: 25788,
-    mood: 'out_of_office', mood_note: '9 trips this year',
-    triple_treats: 12,
-    quick_orders: 64,
-    cities: 9, states: 4, home_city: 'Bengaluru', top_cities: ['Panjim', 'Yenumalapalle'], top_traveller: true, // states counted from his city list
-    monies_slab_to: 2, monies_earned: 1116421,
-  },
-  // Anirudh. No #1 person (233 people), no fan badge (Swiggy 4.14%), no passport (3 cities). Left out: 500th payment, payslip
-  // (the spark haul's ₹8,480), quick commerce 47, food delivery 25, eating out 45, top 1% of monies holders.
-  anirudh: {
-    first_name: 'Anirudh', days_together: 1618, // joined 21 Jul 2022
-    payments: 969, payment_days: 307,
-    top_brands: ['Zepto', 'Swiggy', 'Zomato'],
-    fire_games: 709, fire_wins: 433, fire_best_win: 3123, fire_best_day: '2026-10-21', fire_luck_percentile: 96,
-    interest_earned: 13901,
-    mood: 'out_of_office', mood_note: '7 trips this year',
-    triple_treats: 45,
-    sparks_paid: 68, sparks_cashback: 8480,
-    monies_slab_to: 1.5, monies_earned: 273584,
-    repeat_amount: 40, repeat_times: 55, repeat_hour: '2 pm',
-    one_rupee_tests: 21,
-    credits: 193, credits_month: 'October',
   },
 };
 
@@ -87,7 +34,7 @@ export const USERS = {
 // The authored heading/subtext pairs live in copy.js and are filled from the same user record.
 // face: the pictures the card can wear (public/recap/cards-cut), in order of fit. deal() gives each card the first one not
 // already in that person's pack, so no object shows twice in a pack (the new cards of 11 Dec have no pictures of their own yet).
-// when: since 11 Dec, who gets a card is decided in Satvik's grids, so a card shows when the record has its fields.
+// when: since 11 Dec, who gets a card is decided in the data grids, so a card shows when the record has its fields.
 export const TEMPLATES = [
   {
     id: 'busy', name: 'Serial tapper', at: 50, glow: '#C13BE0',
@@ -171,7 +118,7 @@ export const TEMPLATES = [
     when: (u) => !!MOODS[u.mood],
     more: (u) => u.mood_note || '',
   },
-  // the cards added on 11 Dec, from Satvik's grids
+  // the cards added on 11 Dec, from the data grids
   {
     id: 'payslip', name: 'slice payslip', face: ['glowup', 'interest'], at: 50, glow: '#8BC53F',
     short: (u) => [inr(u.payslip_cash), 'back this year'],
@@ -233,7 +180,7 @@ if (import.meta.env.DEV) console.assert(tie('Tap one for a closer look') === 'Ta
 
 // Cards out of every pack for now, their templates kept for when they come back. His note, 9 Dec: "lets remove the streak card for now..."
 const OFF = new Set(['streak']);
-// The order of a pack: the must-haves first, in Satvik's order (9 Dec), then the optional cards in his grids' order. (Before,
+// The order of a pack: the must-haves first, in the agreed order (9 Dec), then the optional cards in the grids' order. (Before,
 // 10 Dec: slice's own insights first, then the ones about other brands and people.) The Thank you card comes last (PackGame).
 const ORDER = ['busy', 'regular', 'bestie', 'lucky', 'interest', 'vibe', 'milestone', 'payslip', 'triple', 'quick', 'food', 'dineout', 'passport', 'catch', 'slab', 'repeat', 'test', 'credited', 'holders', 'glowup', 'streak'];
 export function deal(user) {

@@ -1156,7 +1156,7 @@ function Sparks({ y = TEAR_Y }) {
   );
 }
 
-const PACK_IDS = new Set(['busy', 'milestone', 'regular', 'quick', 'bestie', 'lucky', 'interest', 'catch', 'passport', 'vibe', 'slab', 'payslip', 'triple', 'food', 'dineout', 'repeat', 'test', 'credited', 'holders']); // with the cards of Satvik's grids (11 Dec)
+const PACK_IDS = new Set(['busy', 'milestone', 'regular', 'quick', 'bestie', 'lucky', 'interest', 'catch', 'passport', 'vibe', 'slab', 'payslip', 'triple', 'food', 'dineout', 'repeat', 'test', 'credited', 'holders']); // with the cards of the data grids (11 Dec)
 export default function PackGame({ onClose, onReplay }) {
   const calm = useReducedMotion();
   const stage = useRef(null); const deck = useRef(null); // deck: the layer the cards are on; it scrolls on the last page if the rows run past the button
@@ -1190,11 +1190,11 @@ export default function PackGame({ onClose, onReplay }) {
   const [introKind, setIntroKind] = useState(() => loadSettings().packIntro); useEffect(() => subscribeSettings((v) => setIntroKind(v.packIntro)), []); // the opening's version (INTROS)
   const I = INTROS[introKind] || INTROS.glow;
   const [intro, setIntro] = useState(() => (calm || loadSettings().cardLayout !== 'inside' ? 'rest' : 'hold')); // the opening: 'hold' (the words in the middle), 'glide' (going up, the box coming in), 'rest'. Once per visit
-  // The two-part opening (debug panel, Card pack: intro words, 'two'; not the default): "Hey Rajan" alone, then it turns into the
-  // line, big, before the box comes. His note, 10 Dec: "let's explore an intro where it's a 2 parter, Hey Rajan, and then changes to
+  // The two-part opening (debug panel, Card pack: intro words, 'two'; not the default): "Hey Rahul" alone, then it turns into the
+  // line, big, before the box comes. His note, 10 Dec: "let's explore an intro where it's a 2 parter, Hey Rahul, and then changes to
   // '2026 dealt you a hand, let's see how you played it'.. this is an experiment, add in the debug panel, don't make default".
   const [hello2, setHello2] = useState(() => loadSettings().packHello === 'two'); useEffect(() => subscribeSettings((v) => setHello2(v.packHello === 'two')), []);
-  const HI_FIRST = 1.8; // s: "Hey Rajan" on its own
+  const HI_FIRST = 1.8; // s: "Hey Rahul" on its own
   const [part, setPart] = useState(0); const second = part === 1 || intro !== 'hold';
   useEffect(() => { if (!hello2 || intro !== 'hold' || part) return undefined; const t = setTimeout(() => setPart(1), HI_FIRST * 1000 * SLOW); return () => clearTimeout(t); }, [hello2, intro, part]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (intro === 'rest') return undefined; const t = setTimeout(() => setIntro(intro === 'hold' ? 'glide' : 'rest'), (intro === 'hold' ? I.hold + (hello2 ? HI_FIRST : 0) : I.rise[0] + I.rise[1]) * 1000 * SLOW); return () => clearTimeout(t); }, [intro, introKind]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1279,7 +1279,7 @@ export default function PackGame({ onClose, onReplay }) {
   // whatever keeps 40px between the words' last line and its top. ponytail: the tuck box only; a picture pack (debug panel) stays
   // where it is and can touch the words on a short screen.
   const hello = layout === 'inside'; const hi = helloCopy(USERS[who] || USERS.heavy);
-  // the line split at its comma: "Hey Rajan, 2026 dealt you a hand", then "Let's see how you played it" (his note, 10 Dec)
+  // the line split at its comma: "Hey Rahul, 2026 dealt you a hand", then "Let's see how you played it" (his note, 10 Dec)
   const hiParts = (([a, ...b]) => [`${hi.heading}, ${a}`, b.length ? b.join(', ').replace(/^./, (c) => c.toUpperCase()) : a])(hi.subtext.split(', '));
   const helloAt = useRef(null); const [helloH, setHelloH] = useState(96); useLayoutEffect(() => { if (helloAt.current) setHelloH(helloAt.current.offsetHeight); }, [wide, who, sealed, hello, second]);
   // It also sits midway between the words' last line and the hint line under them (60 off the bottom, 20 tall). His note, 10 Dec:
@@ -1742,7 +1742,7 @@ export default function PackGame({ onClose, onReplay }) {
             <div ref={helloAt}>
               {hello2 ? (
                 <AnimatePresence mode="wait">{/* the two parts: one heading that blurs out and back in as the other (see hello2) */}
-                  <motion.h1 key={second ? 'line' : 'hey'} initial={intro === 'rest' ? false : { opacity: 0, filter: 'blur(8px)' }} animate={{ opacity: 1, filter: 'blur(0px)', scale: intro === 'hold' ? 1 : 0.875 }} exit={{ opacity: 0, filter: 'blur(8px)', transition: { duration: 0.35 * SLOW, ease: 'easeIn' } }} transition={{ duration: 0.55 * SLOW, ease: 'easeOut', delay: second ? 0 : I.at[0] * SLOW, scale: { duration: I.glide * SLOW, ease: GLIDE } }} style={{ ...H1, transformOrigin: '50% 0', willChange: 'transform, opacity, filter' }}>{/* the line starts as big as "Hey Rajan" and shrinks to 28 as it slides up (his note, 10 Dec) */}{second ? hiParts[1] : hiParts[0]}</motion.h1>
+                  <motion.h1 key={second ? 'line' : 'hey'} initial={intro === 'rest' ? false : { opacity: 0, filter: 'blur(8px)' }} animate={{ opacity: 1, filter: 'blur(0px)', scale: intro === 'hold' ? 1 : 0.875 }} exit={{ opacity: 0, filter: 'blur(8px)', transition: { duration: 0.35 * SLOW, ease: 'easeIn' } }} transition={{ duration: 0.55 * SLOW, ease: 'easeOut', delay: second ? 0 : I.at[0] * SLOW, scale: { duration: I.glide * SLOW, ease: GLIDE } }} style={{ ...H1, transformOrigin: '50% 0', willChange: 'transform, opacity, filter' }}>{/* the line starts as big as "Hey Rahul" and shrinks to 28 as it slides up (his note, 10 Dec) */}{second ? hiParts[1] : hiParts[0]}</motion.h1>
                 </AnimatePresence>
               ) : <>
               <motion.h1 initial={intro === 'rest' ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...LINE_IN, delay: I.at[0] * SLOW }} style={{ ...H1, willChange: 'transform, opacity' }}>{hi.heading}</motion.h1>
