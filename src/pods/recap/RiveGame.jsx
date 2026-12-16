@@ -108,7 +108,7 @@ export function preloadRive() {
   }));
   // a phone's browser lets sound start only inside a touch, and the screen mounts just after the one that opens it
   window.addEventListener('pointerdown', () => sound?.unlock(), true);
-  warm = { canvas, rest, sound, ready, open: false, fresh: false, vmi: null, rewind: null, onCta: null, insets: { topInset: 0, bottomInset: 0 } };
+  warm = { canvas, rest, sound, ready, open: false, fresh: false, vmi: null, rewind: null, onCta: null, insets: { topInset: 0, bottomInset: 0, footerHeight: 80 } };
   warm.setInsets = () => { for (const [k, v] of Object.entries(warm.insets)) { const p = warm.vmi?.number(k); if (p) p.value = v; } };
   return warm;
 }
@@ -141,6 +141,7 @@ export default function RiveGame({ onClose, opts }) {
   const box = useRef(null);
   const close = useRef(null);
   const foot = useRef(null);
+  const bar = useRef(null);
   const [cta, setCta] = useState(0);
   useEffect(() => {
     const w = preloadRive();
@@ -160,6 +161,7 @@ export default function RiveGame({ onClose, opts }) {
       w.insets.topInset = (close.current.offsetTop - 8) * k; // the close button sits 8 under the status bar
       const scale = box.current.getBoundingClientRect().width / box.current.clientWidth || 1; // a phone's screen is width-scaled
       w.insets.bottomInset = (foot.current.offsetHeight / scale) * k; // as --status-reserve, the inset ÷ that scale
+      w.insets.footerHeight = (bar.current.offsetHeight - foot.current.offsetHeight) * k; // Replay's footer above the inset: the grid leaves this much room
       w.setInsets();
     };
     w.ready.then((r) => {
@@ -207,7 +209,7 @@ export default function RiveGame({ onClose, opts }) {
     <div ref={box} style={{ position: 'absolute', inset: 0, background: '#090B0C', overflow: 'hidden' }}>
       <div ref={foot} aria-hidden="true" style={{ position: 'absolute', width: 0, height: 'env(safe-area-inset-bottom, 0px)', visibility: 'hidden' }} />
       {/* Replay, as the app draws it (HANDOFF-6 §2): the DLS Primary of the card pack's last page, at ctaOpacity, taps at 1 */}
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '16px 16px calc(env(safe-area-inset-bottom, 0px) + 16px)', background: '#090B0C', opacity: cta, pointerEvents: cta >= 1 ? 'auto' : 'none' }}>
+      <div ref={bar} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '16px 16px calc(env(safe-area-inset-bottom, 0px) + 16px)', background: '#090B0C', opacity: cta, pointerEvents: cta >= 1 ? 'auto' : 'none' }}>
         <button type="button" onClick={() => preloadRive().vmi?.trigger('replay')?.trigger()} style={{ width: '100%', height: 48, padding: '12px 24px', border: 'none', borderRadius: 100, background: MAGENTA, color: '#FFFFFF', font: '500 16px/24px Rubik, sans-serif', letterSpacing: '0.32px', cursor: 'pointer' }}>Replay</button>
       </div>
       <button ref={close} type="button" aria-label="Close" onClick={back} style={{ position: 'absolute', left: 12, top: 'calc(var(--status-reserve, 54px) + 8px)', width: 48, height: 48, display: 'grid', placeItems: 'center', border: 'none', background: 'none', color: '#FFFFFF', cursor: 'pointer', padding: 0 }}><CloseGlyph /></button>
