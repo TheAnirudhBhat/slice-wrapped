@@ -1,6 +1,9 @@
 // The year in slice as the Rive file the app ships (hand-off 5, public/recap/rive/year-in-slice.riv), picked in the
 // debug panel as Version: Rive. The page does what the app does: binds the exported Recap instance, feeds the phone's
 // tilt into tiltX / tiltY (gyro only, no hover), and its close button puts an open card back first (putBack).
+// Sound is the one place it differs: the web player mixes audio on the page's main thread, so a heavy frame on a phone
+// broke it (his note, 16 Dec). Here the file is kept silent and the page plays the same two sounds on the browser's
+// own audio thread, on the file's events. The app plays the file's own sound (its audio has its own thread).
 import React, { useEffect, useRef } from 'react';
 import { Rive, RuntimeLoader, Layout, Fit, Alignment } from '@rive-app/webgl2';
 import wasmUrl from '@rive-app/webgl2/rive.wasm?url';
@@ -9,6 +12,38 @@ import MuteButton from './MuteButton.jsx';
 import { isMuted, subscribeMuted } from './sound.js';
 
 RuntimeLoader.setWasmUrl(wasmUrl); // the engine from this build, not a CDN
+
+// the file's Sound script, on the browser's audio thread: the 8 s loop fades in 1.2 s from the start, out 0.8 s on the
+// last page, from the top again on Replay; one whoosh per card change; the speaker mutes both in 30 ms
+function webSound() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  const ctx = new AC();
+  const out = ctx.createGain(); out.gain.value = isMuted() ? 0 : 1; out.connect(ctx.destination);
+  const fade = ctx.createGain(); fade.gain.value = 0; fade.connect(out);
+  const load = (u) => fetch(u).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)));
+  let music = null; let whoosh = null; let src = null; let want = true;
+  const start = () => {
+    want = true; if (!music) return;
+    try { src?.stop(); } catch { /* already stopped */ }
+    src = ctx.createBufferSource(); src.buffer = music; src.loop = true; src.connect(fade);
+    const t = ctx.currentTime; fade.gain.cancelScheduledValues(t); fade.gain.setValueAtTime(0, t); fade.gain.linearRampToValueAtTime(1, t + 1.2);
+    src.start(t);
+  };
+  const end = () => {
+    want = false; if (!src) return;
+    const t = ctx.currentTime; fade.gain.cancelScheduledValues(t); fade.gain.setValueAtTime(fade.gain.value, t); fade.gain.linearRampToValueAtTime(0, t + 0.8);
+    src.stop(t + 0.85); src = null;
+  };
+  Promise.all([load('/recap/rive/music-loop.wav'), load('/recap/rive/whoosh.wav')]).then(([m, w]) => { music = m; whoosh = w; if (want) start(); }).catch(() => {});
+  return {
+    start, end,
+    whoosh: () => { if (!whoosh || isMuted()) return; const s = ctx.createBufferSource(); s.buffer = whoosh; s.connect(out); s.start(); },
+    mute: (m) => out.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, 0.01),
+    unlock: () => { if (ctx.state !== 'running') ctx.resume().catch(() => {}); },
+    close: () => { try { ctx.close(); } catch { /* closed */ } },
+  };
+}
 
 const DPR = () => Math.min(window.devicePixelRatio || 1, 2); // a phone's 3x is 2.25x the pixels for no visible gain: 2x keeps swipes smooth
 const clamp = (v) => Math.max(-1, Math.min(1, v));
@@ -24,13 +59,28 @@ export default function RiveGame({ onClose }) {
       onLoad: () => {
         r.resizeDrawingSurfaceToCanvas(DPR());
         const vmi = r.viewModelByName('Recap')?.instanceByName('Recap');
-        if (vmi) { r.bindViewModelInstance(vmi); vm.current = vmi; mute(isMuted()); }
+        if (!vmi) return;
+        r.bindViewModelInstance(vmi); vm.current = vmi;
+        // the file stays silent here (see the top); the page follows its events
+        const m = vmi.boolean('muted'); if (m) m.value = true;
+        const sm = vmi.boolean('scriptMusic'); if (sm) sm.value = false;
+        vmi.trigger('cardChanged')?.on(() => sound?.whoosh());
+        let was = vmi.enum('stage')?.value;
+        vmi.enum('stage')?.on(() => {
+          const now = vmi.enum('stage').value;
+          if (now === 'lastPage' && (was === 'cards' || was === 'box' || was === 'intro')) sound?.end();
+          if (now === 'intro' && was !== 'intro') sound?.start(); // Replay
+          was = now;
+        });
       },
     });
     const fit = () => r.resizeDrawingSurfaceToCanvas(DPR());
-    // the speaker at the top right (the card pack's, same saved choice) drives the file's muted, as the app's will
-    const mute = (m) => { const b = vm.current?.boolean('muted'); if (b) b.value = m; };
-    const offMute = subscribeMuted(mute);
+    // the speaker at the top right (the card pack's, same saved choice) mutes the page's sound
+    const sound = webSound();
+    sound?.unlock();
+    const offMute = subscribeMuted((m) => sound?.mute(m));
+    const unlock = () => sound?.unlock(); // a phone's browser lets sound start only from a touch
+    window.addEventListener('pointerdown', unlock, true);
     // tilt as the card pack reads it (PackGame): the pose at the start is flat; full lean at 18 degrees sideways, 12 forward
     let zero = null; let settle = 0;
     const tilt = (x, y) => { const v = vm.current; if (!v) return; const a = v.number('tiltX'); const b = v.number('tiltY'); if (a) a.value = clamp(x); if (b) b.value = clamp(y); };
@@ -52,6 +102,8 @@ export default function RiveGame({ onClose }) {
       window.removeEventListener('deviceorientation', on);
       document.removeEventListener('visibilitychange', visible);
       offMute();
+      window.removeEventListener('pointerdown', unlock, true);
+      sound?.close();
       vm.current = null;
       r.cleanup();
     };
