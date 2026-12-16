@@ -192,6 +192,9 @@ export default function RiveGame({ onClose, opts }) {
     const onOpened = () => { hold = false; zero = null; };
     w.ready.then(() => { if (gone) return; tapT = w.vmi?.trigger('boxTapped'); openT = w.vmi?.trigger('opened'); tapT?.on(onTap); openT?.on(onOpened); });
     const on = (e) => {
+      // low power (Debug panel, Background: Images only) has no gyro: the card stays flat, so the shine rests on the card's
+      // diagonal centre (his note, 16 Dec night). The app does the same by not writing tiltX / tiltY there
+      if (w.bgStill) { if (zero) { zero = null; tilt(0, 0); } return; }
       if (!Number.isFinite(e.beta) || !Number.isFinite(e.gamma) || document.hidden || hold) return;
       const g = gravity(e.beta, e.gamma); const now = performance.now();
       if (!zero) settle = now + 300;
