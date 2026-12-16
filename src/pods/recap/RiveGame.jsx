@@ -179,7 +179,7 @@ export default function RiveGame({ onClose, opts }) {
       // Playing at once spent the file's 0.45 s fade under the slide (his note, 16 Dec night: "I can't see the fade-in")
       setTimeout(() => { if (!gone) r.play(); }, Math.max(0, 450 - (performance.now() - shown)));
     });
-    // tilt as the card pack reads it (PackGame): the pose at the start is flat; full lean at about 18 degrees either way
+    // tilt as the card pack reads it (PackGame): the pose at the start is flat; full lean at about 15 degrees sideways, 27 forward
     let zero = null; let settle = 0;
     const tilt = (x, y) => { const v = w.vmi; if (!v) return; const a = v.number('tiltX'); const b = v.number('tiltY'); if (a) a.value = clamp(x); if (b) b.value = clamp(y); };
     const reset = () => { zero = null; tilt(0, 0); };
@@ -197,9 +197,9 @@ export default function RiveGame({ onClose, opts }) {
       if (!zero) settle = now + 300;
       if (!zero || now < settle) { zero = g; tilt(0, 0); return; }
       const [side, fore] = leanFrom(zero, g);
-      // forward and back as quick as sideways (his note, 16 Dec night: "there is no top and bottom tilt"): it was 21 / 12, so
-      // it took about 35 degrees of tilt to reach full, against 18 sideways
-      tilt(side * 55 / 18, -fore * 55 / 18);
+      // the card pack's gains (55 / 18 sideways, 21 / 12 forward) up 1.25x: full lean at about 15 degrees sideways, 27 forward
+      // (his notes, 16 Dec night: forward as quick as sideways "felt weird"; then "the sensitivity needs to be increased")
+      tilt(side * 69 / 18, -fore * 26 / 12);
     };
     const visible = () => { if (!document.hidden) reset(); };
     window.addEventListener('resize', fit);
