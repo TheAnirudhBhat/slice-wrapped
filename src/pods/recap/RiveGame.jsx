@@ -4,7 +4,7 @@
 // Sound is the one place it differs: the web player mixes audio on the page's main thread, so a heavy frame on a phone
 // broke it (his note, 16 Dec). Here the file is kept silent and the page plays the same two sounds on the browser's
 // own audio thread, on the file's events. The app plays the file's own sound (its audio has its own thread).
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Rive, RuntimeLoader, Layout, Fit, Alignment } from '@rive-app/webgl2';
 import wasmUrl from '@rive-app/webgl2/rive.wasm?url';
 import { CloseGlyph, leanFrom } from './PackGame.jsx';
@@ -48,6 +48,30 @@ function webSound() {
 const DPR = () => Math.min(window.devicePixelRatio || 1, 2); // a phone's 3x is 2.25x the pixels for no visible gain: 2x keeps swipes smooth
 const clamp = (v) => Math.max(-1, Math.min(1, v));
 const gravity = (beta, gamma) => { const b = beta * Math.PI / 180; const c = gamma * Math.PI / 180; return [Math.cos(b) * Math.sin(c), Math.sin(b), Math.cos(b) * Math.cos(c)]; };
+
+// ?fps in the address: a frame meter on the phone itself (frames a second, the worst frame of the last 5 s, and frames
+// over 20 ms since the recap opened), since this Mac cannot run Safari
+function FrameMeter() {
+  const [text, setText] = useState('');
+  useEffect(() => {
+    let raf = 0; let last = 0; let n = 0; let slow = 0; let t0 = performance.now(); const worst = [];
+    const tick = (t) => {
+      if (last) { const d = t - last; n += 1; if (d > 20) slow += 1; worst.push([t, d]); }
+      last = t;
+      while (worst.length && t - worst[0][0] > 5000) worst.shift();
+      if (t - t0 >= 500) {
+        const w = worst.reduce((m, x) => Math.max(m, x[1]), 0);
+        setText(`${Math.round(n * 1000 / (t - t0))} fps  worst ${Math.round(w)} ms  slow ${slow}`);
+        n = 0; t0 = t;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <div style={{ position: 'absolute', left: 12, bottom: 12, padding: '4px 8px', borderRadius: 8, background: 'rgba(0,0,0,0.6)', color: '#FFFFFF', font: '500 12px Rubik, sans-serif', pointerEvents: 'none' }}>{text}</div>;
+}
+const SHOW_FPS = typeof location !== 'undefined' && new URLSearchParams(location.search).has('fps');
 
 export default function RiveGame({ onClose }) {
   const canvas = useRef(null);
@@ -114,6 +138,7 @@ export default function RiveGame({ onClose }) {
     <div style={{ position: 'absolute', inset: 0, background: '#090B0C', overflow: 'hidden' }}>
       <canvas ref={canvas} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', touchAction: 'none' }} />
       <button type="button" aria-label="Close" onClick={back} style={{ position: 'absolute', left: 12, top: 'calc(var(--status-reserve, 54px) + 8px)', width: 48, height: 48, display: 'grid', placeItems: 'center', border: 'none', background: 'none', color: '#FFFFFF', cursor: 'pointer', padding: 0 }}><CloseGlyph /></button>
+      {SHOW_FPS ? <FrameMeter /> : null}
       <MuteButton style={{ position: 'absolute', right: 12, top: 'calc(var(--status-reserve, 54px) + 8px)', color: '#FFFFFF' }} />
     </div>
   );
