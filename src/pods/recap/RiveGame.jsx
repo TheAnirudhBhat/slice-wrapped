@@ -177,8 +177,15 @@ export default function RiveGame({ onClose, opts }) {
     const tilt = (x, y) => { const v = w.vmi; if (!v) return; const a = v.number('tiltX'); const b = v.number('tiltY'); if (a) a.value = clamp(x); if (b) b.value = clamp(y); };
     const reset = () => { zero = null; tilt(0, 0); };
     reset();
+    // the box tap holds the lean flat; `opened` (the card has landed) takes the phone's pose then as the new zero,
+    // so the card lands flat and leans from where it opened (the flying card has no lean: a lean built up since the
+    // screen opened made the row card jump at the hand-over)
+    let hold = false; let tapT = null; let openT = null;
+    const onTap = () => { hold = true; tilt(0, 0); };
+    const onOpened = () => { hold = false; zero = null; };
+    w.ready.then(() => { if (gone) return; tapT = w.vmi?.trigger('boxTapped'); openT = w.vmi?.trigger('opened'); tapT?.on(onTap); openT?.on(onOpened); });
     const on = (e) => {
-      if (!Number.isFinite(e.beta) || !Number.isFinite(e.gamma) || document.hidden) return;
+      if (!Number.isFinite(e.beta) || !Number.isFinite(e.gamma) || document.hidden || hold) return;
       const g = gravity(e.beta, e.gamma); const now = performance.now();
       if (!zero) settle = now + 300;
       if (!zero || now < settle) { zero = g; tilt(0, 0); return; }
@@ -196,6 +203,7 @@ export default function RiveGame({ onClose, opts }) {
       window.removeEventListener('resize', fit);
       window.removeEventListener('deviceorientation', on);
       document.removeEventListener('visibilitychange', visible);
+      tapT?.off(onTap); openT?.off(onOpened);
       tilt(0, 0);
       w.sound?.end(true);
       player?.pause();
