@@ -13,6 +13,7 @@ import { recapReady } from './assets.js';
 import Safe from './Safe.jsx';
 import PassbookGame from './PassbookGame.jsx';
 import PassbookVerticalGame from './PassbookVerticalGame.jsx';
+const RiveGame = React.lazy(() => import('./RiveGame.jsx')); // the Rive player loads only when that version is picked
 import { STOPS, SECRETS, NOTES, SHARE, MOOD, EARNED, VERDICT, QUIZ_PICK, loadRecap, saveRecap, resetRecap, loadSettings, subscribeSettings } from './data.js';
 
 const TOWN = 'S City'; // the world's name
@@ -805,6 +806,7 @@ function Game({ onClose }) {
   if (opts.game === 'pack') return pack;
   if (opts.game === 'book') return <Later><PassbookGame key="book" onClose={onClose} opts={opts} /></Later>;
   if (opts.game === 'vbook') return <Later><PassbookVerticalGame key="vbook" onClose={onClose} opts={opts} /></Later>;
+  if (opts.game === 'rive') return <React.Suspense fallback={null}><RiveGame key="rive" onClose={onClose} /></React.Suspense>;
   if (opts.game === 'town') return <TownGame key="town" onClose={onClose} opts={opts} />;
   return pack; // the quiz is archived (archive/town-quiz): a browser left on it opens the pack
 }
