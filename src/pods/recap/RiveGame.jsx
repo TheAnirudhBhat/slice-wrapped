@@ -197,9 +197,9 @@ export default function RiveGame({ onClose, opts }) {
       if (!zero) settle = now + 300;
       if (!zero || now < settle) { zero = g; tilt(0, 0); return; }
       const [side, fore] = leanFrom(zero, g);
-      // the card pack's gains (55 / 18 sideways, 21 / 12 forward) up 1.25x: full lean at about 15 degrees sideways, 27 forward
+      // the card pack's gains (55 / 18 sideways, 21 / 12 forward) up 1.25x, and forward as quick as sideways now that the card turns that way too: full lean at about 15 degrees either way
       // (his notes, 16 Dec night: forward as quick as sideways "felt weird"; then "the sensitivity needs to be increased")
-      tilt(side * 69 / 18, -fore * 26 / 12);
+      tilt(side * 69 / 18, -fore * 69 / 18);
     };
     const visible = () => { if (!document.hidden) reset(); };
     window.addEventListener('resize', fit);
