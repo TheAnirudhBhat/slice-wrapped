@@ -196,6 +196,11 @@ export default function RiveGame({ onClose, opts }) {
       const g = gravity(e.beta, e.gamma); const now = performance.now();
       if (!zero) settle = now + 300;
       if (!zero || now < settle) { zero = g; tilt(0, 0); return; }
+      // the zero follows the way the phone is held, slowly (half way in about 2 s): a quick tilt still sweeps the shine, but held still it
+      // comes back to the middle (his note, 16 Dec night: "the shine is on the bottom-right edge, even when I'm holding my phone
+      // straight": a few degrees off the pose at `opened`, times the gain, parked it there)
+      const k = Math.min(1, (now - (zero.t || now)) / 3000);
+      zero = Object.assign(zero.map((z, i) => z + (g[i] - z) * k), { t: now });
       const [side, fore] = leanFrom(zero, g);
       // the card pack's gains (55 / 18 sideways, 21 / 12 forward) up 1.25x, and forward as quick as sideways now that the card turns that way too: full lean at about 15 degrees either way
       // (his notes, 16 Dec night: forward as quick as sideways "felt weird"; then "the sensitivity needs to be increased")
