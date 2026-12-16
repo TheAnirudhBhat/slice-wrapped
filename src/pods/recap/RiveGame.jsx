@@ -155,6 +155,7 @@ export default function RiveGame({ onClose, opts }) {
     w.sound?.unlock();
     w.sound?.start();
     let player = null;
+    const shown = performance.now(); // the screen slides up in 0.45 s (L1Stack, slideFrom bottom)
     // Fit.layout: the artboard stays 402 wide and takes the screen's height; the insets go in artboard units
     const fit = () => {
       if (!player) return;
@@ -174,7 +175,9 @@ export default function RiveGame({ onClose, opts }) {
       w.fresh = false;
       const bg = w.vmi?.boolean('backgroundMotion'); if (bg) bg.value = !w.bgStill;
       fit(); // after the rewind: a new artboard starts at 402 x 874
-      r.play();
+      // play once the screen has landed: it slides up dark (#090B0C, the file's first frame), then the background fades in.
+      // Playing at once spent the file's 0.45 s fade under the slide (his note, 16 Dec night: "I can't see the fade-in")
+      setTimeout(() => { if (!gone) r.play(); }, Math.max(0, 450 - (performance.now() - shown)));
     });
     // tilt as the card pack reads it (PackGame): the pose at the start is flat; full lean at 18 degrees sideways, 12 forward
     let zero = null; let settle = 0;
