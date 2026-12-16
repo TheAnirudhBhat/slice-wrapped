@@ -1,6 +1,8 @@
-// The year in slice as the Rive file the app ships (hand-off 5, public/recap/rive/year-in-slice.riv), picked in the
-// debug panel as Version: Rive. The page does what the app does: binds the exported Recap instance, feeds the phone's
+// The year in slice as the Rive file the app ships (hand-off 6 all-in-one, public/recap/rive/year-in-slice.riv), picked
+// in the debug panel as Version: Rive. The page does what the app does: binds the exported Recap instance, feeds the phone's
 // tilt into tiltX / tiltY (gyro only, no hover), and its close button puts an open card back first (putBack).
+// Hand-off 6 (HANDOFF-6.md): Fit.layout at screen width / 402, the status bar and home indicator written as topInset /
+// bottomInset (the app bar here is 64, the file's default), and Replay drawn by the page at ctaOpacity.
 // Sound is the one place it differs: the web player mixes audio on the page's main thread, so a heavy frame on a phone
 // broke it (his note, 16 Dec). Here the file is kept silent and the page plays the same two sounds on the browser's
 // own audio thread, on the file's events. The app plays the file's own sound (its audio has its own thread).
@@ -10,11 +12,12 @@
 // after it shows (preloadRive, from L0_valentinoHome): the file is parsed, a few hidden frames compile the GPU programs,
 // then it pauses. Each opening hangs its canvas in the screen and restarts it from the intro, as the Replay button does.
 import React, { useEffect, useRef, useState } from 'react';
-import { Rive, RuntimeLoader, Layout, Fit, Alignment } from '@rive-app/webgl2';
+import { Rive, RuntimeLoader, Layout, Fit } from '@rive-app/webgl2';
 import wasmUrl from '@rive-app/webgl2/rive.wasm?url';
 import { CloseGlyph, leanFrom } from './PackGame.jsx';
 import MuteButton from './MuteButton.jsx';
 import { isMuted, subscribeMuted } from './sound.js';
+import { MAGENTA } from './art.js';
 
 RuntimeLoader.setWasmUrl(wasmUrl); // the engine from this build, not a CDN
 
@@ -78,6 +81,9 @@ export function preloadRive() {
       r.bindViewModelInstance(vmi);
       const m = vmi.boolean('muted'); if (m) m.value = true; // the file stays silent here (see the top)
       const sm = vmi.boolean('scriptMusic'); if (sm) sm.value = false;
+      warm.setInsets();
+      const cta = vmi.number('ctaOpacity'); // Replay is the page's: it shows at this opacity
+      cta?.on(() => warm.onCta?.(cta.value)); warm.onCta?.(cta?.value ?? 0);
       vmi.trigger('cardChanged')?.on(() => sound?.whoosh());
       let was = vmi.enum('stage')?.value;
       vmi.enum('stage')?.on(() => {
@@ -89,7 +95,7 @@ export function preloadRive() {
     };
     const r = new Rive({
       buffer: bytes, canvas, artboard: 'Experience', stateMachines: 'Experience', autoplay: true, autoBind: false,
-      layout: new Layout({ fit: Fit.Cover, alignment: Alignment.Center }),
+      layout: new Layout({ fit: Fit.Layout, layoutScaleFactor: window.innerWidth / W }), // set to the screen on each opening
       onLoad: () => {
         bind();
         // 2.5 s of hidden frames compile the GPU programs here, not on the tap; then it goes back to the start and rests
@@ -102,7 +108,8 @@ export function preloadRive() {
   }));
   // a phone's browser lets sound start only inside a touch, and the screen mounts just after the one that opens it
   window.addEventListener('pointerdown', () => sound?.unlock(), true);
-  warm = { canvas, rest, sound, ready, open: false, fresh: false, vmi: null, rewind: null };
+  warm = { canvas, rest, sound, ready, open: false, fresh: false, vmi: null, rewind: null, onCta: null, insets: { topInset: 0, bottomInset: 0 } };
+  warm.setInsets = () => { for (const [k, v] of Object.entries(warm.insets)) { const p = warm.vmi?.number(k); if (p) p.value = v; } };
   return warm;
 }
 
@@ -132,23 +139,37 @@ const SHOW_FPS = typeof location !== 'undefined' && new URLSearchParams(location
 
 export default function RiveGame({ onClose, opts }) {
   const box = useRef(null);
+  const close = useRef(null);
+  const foot = useRef(null);
+  const [cta, setCta] = useState(0);
   useEffect(() => {
     const w = preloadRive();
     let gone = false;
     w.open = true;
+    w.onCta = setCta;
     box.current.prepend(w.canvas);
     w.sound?.unlock();
     w.sound?.start();
     let player = null;
+    // Fit.layout: the artboard stays 402 wide and takes the screen's height; the insets go in artboard units
+    const fit = () => {
+      if (!player) return;
+      player.layout = new Layout({ fit: Fit.Layout, layoutScaleFactor: w.canvas.getBoundingClientRect().width / W });
+      player.resizeDrawingSurfaceToCanvas(DPR());
+      const k = W / box.current.clientWidth;
+      w.insets.topInset = (close.current.offsetTop - 8) * k; // the close button sits 8 under the status bar
+      const scale = box.current.getBoundingClientRect().width / box.current.clientWidth || 1; // a phone's screen is width-scaled
+      w.insets.bottomInset = (foot.current.offsetHeight / scale) * k; // as --status-reserve, the inset ÷ that scale
+      w.setInsets();
+    };
     w.ready.then((r) => {
       if (gone) return;
       player = r;
-      r.resizeDrawingSurfaceToCanvas(DPR());
       if (!w.fresh) w.rewind(); // rewound already, unless it is opened in its first 2.5 s
       w.fresh = false;
+      fit(); // after the rewind: a new artboard starts at 402 x 874
       r.play();
     });
-    const fit = () => player?.resizeDrawingSurfaceToCanvas(DPR());
     // tilt as the card pack reads it (PackGame): the pose at the start is flat; full lean at 18 degrees sideways, 12 forward
     let zero = null; let settle = 0;
     const tilt = (x, y) => { const v = w.vmi; if (!v) return; const a = v.number('tiltX'); const b = v.number('tiltY'); if (a) a.value = clamp(x); if (b) b.value = clamp(y); };
@@ -169,6 +190,7 @@ export default function RiveGame({ onClose, opts }) {
     return () => {
       gone = true;
       w.open = false;
+      w.onCta = null;
       window.removeEventListener('resize', fit);
       window.removeEventListener('deviceorientation', on);
       document.removeEventListener('visibilitychange', visible);
@@ -183,7 +205,12 @@ export default function RiveGame({ onClose, opts }) {
   const back = () => { const v = preloadRive().vmi; if (v && v.enum('stage')?.value === 'picked') v.trigger('putBack')?.trigger(); else onClose(); };
   return (
     <div ref={box} style={{ position: 'absolute', inset: 0, background: '#090B0C', overflow: 'hidden' }}>
-      <button type="button" aria-label="Close" onClick={back} style={{ position: 'absolute', left: 12, top: 'calc(var(--status-reserve, 54px) + 8px)', width: 48, height: 48, display: 'grid', placeItems: 'center', border: 'none', background: 'none', color: '#FFFFFF', cursor: 'pointer', padding: 0 }}><CloseGlyph /></button>
+      <div ref={foot} aria-hidden="true" style={{ position: 'absolute', width: 0, height: 'env(safe-area-inset-bottom, 0px)', visibility: 'hidden' }} />
+      {/* Replay, as the app draws it (HANDOFF-6 §2): the DLS Primary of the card pack's last page, at ctaOpacity, taps at 1 */}
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '16px 16px calc(env(safe-area-inset-bottom, 0px) + 16px)', background: '#090B0C', opacity: cta, pointerEvents: cta >= 1 ? 'auto' : 'none' }}>
+        <button type="button" onClick={() => preloadRive().vmi?.trigger('replay')?.trigger()} style={{ width: '100%', height: 48, padding: '12px 24px', border: 'none', borderRadius: 100, background: MAGENTA, color: '#FFFFFF', font: '500 16px/24px Rubik, sans-serif', letterSpacing: '0.32px', cursor: 'pointer' }}>Replay</button>
+      </div>
+      <button ref={close} type="button" aria-label="Close" onClick={back} style={{ position: 'absolute', left: 12, top: 'calc(var(--status-reserve, 54px) + 8px)', width: 48, height: 48, display: 'grid', placeItems: 'center', border: 'none', background: 'none', color: '#FFFFFF', cursor: 'pointer', padding: 0 }}><CloseGlyph /></button>
       {SHOW_FPS || opts?.fps === 'on' ? <FrameMeter /> : null}
       <MuteButton style={{ position: 'absolute', right: 12, top: 'calc(var(--status-reserve, 54px) + 8px)', color: '#FFFFFF' }} />
     </div>
