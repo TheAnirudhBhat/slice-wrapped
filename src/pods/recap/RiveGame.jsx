@@ -138,6 +138,9 @@ function FrameMeter() {
 const SHOW_FPS = typeof location !== 'undefined' && new URLSearchParams(location.search).has('fps');
 
 export default function RiveGame({ onClose, opts }) {
+  // Debug panel, Rive: background. Still = backgroundMotion off: the file hides its bands, glow and streaks and keeps only the
+  // ground colour, which still eases between cards (his low-power check, 16 Dec night)
+  useEffect(() => { const w = preloadRive(); w.bgStill = opts?.bg === 'still'; const b = w.vmi?.boolean('backgroundMotion'); if (b) b.value = !w.bgStill; }, [opts?.bg]);
   const box = useRef(null);
   const close = useRef(null);
   const foot = useRef(null);
@@ -169,6 +172,7 @@ export default function RiveGame({ onClose, opts }) {
       player = r;
       if (!w.fresh) w.rewind(); // rewound already, unless it is opened in its first 2.5 s
       w.fresh = false;
+      const bg = w.vmi?.boolean('backgroundMotion'); if (bg) bg.value = !w.bgStill;
       fit(); // after the rewind: a new artboard starts at 402 x 874
       r.play();
     });
