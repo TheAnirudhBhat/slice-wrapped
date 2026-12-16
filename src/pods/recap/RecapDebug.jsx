@@ -8,6 +8,7 @@ import { loadSettings, saveSettings, subscribeSettings } from './data.js';
 // an option with no games listed always shows.
 const OPTIONS = [
   ['Version', 'game', [['pack', 'Original'], ['rive', 'Rive']]],
+  ['Rive: frame meter', 'fps', [['off', 'Off'], ['on', 'On']], ['rive']],
   ['Card pack: background', 'packGround', [['bends', 'Colour bends'], ['ascii', 'Aurora + ASCII glow'], ['aurora', 'Aurora']], ['pack']],
   ['Card pack: pack', 'packLook', [['tuck', 'Tuck box'], ['lockup', 'slice wrapped 2026']], ['pack']],
   ['Card pack: row and paging', 'cardNav', [['live', 'As it is'], ['select', 'Select in the row']], ['pack']],

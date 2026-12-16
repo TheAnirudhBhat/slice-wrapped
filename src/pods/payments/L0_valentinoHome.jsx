@@ -23,7 +23,7 @@ import Avatar from '../../components/Avatar.jsx';
 import EmphasisPill, { ARC_REST, ARC_SWEEP } from '../../components/EmphasisPill.jsx';
 import formatINR from '../../utils/formatINR.js';
 import { askMotion } from '../../utils/motion.js';
-import { loadSettings } from '../recap/data.js';
+import { loadSettings, subscribeSettings } from '../recap/data.js';
 
 import { BRAND_BG, WHITE, WHITE_05, WHITE_10, WHITE_20, WHITE_70 } from '../../tokens.js';
 
@@ -500,6 +500,12 @@ export default function L0ValentinoHome({ onScrollChange }) {
     const ask = () => askMotion();
     window.addEventListener('touchend', ask, true); window.addEventListener('click', ask, true);
     return () => { window.removeEventListener('touchend', ask, true); window.removeEventListener('click', ask, true); };
+  }, []);
+  // the Rive version: its player, engine, file and sounds load while the home sits, so the recap opens without a stall
+  useEffect(() => {
+    const warm = (s) => { if (s.game === 'rive') setTimeout(() => import('../recap/RiveGame.jsx').then((m) => m.preloadRive()), 600); };
+    warm(loadSettings());
+    return subscribeSettings(warm);
   }, []);
   const { push } = useL1();
 

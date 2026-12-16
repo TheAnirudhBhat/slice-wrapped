@@ -270,6 +270,7 @@ if (typeof window !== 'undefined') { window.addEventListener('pageshow', sync); 
 // starts the context, silent, and hands it back; from then on startMusic() can start it without a tap.
 function unlock() {
   try {
+    if (!ctx && loadSettings().game === 'rive') return; // the Rive version plays its own sound (RiveGame): building this synth cost ~150 ms on the tap that opens it
     if (!ctx) build();
     ctx.resume().then(() => { document.removeEventListener('pointerdown', unlock, true); if (!timer) ctx.suspend().catch(() => {}); }).catch(() => {});
   } catch { /* no sound rather than a crash */ }
