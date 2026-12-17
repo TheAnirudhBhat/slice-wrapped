@@ -58,9 +58,13 @@ function webSound(musicBytes, whooshBytes) {
   };
 }
 
-let warm = null;
-export function preloadRive() {
-  if (warm) return warm;
+// one warm player per version: Rive, and Rive Parallax (the experiment: Rive-drawn backgrounds, objects as their own pictures
+// drifting against them as the cards scroll, year-in-slice-rive/parallax-exp)
+const FILES = { rive: '/recap/rive/year-in-slice.riv', riveparallax: '/recap/rive/year-in-slice-parallax.riv' };
+const warms = {};
+export function preloadRive(game = 'rive') {
+  if (warms[game]) return warms[game];
+  let warm = null;
   const get = (u) => fetch(u).then((r) => r.arrayBuffer());
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(W * DPR()); canvas.height = Math.round(H * DPR()); // drawn at this size until it hangs in the screen
@@ -72,7 +76,7 @@ export function preloadRive() {
   rest.setAttribute('aria-hidden', 'true');
   rest.append(canvas); document.body.append(rest);
   const sound = webSound(get('/recap/rive/music-loop.wav'), get('/recap/rive/whoosh.wav'));
-  const ready = get('/recap/rive/year-in-slice.riv').then((bytes) => new Promise((ok) => {
+  const ready = get(FILES[game] || FILES.rive).then((bytes) => new Promise((ok) => {
     // a fresh Recap instance, as the app binds one: on loading, and again after each rewind
     const bind = () => {
       const vmi = r.viewModelByName('Recap')?.instanceByName('Recap');
@@ -110,6 +114,7 @@ export function preloadRive() {
   window.addEventListener('pointerdown', () => sound?.unlock(), true);
   warm = { canvas, rest, sound, ready, open: false, fresh: false, vmi: null, rewind: null, onCta: null, insets: { topInset: 0, bottomInset: 0, footerHeight: 80 } };
   warm.setInsets = () => { for (const [k, v] of Object.entries(warm.insets)) { const p = warm.vmi?.number(k); if (p) p.value = v; } };
+  warms[game] = warm;
   return warm;
 }
 
@@ -140,14 +145,14 @@ const SHOW_FPS = typeof location !== 'undefined' && new URLSearchParams(location
 export default function RiveGame({ onClose, opts }) {
   // Debug panel, Rive: background. Still = backgroundMotion off: the file hides its bands, glow and streaks and keeps only the
   // ground colour, which still eases between cards (his low-power check, 16 Dec night)
-  useEffect(() => { const w = preloadRive(); w.bgStill = opts?.bg === 'still'; const b = w.vmi?.boolean('backgroundMotion'); if (b) b.value = !w.bgStill; }, [opts?.bg]);
+  useEffect(() => { const w = preloadRive(opts?.game); w.bgStill = opts?.bg === 'still'; const b = w.vmi?.boolean('backgroundMotion'); if (b) b.value = !w.bgStill; }, [opts?.bg]);
   const box = useRef(null);
   const close = useRef(null);
   const foot = useRef(null);
   const bar = useRef(null);
   const [cta, setCta] = useState(0);
   useEffect(() => {
-    const w = preloadRive();
+    const w = preloadRive(opts?.game);
     let gone = false;
     w.open = true;
     w.onCta = setCta;
@@ -228,13 +233,13 @@ export default function RiveGame({ onClose, opts }) {
     };
   }, []);
   // the app's back button: an open card goes back to the grid first, otherwise the recap closes
-  const back = () => { const v = preloadRive().vmi; if (v && v.enum('stage')?.value === 'picked') v.trigger('putBack')?.trigger(); else onClose(); };
+  const back = () => { const v = preloadRive(opts?.game).vmi; if (v && v.enum('stage')?.value === 'picked') v.trigger('putBack')?.trigger(); else onClose(); };
   return (
     <div ref={box} style={{ position: 'absolute', inset: 0, background: '#090B0C', overflow: 'hidden' }}>
       <div ref={foot} aria-hidden="true" style={{ position: 'absolute', width: 0, height: 'env(safe-area-inset-bottom, 0px)', visibility: 'hidden' }} />
       {/* Replay, as the app draws it (HANDOFF-6 §2): the DLS Primary of the card pack's last page, at ctaOpacity, taps at 1 */}
       <div ref={bar} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '16px 16px calc(env(safe-area-inset-bottom, 0px) + 16px)', background: '#090B0C', opacity: cta, pointerEvents: cta >= 1 ? 'auto' : 'none' }}>
-        <button type="button" onClick={() => preloadRive().vmi?.trigger('replay')?.trigger()} style={{ width: '100%', height: 48, padding: '12px 24px', border: 'none', borderRadius: 100, background: MAGENTA, color: '#FFFFFF', font: '500 16px/24px Rubik, sans-serif', letterSpacing: '0.32px', cursor: 'pointer' }}>Replay</button>
+        <button type="button" onClick={() => preloadRive(opts?.game).vmi?.trigger('replay')?.trigger()} style={{ width: '100%', height: 48, padding: '12px 24px', border: 'none', borderRadius: 100, background: MAGENTA, color: '#FFFFFF', font: '500 16px/24px Rubik, sans-serif', letterSpacing: '0.32px', cursor: 'pointer' }}>Replay</button>
       </div>
       <button ref={close} type="button" aria-label="Close" onClick={back} style={{ position: 'absolute', left: 12, top: 'calc(var(--status-reserve, 54px) + 8px)', width: 48, height: 48, display: 'grid', placeItems: 'center', border: 'none', background: 'none', color: '#FFFFFF', cursor: 'pointer', padding: 0 }}><CloseGlyph /></button>
       {SHOW_FPS || opts?.fps === 'on' ? <FrameMeter /> : null}
