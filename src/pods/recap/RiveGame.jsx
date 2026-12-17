@@ -59,8 +59,9 @@ function webSound(musicBytes, whooshBytes) {
 }
 
 // one warm player per version: Rive, and Rive Parallax (the experiment: Rive-drawn backgrounds, objects as their own pictures
-// drifting against them as the cards scroll, year-in-slice-rive/parallax-exp)
-const FILES = { rive: '/recap/rive/year-in-slice.riv', riveparallax: '/recap/rive/year-in-slice-parallax.riv' };
+// drifting against them as the cards scroll, year-in-slice-rive/parallax-exp), and Rive Portal (the experiment: an opened summary
+// card's colour opens out from behind it like a portal, year-in-slice-rive/portal-exp)
+const FILES = { rive: '/recap/rive/year-in-slice.riv', riveparallax: '/recap/rive/year-in-slice-parallax.riv', riveportal: '/recap/rive/year-in-slice-portal.riv' };
 const warms = {};
 export function preloadRive(game = 'rive') {
   if (warms[game]) return warms[game];

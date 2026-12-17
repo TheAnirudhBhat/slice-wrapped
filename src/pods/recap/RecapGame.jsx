@@ -806,7 +806,7 @@ function Game({ onClose }) {
   if (opts.game === 'pack') return pack;
   if (opts.game === 'book') return <Later><PassbookGame key="book" onClose={onClose} opts={opts} /></Later>;
   if (opts.game === 'vbook') return <Later><PassbookVerticalGame key="vbook" onClose={onClose} opts={opts} /></Later>;
-  if (opts.game === 'rive' || opts.game === 'riveparallax') return <React.Suspense fallback={null}><RiveGame key={opts.game} onClose={onClose} opts={opts} /></React.Suspense>;
+  if (opts.game === 'rive' || opts.game === 'riveparallax' || opts.game === 'riveportal') return <React.Suspense fallback={null}><RiveGame key={opts.game} onClose={onClose} opts={opts} /></React.Suspense>;
   if (opts.game === 'town') return <TownGame key="town" onClose={onClose} opts={opts} />;
   return pack; // the quiz is archived (archive/town-quiz): a browser left on it opens the pack
 }
