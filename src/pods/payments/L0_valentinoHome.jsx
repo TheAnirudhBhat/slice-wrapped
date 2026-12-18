@@ -503,7 +503,7 @@ export default function L0ValentinoHome({ onScrollChange }) {
   }, []);
   // the Rive version: its player, engine, file and sounds load while the home sits, so the recap opens without a stall
   useEffect(() => {
-    const warm = (s) => { if (s.game === 'rive' || s.game === 'riveparallax' || s.game === 'riveportal') setTimeout(() => import('../recap/RiveGame.jsx').then((m) => m.preloadRive(s.game)), 600); };
+    const warm = (s) => { if (s.game === 'rive' || s.game === 'riveparallax' || s.game === 'riveportal' || s.game === 'rivepack') setTimeout(() => import('../recap/RiveGame.jsx').then((m) => m.preloadRive(s.game)), 600); };
     warm(loadSettings());
     return subscribeSettings(warm);
   }, []);
@@ -545,7 +545,7 @@ export default function L0ValentinoHome({ onScrollChange }) {
       }}
     >
       <AppBar onAvatarTap={() => push('profile')} />
-      <ActionPills upiId={UPI_ID} onRecap={() => { if (['pack', 'book', 'vbook', 'rive', 'riveparallax', 'riveportal'].includes(loadSettings().game)) askMotion(); push('recap'); }} /> {/* the card pack leans with the phone: iOS wants that asked from a tap, and this is the first one */}
+      <ActionPills upiId={UPI_ID} onRecap={() => { if (['pack', 'book', 'vbook', 'rive', 'riveparallax', 'riveportal', 'rivepack'].includes(loadSettings().game)) askMotion(); push('recap'); }} /> {/* the card pack leans with the phone: iOS wants that asked from a tap, and this is the first one */}
       <AmountHero amount={amount} />
       <div
         style={{

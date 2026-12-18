@@ -7,9 +7,9 @@ import { loadSettings, saveSettings, subscribeSettings } from './data.js';
 // title, settings key, choices, and which games it belongs to. Only the picked game's options show under it;
 // an option with no games listed always shows.
 const OPTIONS = [
-  ['Version', 'game', [['pack', 'Original'], ['rive', 'Rive'], ['riveparallax', 'Rive Parallax'], ['riveportal', 'Rive Portal']]],
-  ['Rive: frame meter', 'fps', [['off', 'Off'], ['on', 'On']], ['rive', 'riveparallax', 'riveportal']],
-  ['Rive: background', 'bg', [['on', 'Moving'], ['still', 'Images only (low power)']], ['rive', 'riveparallax', 'riveportal']],
+  ['Version', 'game', [['pack', 'Original'], ['rive', 'Rive'], ['riveparallax', 'Rive Parallax'], ['riveportal', 'Rive Portal'], ['rivepack', 'Rive Pack']]],
+  ['Rive: frame meter', 'fps', [['off', 'Off'], ['on', 'On']], ['rive', 'riveparallax', 'riveportal', 'rivepack']],
+  ['Rive: background', 'bg', [['on', 'Moving'], ['still', 'Images only (low power)']], ['rive', 'riveparallax', 'riveportal', 'rivepack']],
   ['Card pack: background', 'packGround', [['bends', 'Colour bends'], ['ascii', 'Aurora + ASCII glow'], ['aurora', 'Aurora']], ['pack']],
   ['Card pack: pack', 'packLook', [['tuck', 'Tuck box'], ['lockup', 'slice wrapped 2026']], ['pack']],
   ['Card pack: row and paging', 'cardNav', [['live', 'As it is'], ['select', 'Select in the row']], ['pack']],

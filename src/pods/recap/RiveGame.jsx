@@ -60,8 +60,9 @@ function webSound(musicBytes, whooshBytes) {
 
 // one warm player per version: Rive, and Rive Parallax (the experiment: Rive-drawn backgrounds, objects as their own pictures
 // drifting against them as the cards scroll, year-in-slice-rive/parallax-exp), and Rive Portal (the experiment: an opened summary
-// card's colour opens out from behind it like a portal, year-in-slice-rive/portal-exp)
-const FILES = { rive: '/recap/rive/year-in-slice.riv', riveparallax: '/recap/rive/year-in-slice-parallax.riv', riveportal: '/recap/rive/year-in-slice-portal.riv' };
+// card's colour opens out from behind it like a portal, year-in-slice-rive/portal-exp), and Rive Pack (Rive with the Figma pack: its cover, background and objects, the box unfolding
+// as in his reference video, year-in-slice-rive/pack-exp)
+const FILES = { rive: '/recap/rive/year-in-slice.riv', riveparallax: '/recap/rive/year-in-slice-parallax.riv', riveportal: '/recap/rive/year-in-slice-portal.riv', rivepack: '/recap/rive/year-in-slice-pack.riv' };
 const warms = {};
 export function preloadRive(game = 'rive') {
   if (warms[game]) return warms[game];
